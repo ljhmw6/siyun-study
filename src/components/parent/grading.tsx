@@ -1,0 +1,77 @@
+"use client";
+import { useCallback, useEffect, useState } from "react";
+import { Btn, Card, H, inputCls, Pill } from "../ui";
+import { SUBJECT_LABEL } from "@/lib/api";
+
+type Any = any;
+type P = { api: (op: string, a?: Any) => Promise<Any>; say: (m: string) => void };
+
+export function Grading({ api, say }: P) {
+  const [q, setQ] = useState<Any>(null);
+  const load = useCallback(() => api("grading.queue").then(setQ).catch((e) => say(e.message)), [api, say]);
+  useEffect(() => { load(); }, [load]);
+  if (!q) return <p>불러오는 중…</p>;
+  return (
+    <>
+      <h1 className="text-2xl font-bold">채점</h1>
+      {!q.attempts.length && <Card className="mt-3">채점할 제출물이 없어요.</Card>}
+      {q.attempts.map((a: Any) => <Attempt key={a.id} a={a} photos={q.photos.filter((p: Any) => p.attempt_id === a.id)} api={api} say={say} reload={load} />)}
+    </>
+  );
+}
+
+function Attempt({ a, photos, api, say, reload }: P & { a: Any; photos: Any[]; reload: () => void }) {
+  const isPaperFirst = a.mode === "paper" && a.kind === "first";
+  const [wrong, setWrong] = useState<{ page: string; number: string; note: string }[]>([]);
+  const [sum, setSum] = useState({ total: "", correct: "", memo: "" });
+  const kindLabel = { first: "처음 풀이", retry: "재풀이", remedial: "보충 문제", review: "누적 복습" }[a.kind as string];
+  return (
+    <Card className="mt-3">
+      <div className="flex items-center gap-2"><b className="text-lg">{a.assignment?.title ?? "재도전"}</b>{a.assignment && <Pill>{SUBJECT_LABEL[a.assignment.subject]}</Pill>}<Pill tone="indigo">{kindLabel}</Pill><Pill>{a.mode === "paper" ? "사진" : "온라인"}</Pill></div>
+      <p className="text-sm text-slate-500">{a.submitted_at?.slice(0, 16).replace("T", " ")}{a.assignment?.pages && ` · ${a.assignment.pages}`}</p>
+      {photos.length > 0 && <div className="mt-2 flex flex-wrap gap-2">{photos.map((p, i) => p.url && <a key={i} href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt="풀이 사진" className="h-48 rounded-lg ring-1 ring-slate-300" /></a>)}</div>}
+      {isPaperFirst ? (
+        <div className="mt-3">
+          <p className="mb-1 font-semibold">틀린 문제만 적어요 (맞은 건 안 적어도 돼요)</p>
+          {wrong.map((w, i) => <div key={i} className="mb-2 flex gap-2"><input className={inputCls + " w-24"} placeholder="쪽" value={w.page} onChange={(e) => setWrong(wrong.map((x, j) => j === i ? { ...x, page: e.target.value } : x))} /><input className={inputCls + " w-28"} placeholder="번호" value={w.number} onChange={(e) => setWrong(wrong.map((x, j) => j === i ? { ...x, number: e.target.value } : x))} /><input className={inputCls} placeholder="메모(나만 봐요)" value={w.note} onChange={(e) => setWrong(wrong.map((x, j) => j === i ? { ...x, note: e.target.value } : x))} /><Btn kind="ghost" onClick={() => setWrong(wrong.filter((_, j) => j !== i))}>×</Btn></div>)}
+          <Btn kind="sub" onClick={() => setWrong([...wrong, { page: "", number: "", note: "" }])}>＋ 틀린 문제 추가</Btn>
+          <div className="mt-3 flex gap-2"><input className={inputCls + " w-28"} placeholder="총 문제 수" value={sum.total} onChange={(e) => setSum({ ...sum, total: e.target.value })} /><input className={inputCls + " w-28"} placeholder="맞은 수" value={sum.correct} onChange={(e) => setSum({ ...sum, correct: e.target.value })} /><input className={inputCls} placeholder="총평 메모" value={sum.memo} onChange={(e) => setSum({ ...sum, memo: e.target.value })} /></div>
+          <div className="mt-3"><Btn onClick={async () => { const r = await api("grading.paper", { attempt_id: a.id, subject: a.assignment?.subject, wrong: wrong.filter((w) => w.number).map((w) => ({ page: w.page ? Number(w.page) : undefined, number: w.number, note: w.note || undefined })), summary: sum }); say(`채점 완료, 오답 ${r.wrong_items.length}개를 시윤이에게 보여요`); reload(); }}>채점 완료</Btn></div>
+        </div>
+      ) : (
+        <div className="mt-3 grid gap-3">{a.answers.filter((x: Any) => x.final_correct === null).map((x: Any) => <Answer key={x.id} x={x} a={a} api={api} say={say} reload={reload} />)}</div>
+      )}
+      <div className="mt-3 flex gap-2 border-t pt-3"><span className="self-center text-slate-500">AI 도움:</span><Btn kind="ghost" onClick={async () => { await api("ai.request", { feature: a.mode === "paper" ? "photo_assist" : "essay_assist", target: a.mode === "paper" ? { attempt_id: a.id } : { attempt_answer_id: a.answers[0]?.id, attempt_id: a.id } }); say("요청을 올렸어요. Claude Code가 처리하면 아래에 나타나요"); reload(); }}>{a.mode === "paper" ? "사진 판독 요청" : "서술형 의견 요청"}</Btn></div>
+      {a.ai.map((o: Any) => <AiBox key={o.id} o={o} api={api} say={say} reload={reload} />)}
+    </Card>
+  );
+}
+
+function Answer({ x, a, api, say, reload }: P & { x: Any; a: Any; reload: () => void }) {
+  const [fb, setFb] = useState(""), [note, setNote] = useState("");
+  const k = x.question?.question_keys;
+  const key = Array.isArray(k) ? k[0] : k;
+  async function g(correct: boolean) { await api("grading.answer", { attempt_answer_id: x.id, correct, feedback: fb || undefined, note: note || undefined }); say(correct ? "맞음으로 기록" : "틀림으로 기록, 시윤이에게 오답이 보여요"); reload(); }
+  return (
+    <div className="rounded-xl bg-slate-50 p-3">
+      <p className="font-semibold">{x.question?.prompt ?? `${x.question?.page ?? ""}쪽 ${x.question?.number ?? ""}번`}</p>
+      <p className="mt-1">시윤이 답: <b className="whitespace-pre-wrap">{typeof x.answer === "object" ? JSON.stringify(x.answer) : String(x.answer ?? "(사진)")}</b></p>
+      {key && <p className="mt-1 text-sm text-emerald-700">정답 기준: {JSON.stringify(key.answer)} {key.rubric && `· 평가기준: ${key.rubric}`}</p>}
+      <input className={inputCls + " mt-2"} placeholder="시윤이에게 보여줄 한마디(선택)" value={fb} onChange={(e) => setFb(e.target.value)} />
+      <input className={inputCls + " mt-2"} placeholder="나만 보는 채점 메모(선택)" value={note} onChange={(e) => setNote(e.target.value)} />
+      <div className="mt-2 flex gap-2"><Btn onClick={() => g(true)}>⭕ 맞음</Btn><Btn kind="warn" onClick={() => g(false)}>❌ 틀림</Btn></div>
+    </div>
+  );
+}
+
+export function AiBox({ o, api, say, reload }: P & { o: Any; reload: () => void }) {
+  const out = o.edited_output ?? o.output;
+  return (
+    <div className="mt-3 rounded-xl border border-indigo-200 bg-indigo-50 p-3">
+      <p className="font-semibold">🤖 AI 제안 <Pill tone={o.status === "approved" ? "green" : o.status === "rejected" ? "rose" : "amber"}>{{ pending: "확인 전", approved: "확인함", rejected: "반려" }[o.status as string]}</Pill></p>
+      <p className="mb-1 text-sm text-slate-500">AI의 해석이에요. 최종 판단은 부모님이 해요.</p>
+      <pre className="whitespace-pre-wrap text-sm">{typeof out === "string" ? out : JSON.stringify(out, null, 1)}</pre>
+      {o.status === "pending" && <div className="mt-2 flex gap-2"><Btn kind="sub" onClick={async () => { await api("ai.decide", { id: o.id, status: "approved" }); say("확인했어요"); reload(); }}>확인함</Btn><Btn kind="ghost" onClick={async () => { await api("ai.decide", { id: o.id, status: "rejected" }); reload(); }}>반려</Btn></div>}
+    </div>
+  );
+}

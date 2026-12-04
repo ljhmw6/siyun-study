@@ -1,0 +1,342 @@
+// 아이 화면용 API. 정답·해설(조건부)·부모 메모·관찰 기록은 절대 내보내지 않는다.
+import { addDays, CAUSES, db, HttpError, mondayOf, must, req, seoulToday, weekday, WRONG_OPEN } from "./shared.ts";
+import { applyRetryResult, assertChildCanSee, autoGrade, awardXp, openWrong, Q_PUBLIC, setWrongStatus } from "./domain.ts";
+import { makeSet } from "./arith.ts";
+
+type H = (b: any) => Promise<unknown>;
+const d = () => db();
+
+async function xpTotal() {
+  const ev = must(await d().from("xp_events").select("xp")) as any[];
+  const spent = must(await d().from("reward_claims").select("cost,status").neq("status", "rejected")) as any[];
+  const earned = ev.reduce((s, r) => s + r.xp, 0);
+  return { earned, spent: spent.reduce((s, r) => s + r.cost, 0), balance: earned - spent.reduce((s, r) => s + r.cost, 0) };
+}
+
+async function publicQuestions(ids: string[]) {
+  if (!ids.length) return [];
+  const qs = must(await d().from("questions").select(Q_PUBLIC).in("id", ids).eq("review_status", "approved")) as any[];
+  const order = new Map(ids.map((id, i) => [id, i]));
+  return qs.sort((a, b) => order.get(a.id)! - order.get(b.id)!);
+}
+
+export const child: Record<string, H> = {
+  async today() {
+    const today = seoulToday();
+    const wd = weekday(today);
+    const routines = (must(await d().from("routines").select("id,name,scheduled_time,done_criteria,importance,seq,days").eq("active", true).order("seq")) as any[]).filter((r) => r.days.includes(wd));
+    const rlogs = must(await d().from("routine_logs").select("routine_id,done,parent_confirmed").eq("date", today)) as any[];
+    const eng = (must(await d().from("english_activities").select("id,name,days").eq("active", true).order("seq")) as any[]).filter((a) => a.days.includes(wd));
+    const elogs = must(await d().from("english_logs").select("activity_id,done,minutes").eq("date", today)) as any[];
+    const items = must(await d().from("schedule_items").select("id,date,kind,subject,title,detail,start_time,minutes,unit_id,assignment_id,english_activity_id,status,started_at,completed_at,seq").eq("date", today).order("seq")) as any[];
+    const arith = must(await d().from("arith_sessions").select("id,level,total,correct,completed").eq("date", today).order("created_at", { ascending: false }).limit(1)) as any[];
+    const reviewDue = must(await d().from("wrong_items").select("id").eq("status", "resolved").lte("next_review_date", today)) as any[];
+    const wrongOpen = must(await d().from("wrong_items").select("id,status").in("status", ["wrong_confirmed", "retry_waiting", "remedial_needed", "reviewing"])) as any[];
+    const mood = must(await d().from("mood_logs").select("moment,mood,energy").eq("date", today)) as any[];
+    const weekStart = mondayOf(today);
+    const weekly = must(await d().from("reflections").select("id").eq("period", "weekly").eq("period_start", weekStart).maybeSingle());
+    return {
+      date: today, weekday: wd,
+      routines: routines.map((r) => ({ ...r, done: !!rlogs.find((l) => l.routine_id === r.id)?.done, confirmed: !!rlogs.find((l) => l.routine_id === r.id)?.parent_confirmed })),
+      english: eng.map((a) => ({ ...a, done: !!elogs.find((l) => l.activity_id === a.id)?.done, minutes: elogs.find((l) => l.activity_id === a.id)?.minutes ?? null })),
+      items, arith: arith[0] ?? null,
+      wrong: { open: wrongOpen.length, reviewDue: reviewDue.length },
+      mood, weeklyReflectionDone: !!weekly, weekStart,
+      xp: await xpTotal(),
+    };
+  },
+
+  async "routine.toggle"(b) {
+    const today = seoulToday();
+    const id = req(b.routine_id, "routine_id");
+    const done = !!b.done;
+    must(await d().from("routine_logs").upsert({ routine_id: id, date: today, done, done_at: done ? new Date().toISOString() : null }, { onConflict: "routine_id,date" }));
+    if (done) await awardXp("routine_done", `${id}:${today}`);
+    return { ok: true };
+  },
+
+  async "english.toggle"(b) {
+    const today = seoulToday();
+    const id = req(b.activity_id, "activity_id");
+    const done = !!b.done;
+    must(await d().from("english_logs").upsert({ activity_id: id, date: today, done, done_at: done ? new Date().toISOString() : null, minutes: b.minutes ?? null }, { onConflict: "activity_id,date" }));
+    if (done) await awardXp("english_done", `${id}:${today}`);
+    return { ok: true };
+  },
+
+  async "item.start"(b) {
+    const it = must(await d().from("schedule_items").select("id,date,status").eq("id", req(b.id, "id")).single()) as any;
+    if (it.status === "planned") must(await d().from("schedule_items").update({ status: "in_progress", started_at: new Date().toISOString() }).eq("id", it.id));
+    return { ok: true };
+  },
+
+  async "item.complete"(b) {
+    const it = must(await d().from("schedule_items").select("id,date,status,kind").eq("id", req(b.id, "id")).single()) as any;
+    if (it.status !== "done") {
+      must(await d().from("schedule_items").update({ status: "done", completed_at: new Date().toISOString() }).eq("id", it.id));
+      await awardXp("study_done", it.id, it.date);
+    }
+    return { ok: true };
+  },
+
+  async "assignment.get"(b) {
+    const a = must(await d().from("assignments").select("id,subject,unit_id,title,mode,stage,instructions,question_ids,material_id,pages,due_date,eval_mode").eq("id", req(b.id, "id")).single()) as any;
+    const questions = a.mode === "online" ? await publicQuestions(a.question_ids) : [];
+    const material = a.material_id ? must(await d().from("materials").select("title,series,grade,semester").eq("id", a.material_id).single()) : null;
+    const contents = a.unit_id ? must(await d().from("contents").select("id,kind,title,body,source_ref,seq").eq("unit_id", a.unit_id).eq("review_status", "approved").in("kind", ["goal", "explain", "summary", "example", "material_ref"]).order("seq")) : [];
+    const attempts = must(await d().from("attempts").select("id,status,submitted_at,mode").eq("assignment_id", a.id).eq("kind", "first").order("created_at")) as any[];
+    let results: any[] = [];
+    if (attempts.length) {
+      const last = attempts[attempts.length - 1];
+      results = (must(await d().from("attempt_answers").select("question_id,answer,auto_correct,needs_review,final_correct").eq("attempt_id", last.id)) as any[])
+        .map((r) => ({ question_id: r.question_id, answer: r.answer, correct: r.final_correct ?? r.auto_correct, pending: r.final_correct === null && r.needs_review }));
+    }
+    return { assignment: { ...a, question_ids: undefined }, material, questions, contents, attempts, results };
+  },
+
+  async "assignment.submit_online"(b) {
+    const a = must(await d().from("assignments").select("id,subject,mode,question_ids").eq("id", req(b.assignment_id, "assignment_id")).single()) as any;
+    if (a.mode !== "online") throw new HttpError(400, "온라인 과제가 아니에요");
+    const answers: { question_id: string; answer: unknown; self_solved?: boolean }[] = req(b.answers, "answers");
+    const prior = must(await d().from("attempts").select("id").eq("assignment_id", a.id).eq("kind", "first")) as any[];
+    if (prior.length) throw new HttpError(409, "이미 제출한 과제예요. 틀린 문제는 오답 노트에서 다시 풀어요.");
+    const att = must(await d().from("attempts").insert({ assignment_id: a.id, kind: "first", mode: "online", status: "submitted", submitted_at: new Date().toISOString() }).select("id").single()) as any;
+    const keys = must(await d().from("question_keys").select("question_id,answer,auto_gradable").in("question_id", a.question_ids)) as any[];
+    const qs = must(await d().from("questions").select("id,qtype,subject").in("id", a.question_ids)) as any[];
+    const out: any[] = [];
+    let allAuto = true, correctN = 0;
+    for (const qid of a.question_ids) {
+      const ans = answers.find((x) => x.question_id === qid);
+      const q = qs.find((x) => x.id === qid);
+      const g = autoGrade(q.qtype, keys.find((k) => k.question_id === qid) ?? null, ans?.answer ?? null);
+      if (g.needsReview) allAuto = false;
+      const row = must(await d().from("attempt_answers").insert({
+        attempt_id: att.id, question_id: qid, answer: ans?.answer ?? null, auto_correct: g.correct, needs_review: g.needsReview,
+        final_correct: g.needsReview ? null : g.correct, graded_by: g.needsReview ? null : "auto", graded_at: g.needsReview ? null : new Date().toISOString(), self_solved: ans?.self_solved ?? null,
+      }).select("id").single()) as any;
+      if (g.correct === true) correctN++;
+      if (g.correct === false) await openWrong(qid, q.subject, row.id, "wrong_confirmed");
+      out.push({ question_id: qid, correct: g.correct, pending: g.needsReview });
+    }
+    if (allAuto) must(await d().from("attempts").update({ status: "graded", graded_at: new Date().toISOString() }).eq("id", att.id));
+    await awardXp("assignment_submit", att.id);
+    if (correctN) await awardXp("correct_first", att.id, seoulToday(), correctN * 2);
+    return { attempt_id: att.id, results: out, correct: correctN, total: a.question_ids.length };
+  },
+
+  async "assignment.submit_paper"(b) {
+    const a = must(await d().from("assignments").select("id,mode").eq("id", req(b.assignment_id, "assignment_id")).single()) as any;
+    const photos: string[] = req(b.photos, "photos");
+    if (!photos.length || photos.length > 12) throw new HttpError(400, "사진은 1~12장까지 올릴 수 있어요");
+    const kind = b.wrong_item_id ? "retry" : "first";
+    const att = must(await d().from("attempts").insert({ assignment_id: a.id, wrong_item_id: b.wrong_item_id ?? null, kind, mode: "paper", status: "submitted", submitted_at: new Date().toISOString() }).select("id").single()) as any;
+    await savePhotos(att.id, photos);
+    await awardXp("assignment_submit", att.id);
+    return { attempt_id: att.id };
+  },
+
+  async "wrong.list"() {
+    const items = must(await d().from("wrong_items").select("id,question_id,subject,status,retry_question_id,review_stage,next_review_date,created_at,first_answer_id").not("status", "eq", "retained").order("created_at", { ascending: false }).limit(200)) as any[];
+    const today = seoulToday();
+    const qids = [...new Set(items.flatMap((w) => [w.question_id, w.retry_question_id].filter(Boolean)))];
+    const qs = qids.length ? must(await d().from("questions").select(Q_PUBLIC).in("id", qids)) as any[] : [];
+    const ids = items.map((w) => w.id);
+    const causes = ids.length ? must(await d().from("error_causes").select("wrong_item_id,cause,memo").eq("by", "child").in("wrong_item_id", ids)) as any[] : [];
+    const fbs = ids.length ? must(await d().from("feedbacks").select("wrong_item_id,body,created_at").eq("visible_to_child", true).in("wrong_item_id", ids)) as any[] : [];
+    const fids = items.map((w: any) => w.first_answer_id).filter(Boolean);
+    const firsts = fids.length ? must(await d().from("attempt_answers").select("id,question_id,answer").in("id", fids)) as any[] : [];
+    return items
+      .filter((w) => w.status !== "resolved" || (w.next_review_date && w.next_review_date <= today))
+      .map((w) => ({
+        ...w,
+        reviewDue: w.status === "resolved" && w.next_review_date && w.next_review_date <= today,
+        question: qs.find((q) => q.id === w.question_id) ?? null,
+        retry_question: w.retry_question_id ? qs.find((q) => q.id === w.retry_question_id) ?? null : null,
+        my_cause: causes.filter((c) => c.wrong_item_id === w.id).pop() ?? null,
+        feedback: fbs.filter((f) => f.wrong_item_id === w.id),
+        first_answer: firsts.find((f: any) => f.id === w.first_answer_id)?.answer ?? null,
+      }));
+  },
+
+  async "wrong.cause"(b) {
+    const cause = req(b.cause, "cause");
+    if (!CAUSES.includes(cause)) throw new HttpError(400, "원인 값이 올바르지 않아요");
+    must(await d().from("error_causes").insert({ wrong_item_id: req(b.wrong_id, "wrong_id"), by: "child", cause, memo: b.memo ?? null }));
+    return { ok: true };
+  },
+
+  // 해설: 재도전 이후(보충 필요·해결·복습)에만 공개
+  async "wrong.solution"(b) {
+    const w = must(await d().from("wrong_items").select("id,question_id,status").eq("id", req(b.wrong_id, "wrong_id")).single()) as any;
+    if (!["remedial_needed", "resolved", "retained"].includes(w.status)) throw new HttpError(403, "다시 풀어 본 뒤에 해설을 볼 수 있어요");
+    const k = must(await d().from("question_keys").select("explanation").eq("question_id", w.question_id).maybeSingle()) as any;
+    const rem = must(await d().from("remediations").select("id,content_id,question_ids,note,status").eq("wrong_item_id", w.id).order("created_at", { ascending: false }).limit(1)) as any[];
+    let content = null, questions: any[] = [];
+    if (rem[0]?.content_id) content = must(await d().from("contents").select("title,body,source_ref").eq("id", rem[0].content_id).eq("review_status", "approved").maybeSingle());
+    if (rem[0]?.question_ids?.length) questions = await publicQuestions(rem[0].question_ids);
+    return { explanation: k?.explanation ?? null, remediation: rem[0] ? { id: rem[0].id, status: rem[0].status, note: rem[0].note, content, questions } : null };
+  },
+
+  // 재도전(온라인 자동채점 가능하면 즉시, 아니면 부모 채점 대기). 복습 기한이 된 문제도 같은 경로
+  async "wrong.retry"(b) {
+    const w = must(await d().from("wrong_items").select("*").eq("id", req(b.wrong_id, "wrong_id")).single()) as any;
+    const today = seoulToday();
+    const reviewDue = w.status === "resolved" && w.next_review_date && w.next_review_date <= today;
+    if (!["wrong_confirmed", "retry_waiting", "remedial_needed", "reviewing"].includes(w.status) && !reviewDue) throw new HttpError(409, "지금은 다시 풀 수 없는 상태예요");
+    if (reviewDue) await setWrongStatus(w.id, "reviewing", "child", "누적 복습 시작");
+    const kind = reviewDue || w.status === "reviewing" ? "review" : w.status === "remedial_needed" ? "remedial" : "retry";
+    const qid = b.question_id && w.status === "remedial_needed" ? b.question_id : (w.retry_question_id ?? w.question_id);
+    const q = must(await d().from("questions").select("id,qtype,review_status").eq("id", qid).single()) as any;
+    assertChildCanSee(q);
+    if (b.photos?.length || q.qtype === "paper") {
+      const att = must(await d().from("attempts").insert({ wrong_item_id: w.id, kind, mode: "paper", status: "submitted", submitted_at: new Date().toISOString() }).select("id").single()) as any;
+      if (b.photos?.length) await savePhotos(att.id, b.photos);
+      must(await d().from("attempt_answers").insert({ attempt_id: att.id, question_id: qid, answer: b.answer ?? null, needs_review: true }));
+      if (kind !== "review") await setWrongStatus(w.id, "retry_submitted", "child", "재도전 제출(부모 채점 대기)");
+      return { pending: true };
+    }
+    const key = must(await d().from("question_keys").select("answer,auto_gradable").eq("question_id", qid).maybeSingle()) as any;
+    const g = autoGrade(q.qtype, key, b.answer);
+    const att = must(await d().from("attempts").insert({ wrong_item_id: w.id, kind, mode: "online", status: g.needsReview ? "submitted" : "graded", submitted_at: new Date().toISOString(), graded_at: g.needsReview ? null : new Date().toISOString() }).select("id").single()) as any;
+    must(await d().from("attempt_answers").insert({ attempt_id: att.id, question_id: qid, answer: b.answer ?? null, auto_correct: g.correct, needs_review: g.needsReview, final_correct: g.needsReview ? null : g.correct, graded_by: g.needsReview ? null : "auto", graded_at: g.needsReview ? null : new Date().toISOString(), self_solved: b.self_solved ?? null }));
+    if (g.needsReview) {
+      if (kind !== "review") await setWrongStatus(w.id, "retry_submitted", "child", "재도전 제출(부모 채점 대기)");
+      return { pending: true };
+    }
+    if (kind === "remedial" && g.correct) {
+      // 보충 문제를 맞히면 원래 문제로 다시 도전하게 한다
+      await setWrongStatus(w.id, "retry_waiting", "system", "보충 문제 정답 → 원래 문제 재도전");
+      const rem = must(await d().from("remediations").select("id").eq("wrong_item_id", w.id).eq("status", "open")) as any[];
+      for (const r of rem) must(await d().from("remediations").update({ status: "done", completed_at: new Date().toISOString() }).eq("id", r.id));
+      return { correct: true, next: "retry_original" };
+    }
+    if (kind === "remedial") return { correct: false };
+    await applyRetryResult(w.id, !!g.correct, "system");
+    return { correct: g.correct };
+  },
+
+  async "checkin.save"(b) {
+    const phase = req(b.phase, "phase");
+    if (!["before", "during", "after"].includes(phase)) throw new HttpError(400, "phase 값이 올바르지 않아요");
+    const row = must(await d().from("checkins").insert({ phase, schedule_item_id: b.schedule_item_id ?? null, subject: b.subject ?? null, unit_id: b.unit_id ?? null, answers: req(b.answers, "answers") }).select("id").single()) as any;
+    await awardXp("checkin", row.id);
+    return { id: row.id };
+  },
+
+  async prompts(b) {
+    let q = d().from("reflection_prompts").select("code,phase,text,kind,options,subjects,seq").eq("active", true).order("seq");
+    if (b.phase) q = q.eq("phase", b.phase);
+    return must(await q);
+  },
+
+  async "reflection.get"(b) {
+    const period = req(b.period, "period");
+    const start = b.period_start ?? (period === "weekly" ? mondayOf(seoulToday()) : seoulToday().slice(0, 8) + "01");
+    const row = must(await d().from("reflections").select("id,period,period_start,answers,updated_at").eq("period", period).eq("period_start", start).maybeSingle());
+    // 지난 주 성찰(비교용)
+    const prevStart = period === "weekly" ? addDays(start, -7) : null;
+    const prev = prevStart ? must(await d().from("reflections").select("answers").eq("period", period).eq("period_start", prevStart).maybeSingle()) : null;
+    return { period, period_start: start, reflection: row, previous: prev };
+  },
+
+  async "reflection.save"(b) {
+    const period = req(b.period, "period");
+    if (!["weekly", "monthly"].includes(period)) throw new HttpError(400, "period 값이 올바르지 않아요");
+    const start = req(b.period_start, "period_start");
+    const row = must(await d().from("reflections").upsert({ period, period_start: start, answers: req(b.answers, "answers") }, { onConflict: "period,period_start" }).select("id").single()) as any;
+    await awardXp(period === "weekly" ? "reflection_weekly" : "reflection_monthly", `${period}:${start}`);
+    return { id: row.id };
+  },
+
+  async "mood.save"(b) {
+    const moment = req(b.moment, "moment");
+    must(await d().from("mood_logs").insert({ date: seoulToday(), moment, mood: b.mood ?? null, energy: b.energy ?? null, note: b.note ?? null }));
+    return { ok: true };
+  },
+
+  async "arith.start"() {
+    const today = seoulToday();
+    const cur = must(await d().from("arith_sessions").select("id,level,problems,answers,total,correct,completed").eq("date", today).eq("completed", false).order("created_at", { ascending: false }).limit(1)) as any[];
+    if (cur.length) {
+      const s = cur[0];
+      return { id: s.id, level: s.level, total: s.total, problems: s.problems.map((p: any) => p.q), answers: s.answers.map((a: any) => ({ i: a.i, correct: a.correct })) };
+    }
+    const set = must(await d().from("subject_settings").select("config").eq("subject", "arith").maybeSingle()) as any;
+    const level = Math.min(5, Math.max(1, Number(set?.config?.level ?? 1)));
+    const n = Math.min(40, Math.max(5, Number(set?.config?.count ?? 20)));
+    const problems = makeSet(level, n);
+    const s = must(await d().from("arith_sessions").insert({ date: today, level, problems, total: problems.length }).select("id").single()) as any;
+    return { id: s.id, level, total: problems.length, problems: problems.map((p) => p.q), answers: [] };
+  },
+
+  async "arith.answer"(b) {
+    const s = must(await d().from("arith_sessions").select("*").eq("id", req(b.session_id, "session_id")).single()) as any;
+    if (s.completed) throw new HttpError(409, "이미 끝난 연습이에요");
+    const i = Number(req(b.index, "index"));
+    const p = s.problems[i];
+    if (!p) throw new HttpError(400, "문제 번호가 올바르지 않아요");
+    const val = Number(String(b.answer ?? "").replace(/[−–]/g, "-").replace(/\s/g, ""));
+    const correct = !isNaN(val) && String(b.answer ?? "").trim() !== "" && val === p.a;
+    const answers = [...s.answers];
+    const tries = answers.filter((a: any) => a.i === i).length;
+    if (answers.some((a: any) => a.i === i && a.correct)) return { correct: true, already: true };
+    answers.push({ i, v: b.answer, correct, t: tries + 1 });
+    const correctSet = new Set(answers.filter((a: any) => a.correct).map((a: any) => a.i));
+    const firstTry = answers.filter((a: any) => a.correct && a.t === 1).length;
+    must(await d().from("arith_sessions").update({ answers, correct: correctSet.size, first_try_correct: firstTry }).eq("id", s.id));
+    return { correct, tries: tries + 1 };
+  },
+
+  async "arith.finish"(b) {
+    const s = must(await d().from("arith_sessions").select("*").eq("id", req(b.session_id, "session_id")).single()) as any;
+    if (!s.completed) {
+      must(await d().from("arith_sessions").update({ completed: true, seconds: b.seconds ?? null }).eq("id", s.id));
+      await awardXp("arith_done", s.id, s.date);
+    }
+    return { total: s.total, correct: s.correct, first_try_correct: s.first_try_correct, level: s.level };
+  },
+
+  async xp() {
+    const total = await xpTotal();
+    const recent = must(await d().from("xp_events").select("date,code,xp").order("created_at", { ascending: false }).limit(30));
+    const rules = must(await d().from("xp_rules").select("code,label"));
+    return { ...total, recent, rules };
+  },
+
+  async rewards() {
+    const list = must(await d().from("rewards").select("id,name,cost,note").eq("active", true).order("cost"));
+    const claims = must(await d().from("reward_claims").select("id,reward_id,cost,status,created_at").order("created_at", { ascending: false }).limit(20));
+    return { rewards: list, claims, xp: await xpTotal() };
+  },
+
+  async "reward.claim"(b) {
+    const r = must(await d().from("rewards").select("id,cost,active").eq("id", req(b.reward_id, "reward_id")).single()) as any;
+    if (!r.active) throw new HttpError(400, "지금은 받을 수 없는 보상이에요");
+    const t = await xpTotal();
+    if (t.balance < r.cost) throw new HttpError(400, "경험치가 아직 모자라요");
+    must(await d().from("reward_claims").insert({ reward_id: r.id, cost: r.cost }));
+    return { ok: true };
+  },
+
+  async "question.flag"(b) {
+    must(await d().from("questions").update({ flagged: true, flag_note: String(b.note ?? "아이가 이상하다고 표시").slice(0, 500) }).eq("id", req(b.question_id, "question_id")));
+    return { ok: true };
+  },
+};
+
+// 사진: data URL(base64) → 비공개 버킷 photos/attempts/<id>/<n>.jpg
+export async function savePhotos(attemptId: string, photos: string[]) {
+  let n = 0;
+  for (const p of photos) {
+    const m = /^data:(image\/(jpeg|png|webp));base64,(.+)$/.exec(p);
+    if (!m) throw new HttpError(400, "사진 형식이 올바르지 않아요");
+    const bytes = Uint8Array.from(atob(m[3]), (c) => c.charCodeAt(0));
+    if (bytes.length > 6_000_000) throw new HttpError(400, "사진이 너무 커요");
+    const path = `attempts/${attemptId}/${++n}.${m[2] === "jpeg" ? "jpg" : m[2]}`;
+    const up = await d().storage.from("photos").upload(path, bytes, { contentType: m[1], upsert: true });
+    if (up.error) throw new HttpError(500, up.error.message);
+    must(await d().from("attempt_photos").insert({ attempt_id: attemptId, storage_path: path }));
+  }
+}
+
+export { WRONG_OPEN };

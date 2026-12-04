@@ -1,0 +1,369 @@
+// 부모 화면용 API. 모든 데이터 접근 가능(정답, 메모, 관찰 기록 포함)
+import { addDays, CAUSES, db, HttpError, mondayOf, must, req, seoulToday, sha256 } from "./shared.ts";
+import { applyRetryResult, markResolved, openWrong, setWrongStatus, createRemediation } from "./domain.ts";
+import { applyProposal, evaluateProgress, generateSchedule } from "./progress.ts";
+import { ARITH_LEVELS } from "./arith.ts";
+
+type H = (b: any) => Promise<unknown>;
+const d = () => db();
+const now = () => new Date().toISOString();
+
+// 부모가 직접 편집할 수 있는 설정·콘텐츠 테이블
+const EDITABLE: Record<string, string> = {
+  routines: "id", english_activities: "id", subject_settings: "subject", rewards: "id", xp_rules: "code",
+  reflection_prompts: "code", materials: "id", units: "id", concepts: "id", contents: "id", questions: "id",
+  question_keys: "question_id", progress_plans: "id", assignments: "id", schedule_items: "id", app_settings: "key",
+  ai_features: "code", unit_progress: "id", material_analyses: "id",
+};
+function table(name: string) {
+  if (!EDITABLE[name]) throw new HttpError(400, `편집할 수 없는 표예요: ${name}`);
+  return name;
+}
+
+async function photosFor(attemptIds: string[]) {
+  if (!attemptIds.length) return [];
+  const ph = must(await d().from("attempt_photos").select("attempt_id,storage_path").in("attempt_id", attemptIds)) as any[];
+  const out = [];
+  for (const p of ph) {
+    const s = await d().storage.from("photos").createSignedUrl(p.storage_path, 600);
+    out.push({ attempt_id: p.attempt_id, path: p.storage_path, url: s.data?.signedUrl ?? null });
+  }
+  return out;
+}
+
+function rate(n: number, total: number) { return total ? Math.round((n / total) * 100) : null; }
+
+export const parent: Record<string, H> = {
+  async dashboard() {
+    const today = seoulToday();
+    const [grading, proposals, flagged, wrong, claims, items, mood, aiReq] = await Promise.all([
+      d().from("attempts").select("id", { count: "exact", head: true }).eq("status", "submitted"),
+      d().from("progress_proposals").select("*").eq("status", "pending").order("created_at"),
+      d().from("questions").select("id,subject,prompt,flag_note").eq("flagged", true).limit(20),
+      d().from("wrong_items").select("status"),
+      d().from("reward_claims").select("id,reward_id,cost,created_at").eq("status", "pending"),
+      d().from("schedule_items").select("id,kind,subject,title,detail,status,started_at,completed_at,start_time,minutes").eq("date", today).order("seq"),
+      d().from("mood_logs").select("date,moment,mood,energy,note").gte("date", addDays(today, -6)).order("created_at"),
+      d().from("ai_requests").select("id,feature,status,created_at").in("status", ["pending"]),
+    ]);
+    const wc: Record<string, number> = {};
+    for (const w of (wrong.data ?? []) as any[]) wc[w.status] = (wc[w.status] ?? 0) + 1;
+    return { today, gradingQueue: grading.count ?? 0, proposals: proposals.data, flagged: flagged.data, wrongByStatus: wc, rewardClaims: claims.data, items: items.data, mood: mood.data, aiRequests: aiReq.data ?? [] };
+  },
+
+  // ---------- 공통 편집 ----------
+  async "crud.list"(b) {
+    const t = table(req(b.table, "table"));
+    let q: any = d().from(t).select(b.select ?? "*");
+    for (const [k, v] of Object.entries(b.eq ?? {})) q = q.eq(k, v);
+    if (b.order) q = q.order(b.order, { ascending: b.asc !== false });
+    q = q.limit(Math.min(Number(b.limit ?? 500), 2000));
+    return must(await q);
+  },
+  async "crud.save"(b) {
+    const t = table(req(b.table, "table"));
+    const rows = Array.isArray(b.rows) ? b.rows : [req(b.row, "row")];
+    return must(await d().from(t).upsert(rows, { onConflict: EDITABLE[t] }).select("*"));
+  },
+  async "crud.delete"(b) {
+    const t = table(req(b.table, "table"));
+    must(await d().from(t).delete().eq(EDITABLE[t], req(b.id, "id")));
+    return { ok: true };
+  },
+
+  // 문제 + 정답을 한 번에
+  async "question.save"(b) {
+    const q = req(b.question, "question");
+    const row = must(await d().from("questions").upsert(q).select("*").single()) as any;
+    if (b.key) must(await d().from("question_keys").upsert({ ...b.key, question_id: row.id, updated_at: now() }));
+    return row;
+  },
+  async "question.get"(b) {
+    const q = must(await d().from("questions").select("*").eq("id", req(b.id, "id")).single());
+    const key = must(await d().from("question_keys").select("*").eq("question_id", b.id).maybeSingle());
+    return { question: q, key };
+  },
+  async "questions.review"(b) {
+    // 검토 대기 목록 또는 승인/반려
+    if (b.ids && b.status) {
+      must(await d().from("questions").update({ review_status: b.status }).in("id", b.ids));
+      return { ok: true };
+    }
+    let q = d().from("questions").select("*, question_keys(*)").eq("review_status", b.review_status ?? "draft").order("created_at").limit(200);
+    if (b.subject) q = q.eq("subject", b.subject);
+    return must(await q);
+  },
+
+  // ---------- 확인(루틴·영어) ----------
+  async "day.view"(b) {
+    const date = b.date ?? seoulToday();
+    const [r, rl, e, el, it, ef] = await Promise.all([
+      d().from("routines").select("*").eq("active", true).order("seq"),
+      d().from("routine_logs").select("*").eq("date", date),
+      d().from("english_activities").select("*").eq("active", true).order("seq"),
+      d().from("english_logs").select("*").eq("date", date),
+      d().from("schedule_items").select("*").eq("date", date).order("seq"),
+      d().from("ef_observations").select("*").eq("date", date).order("created_at"),
+    ]);
+    return { date, routines: r.data, routineLogs: rl.data, english: e.data, englishLogs: el.data, items: it.data, ef: ef.data };
+  },
+  async "routine.confirm"(b) {
+    must(await d().from("routine_logs").upsert({ routine_id: req(b.routine_id, "routine_id"), date: b.date ?? seoulToday(), parent_confirmed: !!b.confirmed, ...(b.done !== undefined ? { done: !!b.done } : {}) }, { onConflict: "routine_id,date" }));
+    return { ok: true };
+  },
+  async "english.confirm"(b) {
+    must(await d().from("english_logs").upsert({ activity_id: req(b.activity_id, "activity_id"), date: b.date ?? seoulToday(), parent_confirmed: !!b.confirmed, ...(b.done !== undefined ? { done: !!b.done } : {}), ...(b.minutes !== undefined ? { minutes: b.minutes } : {}) }, { onConflict: "activity_id,date" }));
+    return { ok: true };
+  },
+
+  // ---------- 일정·진도 ----------
+  async "schedule.generate"(b) {
+    const from = b.from ?? seoulToday();
+    return await generateSchedule(from, b.to ?? addDays(from, 6));
+  },
+  async "schedule.range"(b) {
+    return must(await d().from("schedule_items").select("*").gte("date", req(b.from, "from")).lte("date", req(b.to, "to")).order("date").order("seq"));
+  },
+  async "progress.evaluate"() { return await evaluateProgress(); },
+  async "progress.proposals"(b) {
+    return must(await d().from("progress_proposals").select("*").eq("status", b.status ?? "pending").order("created_at", { ascending: false }).limit(100));
+  },
+  async "progress.decide"(b) {
+    return await applyProposal(req(b.id, "id"), req(b.action, "action"), b.params, b.note);
+  },
+  async "progress.overview"() {
+    const subjects = must(await d().from("subjects").select("*").order("seq")) as any[];
+    const plans = must(await d().from("progress_plans").select("*").order("subject").order("seq")) as any[];
+    const units = must(await d().from("units").select("id,subject,title,code,grade,semester,seq,page_from,page_to,is_enrichment,status").order("subject").order("grade").order("semester").order("seq")) as any[];
+    const prog = must(await d().from("unit_progress").select("*")) as any[];
+    return { subjects, plans, units, progress: prog };
+  },
+  async "unit.mark"(b) {
+    must(await d().from("unit_progress").upsert({ unit_id: req(b.unit_id, "unit_id"), stage: b.stage ?? "unit", status: req(b.status, "status"), done_at: b.status === "done" ? now() : null, updated_at: now() }, { onConflict: "unit_id,stage" }));
+    return { ok: true };
+  },
+
+  // ---------- 채점 ----------
+  async "grading.queue"() {
+    const atts = must(await d().from("attempts").select("*").eq("status", "submitted").order("submitted_at")) as any[];
+    const ids = atts.map((a) => a.id);
+    const answers = ids.length ? must(await d().from("attempt_answers").select("*").in("attempt_id", ids)) as any[] : [];
+    const qids = [...new Set(answers.map((a) => a.question_id))];
+    const qs = qids.length ? must(await d().from("questions").select("*, question_keys(*)").in("id", qids)) as any[] : [];
+    const asg = [...new Set(atts.map((a) => a.assignment_id).filter(Boolean))];
+    const assignments = asg.length ? must(await d().from("assignments").select("*").in("id", asg)) as any[] : [];
+    const aiOut = ids.length ? must(await d().from("ai_outputs").select("*").in("feature", ["photo_assist", "essay_assist"]).order("created_at", { ascending: false }).limit(200)) as any[] : [];
+    return {
+      attempts: atts.map((a) => ({
+        ...a, assignment: assignments.find((x) => x.id === a.assignment_id) ?? null,
+        answers: answers.filter((x) => x.attempt_id === a.id).map((x) => ({ ...x, question: qs.find((q) => q.id === x.question_id) ?? null })),
+        ai: aiOut.filter((o) => o.target?.attempt_id === a.id),
+      })),
+      photos: await photosFor(ids),
+    };
+  },
+
+  // 문항 하나 채점(온라인 서술형, 재도전 등)
+  async "grading.answer"(b) {
+    const aa = must(await d().from("attempt_answers").select("*, attempts(*)").eq("id", req(b.attempt_answer_id, "attempt_answer_id")).single()) as any;
+    const correct = !!b.correct;
+    must(await d().from("attempt_answers").update({ final_correct: correct, graded_by: "parent", graded_at: now(), needs_review: false }).eq("id", aa.id));
+    if (b.note) must(await d().from("grading_notes").insert({ attempt_id: aa.attempt_id, attempt_answer_id: aa.id, note: b.note }));
+    const att = aa.attempts;
+    let wrongId: string | null = att.wrong_item_id;
+    if (att.kind === "first") {
+      if (!correct) {
+        const q = must(await d().from("questions").select("subject").eq("id", aa.question_id).single()) as any;
+        wrongId = await openWrong(aa.question_id, q.subject, aa.id, "wrong_confirmed");
+      }
+    } else if (wrongId) {
+      if (att.kind === "remedial") {
+        if (correct) await setWrongStatus(wrongId, "retry_waiting", "parent", "보충 문제 정답 → 원래 문제 재도전");
+      } else {
+        await applyRetryResult(wrongId, correct, "parent");
+      }
+    }
+    if (b.feedback) must(await d().from("feedbacks").insert({ attempt_answer_id: aa.id, wrong_item_id: wrongId, body: b.feedback, visible_to_child: b.feedback_visible !== false }));
+    const left = must(await d().from("attempt_answers").select("id").eq("attempt_id", aa.attempt_id).is("final_correct", null)) as any[];
+    if (!left.length) must(await d().from("attempts").update({ status: "graded", graded_at: now() }).eq("id", aa.attempt_id));
+    return { ok: true, wrong_item_id: wrongId };
+  },
+
+  // 종이 문제 첫 제출 채점: 틀린 번호만 입력하면 교재 문제로 등록하고 오답을 연다
+  async "grading.paper"(b) {
+    const att = must(await d().from("attempts").select("*").eq("id", req(b.attempt_id, "attempt_id")).single()) as any;
+    const a = att.assignment_id ? must(await d().from("assignments").select("*").eq("id", att.assignment_id).single()) as any : null;
+    const wrong: { page?: number; number: string; note?: string }[] = b.wrong ?? [];
+    const created: string[] = [];
+    for (const w of wrong) {
+      let q = must(await d().from("questions").select("id").eq("material_id", a?.material_id ?? null).eq("page", w.page ?? null).eq("number", String(w.number)).maybeSingle()) as any;
+      if (!q) {
+        q = must(await d().from("questions").insert({ subject: a?.subject ?? req(b.subject, "subject"), unit_id: a?.unit_id ?? null, stage: a?.stage ?? "basic", qtype: "paper", prompt: `${w.page ? `p.${w.page} ` : ""}${w.number}번`, origin: "textbook", material_id: a?.material_id ?? null, page: w.page ?? null, number: String(w.number), review_status: "approved" }).select("id").single());
+        must(await d().from("question_keys").insert({ question_id: q.id, auto_gradable: false }));
+      }
+      const aa = must(await d().from("attempt_answers").insert({ attempt_id: att.id, question_id: q.id, final_correct: false, graded_by: "parent", graded_at: now() }).select("id").single()) as any;
+      const wid = await openWrong(q.id, a?.subject ?? b.subject, aa.id, "wrong_confirmed");
+      if (w.note) must(await d().from("grading_notes").insert({ attempt_id: att.id, attempt_answer_id: aa.id, note: w.note }));
+      created.push(wid);
+    }
+    must(await d().from("attempts").update({ status: "graded", graded_at: now() }).eq("id", att.id));
+    if (b.summary) must(await d().from("grading_notes").insert({ attempt_id: att.id, note: `총 ${b.summary.total ?? "?"}문제 중 ${b.summary.correct ?? "?"}개 정답${b.summary.memo ? ` · ${b.summary.memo}` : ""}` }));
+    return { wrong_items: created };
+  },
+
+  // ---------- 오답 ----------
+  async "wrong.list"(b) {
+    let q = d().from("wrong_items").select("*, questions(*, question_keys(*))").order("updated_at", { ascending: false }).limit(300);
+    if (b.status) q = q.eq("status", b.status);
+    if (b.subject) q = q.eq("subject", b.subject);
+    const items = must(await q) as any[];
+    const ids = items.map((w) => w.id);
+    const [causes, logs, rems, fbs] = ids.length ? await Promise.all([
+      d().from("error_causes").select("*").in("wrong_item_id", ids),
+      d().from("wrong_status_log").select("*").in("wrong_item_id", ids).order("at"),
+      d().from("remediations").select("*").in("wrong_item_id", ids),
+      d().from("feedbacks").select("*").in("wrong_item_id", ids),
+    ]) : [{ data: [] }, { data: [] }, { data: [] }, { data: [] }] as any;
+    return items.map((w) => ({
+      ...w,
+      causes: (causes.data ?? []).filter((c: any) => c.wrong_item_id === w.id),
+      log: (logs.data ?? []).filter((c: any) => c.wrong_item_id === w.id),
+      remediations: (rems.data ?? []).filter((c: any) => c.wrong_item_id === w.id),
+      feedbacks: (fbs.data ?? []).filter((c: any) => c.wrong_item_id === w.id),
+    }));
+  },
+  async "wrong.cause"(b) {
+    if (!CAUSES.includes(b.cause)) throw new HttpError(400, "원인 값이 올바르지 않아요");
+    must(await d().from("error_causes").insert({ wrong_item_id: req(b.wrong_id, "wrong_id"), by: "parent", cause: b.cause, memo: b.memo ?? null }));
+    return { ok: true };
+  },
+  async "wrong.assign_retry"(b) {
+    // 재도전 문제 지정(원래 문제 또는 유사 문제) 후 재도전 대기로
+    must(await d().from("wrong_items").update({ retry_question_id: b.question_id ?? null }).eq("id", req(b.wrong_id, "wrong_id")));
+    await setWrongStatus(b.wrong_id, "retry_waiting", "parent", b.question_id ? "유사 문제로 재도전 지정" : "원래 문제로 재도전 지정");
+    return { ok: true };
+  },
+  async "wrong.set_status"(b) {
+    if (b.status === "resolved") await markResolved(req(b.wrong_id, "wrong_id"), "parent", b.note ?? "부모 확인");
+    else await setWrongStatus(req(b.wrong_id, "wrong_id"), req(b.status, "status"), "parent", b.note);
+    return { ok: true };
+  },
+  async "wrong.feedback"(b) {
+    must(await d().from("feedbacks").insert({ wrong_item_id: req(b.wrong_id, "wrong_id"), body: req(b.body, "body"), visible_to_child: b.visible !== false }));
+    return { ok: true };
+  },
+  async "remediation.set"(b) {
+    if (b.id) must(await d().from("remediations").update({ content_id: b.content_id ?? null, question_ids: b.question_ids ?? [], note: b.note ?? null }).eq("id", b.id));
+    else await createRemediation(req(b.wrong_id, "wrong_id"));
+    return { ok: true };
+  },
+
+  // ---------- 실행기능 관찰 ----------
+  async "ef.save"(b) {
+    const row = req(b.row, "row");
+    return must(await d().from("ef_observations").upsert({ date: seoulToday(), ...row }).select("*").single());
+  },
+  async "ef.list"(b) {
+    return must(await d().from("ef_observations").select("*").gte("date", b.from ?? addDays(seoulToday(), -27)).lte("date", b.to ?? seoulToday()).order("date"));
+  },
+
+  // ---------- 성찰·마음·비교 ----------
+  async "reflect.view"(b) {
+    const from = b.from ?? addDays(seoulToday(), -27);
+    const [refl, revs, checks, mood] = await Promise.all([
+      d().from("reflections").select("*").gte("period_start", addDays(from, -31)).order("period_start"),
+      d().from("reflection_revisions").select("*").order("revised_at", { ascending: false }).limit(50),
+      d().from("checkins").select("*").gte("created_at", from).order("created_at"),
+      d().from("mood_logs").select("*").gte("date", from).order("date"),
+    ]);
+    return { reflections: refl.data, revisions: revs.data, checkins: checks.data, mood: mood.data };
+  },
+  // 아이의 예상·자기평가 vs 실제 결과, 아이가 고른 오답 원인 vs 부모 판단
+  async compare(b) {
+    const from = b.from ?? addDays(seoulToday(), -27);
+    const checks = must(await d().from("checkins").select("*").eq("phase", "after").gte("created_at", from)) as any[];
+    const items = must(await d().from("schedule_items").select("id,date,subject,assignment_id").in("id", checks.map((c) => c.schedule_item_id).filter(Boolean).concat(["00000000-0000-0000-0000-000000000000"]))) as any[];
+    const rows = [];
+    for (const c of checks) {
+      const it = items.find((i) => i.id === c.schedule_item_id);
+      let actual: number | null = null;
+      if (it?.assignment_id) {
+        const at = must(await d().from("attempts").select("id").eq("assignment_id", it.assignment_id).eq("kind", "first").limit(1)) as any[];
+        if (at.length) {
+          const ans = must(await d().from("attempt_answers").select("final_correct").eq("attempt_id", at[0].id).not("final_correct", "is", null)) as any[];
+          actual = rate(ans.filter((a) => a.final_correct).length, ans.length);
+        }
+      }
+      rows.push({ date: it?.date ?? c.created_at.slice(0, 10), subject: c.subject, self: c.answers, actual_accuracy: actual });
+    }
+    const causes = must(await d().from("error_causes").select("wrong_item_id,by,cause").gte("created_at", from)) as any[];
+    const byWrong: Record<string, any> = {};
+    for (const c of causes) { byWrong[c.wrong_item_id] ??= {}; byWrong[c.wrong_item_id][c.by] = c.cause; }
+    const pairs = Object.entries(byWrong).filter(([, v]) => v.child && v.parent).map(([id, v]) => ({ wrong_item_id: id, child: v.child, parent: v.parent, ai: v.ai ?? null, match: v.child === v.parent }));
+    return { selfVsActual: rows, causePairs: pairs, causeAgreement: rate(pairs.filter((p) => p.match).length, pairs.length) };
+  },
+
+  // ---------- 통계 ----------
+  async stats(b) {
+    const to = b.to ?? seoulToday();
+    const from = b.from ?? addDays(to, -27);
+    const subjects = must(await d().from("subjects").select("*").order("seq")) as any[];
+    const items = must(await d().from("schedule_items").select("date,kind,subject,status").gte("date", from).lte("date", to).lte("date", seoulToday())) as any[];
+    const atts = must(await d().from("attempts").select("id,assignment_id,kind,created_at").gte("created_at", from)) as any[];
+    const asg = must(await d().from("assignments").select("id,subject")) as any[];
+    const ans = atts.length ? must(await d().from("attempt_answers").select("attempt_id,final_correct").in("attempt_id", atts.map((a) => a.id)).not("final_correct", "is", null)) as any[] : [];
+    const perSubject = subjects.filter((s) => s.in_stats).map((s) => {
+      const its = items.filter((i) => i.subject === s.code);
+      const firstIds = new Set(atts.filter((a) => a.kind === "first" && asg.find((x) => x.id === a.assignment_id)?.subject === s.code).map((a) => a.id));
+      const fa = ans.filter((a) => firstIds.has(a.attempt_id));
+      return { subject: s.code, name: s.name, planned: its.length, done: its.filter((i) => i.status === "done").length, completion: rate(its.filter((i) => i.status === "done").length, its.length), answered: fa.length, accuracy: rate(fa.filter((a) => a.final_correct).length, fa.length) };
+    });
+    const rl = must(await d().from("routine_logs").select("date,done,routine_id").gte("date", from).lte("date", to)) as any[];
+    const el = must(await d().from("english_logs").select("date,done").gte("date", from).lte("date", to)) as any[];
+    const ar = must(await d().from("arith_sessions").select("date,level,total,correct,first_try_correct,seconds,completed").gte("date", from).lte("date", to).order("date")) as any[];
+    const wi = must(await d().from("wrong_items").select("status,subject,created_at,resolved_at")) as any[];
+    const ca = must(await d().from("error_causes").select("by,cause").gte("created_at", from)) as any[];
+    const ef = must(await d().from("ef_observations").select("domain,level,delay_min,prompts,intervention").gte("date", from).lte("date", to)) as any[];
+    const efAvg: Record<string, { n: number; avg: number | null }> = {};
+    for (const e of ef) { const x = efAvg[e.domain] ??= { n: 0, avg: 0 }; if (e.level) { x.avg = ((x.avg ?? 0) * x.n + e.level) / (x.n + 1); x.n++; } }
+    const causeDist: Record<string, Record<string, number>> = {};
+    for (const c of ca) { causeDist[c.by] ??= {}; causeDist[c.by][c.cause] = (causeDist[c.by][c.cause] ?? 0) + 1; }
+    const wrongStatus: Record<string, number> = {};
+    for (const w of wi) wrongStatus[w.status] = (wrongStatus[w.status] ?? 0) + 1;
+    const xp = must(await d().from("xp_events").select("date,xp").gte("date", from).lte("date", to)) as any[];
+    return {
+      from, to, perSubject,
+      routine: { total: rl.length, done: rl.filter((r) => r.done).length, rate: rate(rl.filter((r) => r.done).length, rl.length) },
+      english: { total: el.length, done: el.filter((r) => r.done).length, rate: rate(el.filter((r) => r.done).length, el.length) },
+      arith: ar.map((a) => ({ ...a, accuracy: rate(a.first_try_correct, a.total), levelName: ARITH_LEVELS[a.level] })),
+      wrongStatus, causeDist, ef: efAvg, xp: xp.reduce((s, r) => s + r.xp, 0),
+    };
+  },
+
+  // ---------- 보상 ----------
+  async "reward.decide"(b) {
+    must(await d().from("reward_claims").update({ status: req(b.status, "status"), decided_at: now() }).eq("id", req(b.id, "id")));
+    return { ok: true };
+  },
+  async "xp.adjust"(b) {
+    // 부모가 직접 주거나 빼는 경험치
+    must(await d().from("xp_events").insert({ date: seoulToday(), code: "parent_bonus", xp: Number(req(b.xp, "xp")), ref: `bonus:${crypto.randomUUID()}` }));
+    return { ok: true };
+  },
+
+  // ---------- 접속 주소 ----------
+  async "keys.rotate"(b) {
+    const role = req(b.role, "role");
+    if (!["parent", "child"].includes(role)) throw new HttpError(400, "role 값이 올바르지 않아요");
+    const raw = [...crypto.getRandomValues(new Uint8Array(24))].map((x) => x.toString(36).padStart(2, "0")).join("").slice(0, 32);
+    must(await d().from("access_keys").update({ revoked_at: now() }).eq("role", role).is("revoked_at", null));
+    must(await d().from("access_keys").insert({ role, key_hash: await sha256(raw), label: b.label ?? null }));
+    return { role, key: raw }; // 원문은 이번 한 번만 보여 준다
+  },
+
+  // ---------- 주간 범위 도우미 ----------
+  async week(b) {
+    const start = b.start ?? mondayOf(seoulToday());
+    return { start, end: addDays(start, 6) };
+  },
+};

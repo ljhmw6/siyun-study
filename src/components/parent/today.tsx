@@ -1,0 +1,99 @@
+"use client";
+import { useCallback, useEffect, useState } from "react";
+import { Btn, Card, Field, H, inputCls, Pill } from "../ui";
+import { STATUS_LABEL, SUBJECT_LABEL } from "@/lib/api";
+
+type Any = any;
+type P = { api: (op: string, a?: Any) => Promise<Any>; say: (m: string) => void };
+
+export function Dashboard({ api, say, go }: P & { go: (t: string) => void }) {
+  const [d, setD] = useState<Any>(null);
+  const load = useCallback(() => api("dashboard").then(setD).catch((e) => say(e.message)), [api, say]);
+  useEffect(() => { load(); }, [load]);
+  if (!d) return <p>불러오는 중…</p>;
+  const mood = d.mood.filter((m: Any) => m.mood);
+  return (
+    <>
+      <h1 className="text-2xl font-bold">오늘 ({d.today})</h1>
+      <div className="mt-3 grid grid-cols-2 gap-2 md:grid-cols-4">
+        <Card><button onClick={() => go("grade")} className="text-left"><p className="text-slate-500">채점 대기</p><p className="text-3xl font-bold">{d.gradingQueue}</p></button></Card>
+        <Card><button onClick={() => go("wrong")} className="text-left"><p className="text-slate-500">열린 오답</p><p className="text-3xl font-bold">{(d.wrongByStatus.wrong_confirmed ?? 0) + (d.wrongByStatus.retry_waiting ?? 0) + (d.wrongByStatus.retry_submitted ?? 0) + (d.wrongByStatus.remedial_needed ?? 0)}</p></button></Card>
+        <Card><button onClick={() => go("ai")} className="text-left"><p className="text-slate-500">AI 요청 대기</p><p className="text-3xl font-bold">{d.aiRequests.length}</p></button></Card>
+        <Card><p className="text-slate-500">보상 신청</p><p className="text-3xl font-bold">{d.rewardClaims.length}</p></Card>
+      </div>
+      <H>진도 조정 제안 (승인해야 반영돼요)</H>
+      {!d.proposals.length && <Card>지금 제안이 없어요.</Card>}
+      {d.proposals.map((p: Any) => <Proposal key={p.id} p={p} api={api} say={say} reload={load} />)}
+      <div className="mt-2 flex gap-2"><Btn kind="sub" onClick={async () => { const r = await api("progress.evaluate"); say(`제안 ${r.created}개 만들었어요`); load(); }}>진도 점검하기</Btn><Btn kind="sub" onClick={async () => { const r = await api("schedule.generate", {}); say(`이번 주 일정 ${r.created}개를 만들었어요`); load(); }}>이번 주 일정 만들기</Btn></div>
+      {d.rewardClaims.length > 0 && <><H>보상 신청</H>{d.rewardClaims.map((c: Any) => <Card key={c.id} className="mb-2 flex items-center gap-2"><span className="flex-1">{c.cost} 경험치 신청 ({c.created_at.slice(0, 10)})</span><Btn onClick={async () => { await api("reward.decide", { id: c.id, status: "approved" }); load(); }}>승인</Btn><Btn kind="sub" onClick={async () => { await api("reward.decide", { id: c.id, status: "rejected" }); load(); }}>보류</Btn></Card>)}</>}
+      {d.flagged.length > 0 && <><H>시윤이가 이상하다고 표시한 문제</H>{d.flagged.map((q: Any) => <Card key={q.id} className="mb-2">{SUBJECT_LABEL[q.subject]} · {q.prompt?.slice(0, 60)} <span className="text-slate-500">{q.flag_note}</span></Card>)}</>}
+      <H>오늘 일정 진행</H>
+      {d.items.map((i: Any) => <Card key={i.id} className="mb-2 flex items-center gap-2"><b className="flex-1">{i.title}<span className="ml-2 text-slate-500">{i.detail}</span></b><Pill tone={i.status === "done" ? "green" : i.status === "in_progress" ? "amber" : "slate"}>{{ planned: "예정", in_progress: "하는 중", done: "끝", skipped: "건너뜀" }[i.status as string]}</Pill>{i.started_at && <span className="text-sm text-slate-500">{new Date(i.started_at).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}~{i.completed_at ? new Date(i.completed_at).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" }) : ""}</span>}</Card>)}
+      {mood.length > 0 && <><H>최근 마음 기록 (시윤이가 직접 고른 값)</H><div className="flex flex-wrap gap-2">{mood.map((m: Any, i: number) => <Pill key={i} tone={m.mood <= 2 ? "rose" : m.mood === 3 ? "amber" : "green"}>{m.date.slice(5)} {["😢", "🙁", "😐", "🙂", "😄"][m.mood - 1]} 힘 {m.energy ?? "-"}</Pill>)}</div></>}
+    </>
+  );
+}
+
+function Proposal({ p, api, say, reload }: P & { p: Any; reload: () => void }) {
+  const [days, setDays] = useState(String(p.params?.days ?? ""));
+  const label = { advance: "다음 단원으로", hold: "멈추고 보충", postpone: "일정 미루기", reduce: "분량 줄이기" }[p.kind as string];
+  return (
+    <Card className="mb-2">
+      <p className="text-lg font-bold">{SUBJECT_LABEL[p.subject]} · {label}</p>
+      <p className="text-slate-700">{p.reason}</p>
+      <p className="text-sm text-slate-500">근거: 정답률 {p.metrics.accuracy ?? "-"}% · 푼 문제 {p.metrics.answered ?? 0}개 · 남은 오답 {p.metrics.openWrong ?? 0}개 · 밀린 날 {p.metrics.overdueDays ?? 0}일</p>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        {p.params?.days !== undefined && <label className="flex items-center gap-1">일수 <input className="w-16 rounded border p-2" value={days} onChange={(e) => setDays(e.target.value)} /></label>}
+        <Btn onClick={async () => { await api("progress.decide", { id: p.id, action: "approve", params: p.params?.days !== undefined && days !== String(p.params.days) ? { days: Number(days) } : undefined }); say("반영했어요"); reload(); }}>승인</Btn>
+        <Btn kind="sub" onClick={async () => { await api("progress.decide", { id: p.id, action: "reject" }); reload(); }}>거절</Btn>
+      </div>
+    </Card>
+  );
+}
+
+const DOMAINS: [string, string][] = [["initiation", "시작하기"], ["planning", "계획·순서"], ["focus", "집중 유지"], ["persistence", "과제 지속"], ["completion", "마무리"], ["self_check", "자기 점검"], ["error_fix", "오류 수정"], ["independence", "독립 수행"]];
+const LEVELS = ["", "스스로 시작하고 완료", "한 번 알림 후 실행", "한 번 지시 후 실행", "반복 재촉 후 실행", "부모의 직접 도움 필요", "미완료"];
+const INTERV: [string, string][] = [["none", "없음"], ["reminder", "알림"], ["instruction", "지시"], ["repeated", "반복 재촉"], ["direct_help", "직접 도움"]];
+
+export function DayCheck({ api, say }: P) {
+  const [date, setDate] = useState(new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10));
+  const [v, setV] = useState<Any>(null);
+  const [ef, setEf] = useState<Any | null>(null);
+  const load = useCallback(() => api("day.view", { date }).then(setV), [api, date]);
+  useEffect(() => { load(); }, [load]);
+  if (!v) return null;
+  const log = (id: string) => v.routineLogs.find((l: Any) => l.routine_id === id);
+  const elog = (id: string) => v.englishLogs.find((l: Any) => l.activity_id === id);
+  return (
+    <>
+      <H>하루 확인 · 관찰</H>
+      <input type="date" className={inputCls + " mb-2 max-w-xs"} value={date} onChange={(e) => setDate(e.target.value)} />
+      <div className="grid gap-2 md:grid-cols-2">
+        {v.routines.map((r: Any) => { const l = log(r.id); return <Card key={r.id} className="flex items-center gap-2"><span className="flex-1"><b>{r.name}</b> <Pill tone={l?.done ? "green" : "slate"}>{l?.done ? "했어요" : "아직"}</Pill></span><Btn kind={l?.parent_confirmed ? "main" : "sub"} onClick={async () => { await api("routine.confirm", { routine_id: r.id, date, confirmed: !l?.parent_confirmed }); load(); }}>{l?.parent_confirmed ? "확인함" : "확인"}</Btn><Btn kind="ghost" onClick={() => setEf({ date, routine_id: r.id, domain: "initiation" })}>관찰</Btn></Card>; })}
+        {v.english.map((a: Any) => { const l = elog(a.id); return <Card key={a.id} className="flex items-center gap-2"><span className="flex-1"><b>🇬🇧 {a.name}</b> <Pill tone={l?.done ? "green" : "slate"}>{l?.done ? "했어요" : "아직"}</Pill></span><Btn kind={l?.parent_confirmed ? "main" : "sub"} onClick={async () => { await api("english.confirm", { activity_id: a.id, date, confirmed: !l?.parent_confirmed }); load(); }}>{l?.parent_confirmed ? "확인함" : "확인"}</Btn></Card>; })}
+        {v.items.filter((i: Any) => i.kind !== "english").map((i: Any) => <Card key={i.id} className="flex items-center gap-2"><span className="flex-1"><b>{i.title}</b> <Pill>{STATUS_LABEL[i.status] ?? { planned: "예정", in_progress: "하는 중", done: "끝", skipped: "건너뜀" }[i.status as string]}</Pill></span><Btn kind="ghost" onClick={() => setEf({ date, schedule_item_id: i.id, domain: "initiation", planned_start: i.start_time?.slice(0, 5), actual_start: i.started_at ? new Date(i.started_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Seoul" }) : "", completed_time: i.completed_at ? new Date(i.completed_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Seoul" }) : "" })}>관찰 기록</Btn></Card>)}
+      </div>
+      {v.ef.length > 0 && <p className="mt-2 text-slate-600">이 날 관찰 기록 {v.ef.length}건 · {v.ef.map((e: Any) => `${DOMAINS.find((d) => d[0] === e.domain)?.[1]} ${e.level ?? "-"}`).join(", ")}</p>}
+      {ef && (
+        <div className="fixed inset-0 z-40 overflow-y-auto bg-black/40 p-4"><div className="mx-auto max-w-xl rounded-2xl bg-white p-4">
+          <h3 className="mb-1 text-lg font-bold">실행기능 관찰 기록</h3><p className="mb-3 text-sm text-slate-500">직접 본 것만 적어 주세요. 비워 둔 칸은 비어 있는 그대로 기록돼요.</p>
+          <Field label="영역"><select className={inputCls} value={ef.domain} onChange={(e) => setEf({ ...ef, domain: e.target.value })}>{DOMAINS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
+          <Field label="수행 수준"><select className={inputCls} value={ef.level ?? ""} onChange={(e) => setEf({ ...ef, level: e.target.value ? Number(e.target.value) : null })}><option value="">-</option>{LEVELS.slice(1).map((l, i) => <option key={i} value={i + 1}>{i + 1}. {l}</option>)}</select></Field>
+          <div className="grid grid-cols-3 gap-2">
+            <Field label="예정 시작"><input type="time" className={inputCls} value={ef.planned_start ?? ""} onChange={(e) => setEf({ ...ef, planned_start: e.target.value || null })} /></Field>
+            <Field label="실제 시작"><input type="time" className={inputCls} value={ef.actual_start ?? ""} onChange={(e) => setEf({ ...ef, actual_start: e.target.value || null })} /></Field>
+            <Field label="완료"><input type="time" className={inputCls} value={ef.completed_time ?? ""} onChange={(e) => setEf({ ...ef, completed_time: e.target.value || null })} /></Field>
+            <Field label="시작 지연(분)"><input type="number" className={inputCls} value={ef.delay_min ?? ""} onChange={(e) => setEf({ ...ef, delay_min: e.target.value === "" ? null : Number(e.target.value) })} /></Field>
+            <Field label="중단·이탈(번)"><input type="number" className={inputCls} value={ef.interruptions ?? ""} onChange={(e) => setEf({ ...ef, interruptions: e.target.value === "" ? null : Number(e.target.value) })} /></Field>
+            <Field label="재촉(번)"><input type="number" className={inputCls} value={ef.prompts ?? ""} onChange={(e) => setEf({ ...ef, prompts: e.target.value === "" ? null : Number(e.target.value) })} /></Field>
+          </div>
+          <Field label="부모 개입"><select className={inputCls} value={ef.intervention ?? ""} onChange={(e) => setEf({ ...ef, intervention: e.target.value || null })}><option value="">-</option>{INTERV.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
+          <Field label="스스로 점검했나요"><select className={inputCls} value={ef.self_check == null ? "" : String(ef.self_check)} onChange={(e) => setEf({ ...ef, self_check: e.target.value === "" ? null : e.target.value === "true" })}><option value="">모름</option><option value="true">했어요</option><option value="false">안 했어요</option></select></Field>
+          <Field label="미완료 이유"><input className={inputCls} value={ef.incomplete_reason ?? ""} onChange={(e) => setEf({ ...ef, incomplete_reason: e.target.value || null })} /></Field>
+          <Field label="메모(부모만 봐요)"><textarea rows={2} className={inputCls} value={ef.memo ?? ""} onChange={(e) => setEf({ ...ef, memo: e.target.value || null })} /></Field>
+          <div className="flex gap-2"><Btn onClick={async () => { await api("ef.save", { row: ef }); say("기록했어요"); setEf(null); load(); }}>저장</Btn><Btn kind="sub" onClick={() => setEf(null)}>닫기</Btn></div>
+        </div></div>
+      )}
+    </>
+  );
+}

@@ -1,0 +1,44 @@
+"use client";
+// 브라우저는 DB에 직접 접근하지 않고, 접속 키를 담아 서버 함수(api)만 호출한다.
+const BASE = process.env.NEXT_PUBLIC_API_URL ?? "https://xooszsltrpfzzksjnbbb.supabase.co/functions/v1/api";
+
+export function loadKey(name: "p" | "c"): string | null {
+  if (typeof window === "undefined") return null;
+  const h = window.location.hash.replace(/^#/, "");
+  if (h.length >= 16) {
+    localStorage.setItem(`siyun-key-${name}`, h);
+    history.replaceState(null, "", window.location.pathname);
+    return h;
+  }
+  return localStorage.getItem(`siyun-key-${name}`);
+}
+export function clearKey(name: "p" | "c") { localStorage.removeItem(`siyun-key-${name}`); }
+
+export async function call<T = any>(key: string, op: string, args: Record<string, unknown> = {}): Promise<T> {
+  const res = await fetch(BASE, { method: "POST", headers: { "content-type": "application/json", "x-access-key": key }, body: JSON.stringify({ op, args }) });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(j.error ?? `오류 ${res.status}`);
+  return j.data as T;
+}
+
+// 사진을 줄여서(긴 변 1600px, JPEG) data URL로
+export async function shrinkPhoto(file: File): Promise<string> {
+  const url = URL.createObjectURL(file);
+  const img = await new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
+  const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+  URL.revokeObjectURL(url);
+  return c.toDataURL("image/jpeg", 0.8);
+}
+
+export const CAUSE_LABEL: Record<string, string> = {
+  concept: "개념 부족", interpretation: "문제 해석 오류", missed_condition: "조건 누락", calculation: "계산 실수",
+  reasoning: "논리적 추론 오류", data: "자료 해석 오류", expression: "서술·표현 부족", careless: "단순 실수", other: "기타", unsure: "잘 모르겠어요",
+};
+export const SUBJECT_LABEL: Record<string, string> = { math: "수학", arith: "기초연산", science: "과학", social: "사회", vocab: "어휘", english: "영어" };
+export const STATUS_LABEL: Record<string, string> = {
+  grading: "채점 대기", wrong_confirmed: "오답 확인", retry_waiting: "재풀이 대기", retry_submitted: "재풀이 제출",
+  remedial_needed: "보충 학습 필요", resolved: "해결 확인", reviewing: "누적 복습", retained: "복습 통과",
+};

@@ -1,0 +1,67 @@
+"use client";
+import { useCallback, useEffect, useState } from "react";
+import { Btn, Card, inputCls, Pill } from "../ui";
+import { CAUSE_LABEL, STATUS_LABEL, SUBJECT_LABEL } from "@/lib/api";
+
+type Any = any;
+type P = { api: (op: string, a?: Any) => Promise<Any>; say: (m: string) => void };
+
+export function WrongMgr({ api, say }: P) {
+  const [list, setList] = useState<Any[] | null>(null);
+  const [f, setF] = useState({ status: "", subject: "" });
+  const load = useCallback(() => api("wrong.list", { status: f.status || undefined, subject: f.subject || undefined }).then(setList), [api, f]);
+  useEffect(() => { load(); }, [load]);
+  return (
+    <>
+      <h1 className="text-2xl font-bold">오답 관리</h1>
+      <div className="my-3 flex gap-2">
+        <select className={inputCls + " max-w-48"} value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}><option value="">모든 상태</option>{Object.entries(STATUS_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+        <select className={inputCls + " max-w-40"} value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })}><option value="">모든 과목</option>{["math", "science", "social", "vocab"].map((k) => <option key={k} value={k}>{SUBJECT_LABEL[k]}</option>)}</select>
+      </div>
+      {list?.map((w) => <One key={w.id} w={w} api={api} say={say} reload={load} />)}
+      {list && !list.length && <Card>해당하는 오답이 없어요.</Card>}
+    </>
+  );
+}
+
+function One({ w, api, say, reload }: P & { w: Any; reload: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [fb, setFb] = useState("");
+  const cause = (by: string) => w.causes.filter((c: Any) => c.by === by).pop();
+  const q = w.questions;
+  const sims = useSims(api, open, w.question_id);
+  return (
+    <Card className="mb-2">
+      <button className="flex w-full items-center gap-2 text-left" onClick={() => setOpen(!open)}>
+        <Pill tone={w.status === "remedial_needed" ? "rose" : w.status === "retained" ? "green" : "indigo"}>{STATUS_LABEL[w.status]}</Pill><Pill>{SUBJECT_LABEL[w.subject]}</Pill>
+        <span className="flex-1 truncate">{q?.prompt ?? `${q?.page ?? ""}쪽 ${q?.number ?? ""}번`}</span>
+        <span className="text-sm text-slate-500">시윤 {cause("child") ? CAUSE_LABEL[cause("child").cause] : "-"} / 부모 {cause("parent") ? CAUSE_LABEL[cause("parent").cause] : "-"}{cause("ai") ? ` / AI ${CAUSE_LABEL[cause("ai").cause]}` : ""}</span>
+      </button>
+      {open && (
+        <div className="mt-3 border-t pt-3">
+          <p className="font-semibold">{q?.prompt}</p>
+          {q?.question_keys && <p className="text-sm text-emerald-700">정답: {JSON.stringify((Array.isArray(q.question_keys) ? q.question_keys[0] : q.question_keys)?.answer)}</p>}
+          <p className="mt-2 font-semibold">내 판단 (시윤이의 선택은 바꾸지 않아요)</p>
+          <div className="flex flex-wrap gap-1">{Object.entries(CAUSE_LABEL).map(([k, l]) => <button key={k} onClick={async () => { await api("wrong.cause", { wrong_id: w.id, cause: k }); say("기록했어요"); reload(); }} className={`min-h-10 rounded-full px-3 ${cause("parent")?.cause === k ? "bg-indigo-600 text-white" : "bg-slate-100"}`}>{l}</button>)}</div>
+          {cause("child")?.memo && <p className="mt-1 text-slate-600">시윤 메모: {cause("child").memo}</p>}
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Btn kind="sub" onClick={async () => { await api("wrong.assign_retry", { wrong_id: w.id }); say("원래 문제로 재도전 지정"); reload(); }}>원래 문제로 재도전</Btn>
+            <Btn kind="sub" onClick={async () => { await api("wrong.set_status", { wrong_id: w.id, status: "resolved" }); say("해결 확인, 3일 뒤 복습 예정"); reload(); }}>해결 확인</Btn>
+            <Btn kind="ghost" onClick={async () => { await api("ai.request", { feature: "similar_gen", target: { wrong_id: w.id, n: 2 } }); say("유사 문제 요청을 올렸어요"); }}>유사 문제 요청(AI)</Btn>
+          </div>
+          {sims.length > 0 && <div className="mt-2"><p className="font-semibold">승인된 유사 문제로 재도전</p>{sims.map((s: Any) => <div key={s.id} className="mb-1 flex items-center gap-2"><span className="flex-1 truncate">{s.prompt}</span><Btn kind="sub" onClick={async () => { await api("wrong.assign_retry", { wrong_id: w.id, question_id: s.id }); say("유사 문제로 재도전 지정"); reload(); }}>지정</Btn></div>)}</div>}
+          <div className="mt-3 flex gap-2"><input className={inputCls} placeholder="시윤이에게 보여줄 피드백" value={fb} onChange={(e) => setFb(e.target.value)} /><Btn kind="sub" disabled={!fb} onClick={async () => { await api("wrong.feedback", { wrong_id: w.id, body: fb }); setFb(""); say("저장했어요"); reload(); }}>보내기</Btn></div>
+          <p className="mt-3 font-semibold">상태 변경 이력</p>
+          {w.log.map((l: Any) => <p key={l.id} className="text-sm text-slate-600">{l.at.slice(0, 16).replace("T", " ")} · {l.actor === "child" ? "시윤" : l.actor === "parent" ? "부모" : "시스템"} · {l.from_status ? STATUS_LABEL[l.from_status] + " → " : ""}{STATUS_LABEL[l.to_status]} {l.note && `(${l.note})`}</p>)}
+          {w.remediations.map((r: Any) => <p key={r.id} className="mt-1 text-sm">보충: {r.status === "done" ? "완료" : "진행"} {r.note}</p>)}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function useSims(api: P["api"], open: boolean, qid: string) {
+  const [s, setS] = useState<Any[]>([]);
+  useEffect(() => { if (open) api("crud.list", { table: "questions", eq: { similar_of: qid, review_status: "approved" } }).then(setS).catch(() => {}); }, [open, qid, api]);
+  return s;
+}

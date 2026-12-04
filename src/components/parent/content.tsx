@@ -1,0 +1,119 @@
+"use client";
+import { useCallback, useEffect, useState } from "react";
+import { Btn, Card, Field, H, inputCls, Pill } from "../ui";
+import { Crud } from "../crud";
+import { SUBJECT_LABEL } from "@/lib/api";
+
+type Any = any;
+type P = { api: (op: string, a?: Any) => Promise<Any>; say: (m: string) => void };
+const SUBJ = ["math", "arith", "science", "social", "vocab", "english"];
+const STAGES = ["diagnostic", "prereq", "concept_check", "basic", "applied", "advanced", "top", "descriptive", "unit_eval", "review", "remedial", "similar"];
+const QTYPES = ["mc", "short", "choice", "sentence", "essay", "data", "steps", "classify", "paper"];
+
+export function Content({ api, say }: P) {
+  const [sub, setSub] = useState("q");
+  const tabs: [string, string][] = [["q", "문제 검토·추가"], ["a", "과제 만들기"], ["u", "단원"], ["c", "설명 콘텐츠"], ["m", "교재"], ["an", "학습지 분석"]];
+  return (
+    <>
+      <div className="mb-3 flex flex-wrap gap-2">{tabs.map(([k, l]) => <Btn key={k} kind={sub === k ? "main" : "sub"} onClick={() => setSub(k)}>{l}</Btn>)}</div>
+      {sub === "q" && <Questions api={api} say={say} />}
+      {sub === "a" && <Assignments api={api} say={say} />}
+      {sub === "u" && <Crud api={api} table="units" title="단원" order="seq" cols={[{ k: "subject", label: "과목", type: "select", options: SUBJ }, { k: "grade", label: "학년", type: "number" }, { k: "semester", label: "학기", type: "number" }, { k: "seq", label: "순서", type: "number" }, { k: "title", label: "단원명" }, { k: "code", label: "코드" }, { k: "area", label: "영역" }, { k: "material_id", label: "교재 ID", show: false }, { k: "page_from", label: "시작쪽", type: "number" }, { k: "page_to", label: "끝쪽", type: "number" }, { k: "source", label: "출처", type: "select", options: ["textbook", "curriculum", "kjso", "claude", "parent"], show: false }, { k: "is_enrichment", label: "심화(필수 아님)", type: "bool" }, { k: "status", label: "상태", type: "select", options: ["draft", "confirmed"] }]} defaults={{ subject: "math", source: "textbook", status: "draft", seq: 0 }} />}
+      {sub === "c" && <Crud api={api} table="contents" title="설명·학습 콘텐츠" cols={[{ k: "subject", label: "과목", type: "select", options: SUBJ }, { k: "unit_id", label: "단원 ID" }, { k: "concept_id", label: "개념 ID", show: false }, { k: "kind", label: "종류", type: "select", options: ["goal", "explain", "summary", "example", "remedial", "material_ref"] }, { k: "title", label: "제목" }, { k: "body", label: "내용", type: "textarea", show: false }, { k: "origin", label: "출처", type: "select", options: ["source_ref", "ai", "claude", "parent"] }, { k: "source_ref", label: "원본 참조" }, { k: "review_status", label: "검토", type: "select", options: ["draft", "approved", "rejected"] }, { k: "seq", label: "순서", type: "number", show: false }]} defaults={{ subject: "science", kind: "explain", origin: "claude", review_status: "draft", seq: 0 }} />}
+      {sub === "m" && <Crud api={api} table="materials" title="교재·학습지" cols={[{ k: "subject", label: "과목", type: "select", options: SUBJ }, { k: "title", label: "이름" }, { k: "series", label: "시리즈" }, { k: "grade", label: "학년", type: "number" }, { k: "semester", label: "학기", type: "number" }, { k: "level", label: "단계" }, { k: "file_ref", label: "파일 위치", show: false }, { k: "answer_ref", label: "정답 위치", show: false }, { k: "notes", label: "메모", type: "textarea", show: false }, { k: "active", label: "사용", type: "bool" }]} defaults={{ subject: "math", active: true }} />}
+      {sub === "an" && <Crud api={api} table="material_analyses" title="학습지 분석 결과" cols={[{ k: "material_id", label: "교재 ID" }, { k: "unit_id", label: "단원 ID" }, { k: "analysis", label: "분석(JSON)", type: "json" }, { k: "origin", label: "출처", type: "select", options: ["ai", "claude", "parent"] }, { k: "status", label: "검토", type: "select", options: ["draft", "approved", "rejected"] }]} defaults={{ origin: "claude", status: "draft" }} />}
+    </>
+  );
+}
+
+function Questions({ api, say }: P) {
+  const [list, setList] = useState<Any[]>([]);
+  const [rs, setRs] = useState("draft");
+  const [subject, setSubject] = useState("");
+  const [edit, setEdit] = useState<Any | null>(null);
+  const load = useCallback(() => api("questions.review", { review_status: rs, subject: subject || undefined }).then(setList), [api, rs, subject]);
+  useEffect(() => { load(); }, [load]);
+  return (
+    <>
+      <div className="mb-2 flex flex-wrap gap-2"><select className={inputCls + " max-w-40"} value={rs} onChange={(e) => setRs(e.target.value)}><option value="draft">검토 대기</option><option value="approved">승인됨</option><option value="rejected">반려</option></select><select className={inputCls + " max-w-40"} value={subject} onChange={(e) => setSubject(e.target.value)}><option value="">모든 과목</option>{SUBJ.map((s) => <option key={s} value={s}>{SUBJECT_LABEL[s]}</option>)}</select><Btn kind="sub" onClick={() => setEdit({ question: { subject: "science", stage: "basic", qtype: "mc", origin: "claude", review_status: "draft", difficulty: 2 }, key: { auto_gradable: true, answer: {} } })}>＋ 문제 추가</Btn></div>
+      <p className="mb-2 text-sm text-slate-500">승인한 문제만 시윤이에게 보여요. AI·Claude가 만든 문제는 정답을 확인하고 승인해요.</p>
+      {list.map((q) => { const k = Array.isArray(q.question_keys) ? q.question_keys[0] : q.question_keys; return (
+        <Card key={q.id} className="mb-2">
+          <div className="flex items-center gap-2"><Pill>{SUBJECT_LABEL[q.subject]}</Pill><Pill tone="indigo">{q.stage}</Pill><Pill>{q.qtype}</Pill><Pill tone={q.origin === "ai" || q.origin === "claude" ? "amber" : "slate"}>{{ textbook: "교재", ai: "AI 생성", claude: "Claude 작성", parent: "직접" }[q.origin as string]}</Pill>{q.flagged && <Pill tone="rose">신고됨 {q.flag_note}</Pill>}</div>
+          <p className="mt-1 whitespace-pre-wrap font-semibold">{q.prompt ?? `${q.page ?? ""}쪽 ${q.number ?? ""}번`}</p>
+          {q.choices && <p className="text-slate-600">보기: {JSON.stringify(q.choices)}</p>}
+          <p className="text-emerald-700">정답: {JSON.stringify(k?.answer)}</p>{k?.explanation && <p className="text-slate-600">해설: {k.explanation}</p>}
+          <div className="mt-2 flex gap-2">
+            {rs !== "approved" && <Btn onClick={async () => { await api("questions.review", { ids: [q.id], status: "approved" }); load(); }}>승인</Btn>}
+            {rs !== "rejected" && <Btn kind="sub" onClick={async () => { await api("questions.review", { ids: [q.id], status: "rejected" }); load(); }}>반려</Btn>}
+            <Btn kind="ghost" onClick={() => setEdit({ question: { ...q, question_keys: undefined }, key: k ?? { auto_gradable: true, answer: {} } })}>수정</Btn>
+          </div>
+        </Card>); })}
+      {!list.length && <Card>없어요.</Card>}
+      {edit && <QEdit e={edit} setE={setEdit} api={api} say={say} done={() => { setEdit(null); load(); }} />}
+    </>
+  );
+}
+
+function QEdit({ e, setE, api, say, done }: Any) {
+  const q = e.question, k = e.key;
+  const [ans, setAns] = useState(JSON.stringify(k.answer ?? {}));
+  const [ch, setCh] = useState(q.choices ? JSON.stringify(q.choices) : "");
+  const [dt, setDt] = useState(q.data ? JSON.stringify(q.data) : "");
+  const sq = (p: Any) => setE({ ...e, question: { ...q, ...p } });
+  const sk = (p: Any) => setE({ ...e, key: { ...k, ...p } });
+  return (
+    <div className="fixed inset-0 z-40 overflow-y-auto bg-black/40 p-4"><div className="mx-auto max-w-2xl rounded-2xl bg-white p-4">
+      <h3 className="mb-2 text-lg font-bold">문제와 정답</h3>
+      <div className="grid grid-cols-2 gap-2">
+        <Field label="과목"><select className={inputCls} value={q.subject} onChange={(x) => sq({ subject: x.target.value })}>{SUBJ.map((s) => <option key={s} value={s}>{SUBJECT_LABEL[s]}</option>)}</select></Field>
+        <Field label="단계"><select className={inputCls} value={q.stage} onChange={(x) => sq({ stage: x.target.value })}>{STAGES.map((s) => <option key={s}>{s}</option>)}</select></Field>
+        <Field label="유형"><select className={inputCls} value={q.qtype} onChange={(x) => sq({ qtype: x.target.value })}>{QTYPES.map((s) => <option key={s}>{s}</option>)}</select></Field>
+        <Field label="난이도(1~5)"><input type="number" className={inputCls} value={q.difficulty ?? ""} onChange={(x) => sq({ difficulty: Number(x.target.value) || null })} /></Field>
+        <Field label="단원 ID"><input className={inputCls} value={q.unit_id ?? ""} onChange={(x) => sq({ unit_id: x.target.value || null })} /></Field>
+        <Field label="출처"><select className={inputCls} value={q.origin} onChange={(x) => sq({ origin: x.target.value })}>{["textbook", "ai", "claude", "parent"].map((s) => <option key={s}>{s}</option>)}</select></Field>
+      </div>
+      <Field label="문제"><textarea rows={3} className={inputCls} value={q.prompt ?? ""} onChange={(x) => sq({ prompt: x.target.value })} /></Field>
+      <Field label='보기 (JSON 배열, 예: ["가","나","다"])'><input className={inputCls} value={ch} onChange={(x) => setCh(x.target.value)} /></Field>
+      <Field label="추가 자료 (JSON, 예: 지문·표·분류 항목)"><input className={inputCls} value={dt} onChange={(x) => setDt(x.target.value)} /></Field>
+      <Field label='정답 (JSON: {"correct":1} · {"accept":["답1","답2"]} · {"map":{"항목":"분류"}} · {"steps":[["1단계 답"],["2단계 답"]]})'><input className={inputCls} value={ans} onChange={(x) => setAns(x.target.value)} /></Field>
+      <label className="mb-3 flex items-center gap-2"><input type="checkbox" className="h-6 w-6" checked={k.auto_gradable !== false} onChange={(x) => sk({ auto_gradable: x.target.checked })} />자동 채점 (서술형은 끄고 평가 기준을 적어요)</label>
+      <Field label="해설"><textarea rows={3} className={inputCls} value={k.explanation ?? ""} onChange={(x) => sk({ explanation: x.target.value })} /></Field>
+      <Field label="출제 의도"><input className={inputCls} value={k.intent ?? ""} onChange={(x) => sk({ intent: x.target.value })} /></Field>
+      <Field label="평가 기준"><input className={inputCls} value={k.rubric ?? ""} onChange={(x) => sk({ rubric: x.target.value })} /></Field>
+      <div className="flex gap-2"><Btn onClick={async () => { try { await api("question.save", { question: { ...q, choices: ch ? JSON.parse(ch) : null, data: dt ? JSON.parse(dt) : null }, key: { auto_gradable: k.auto_gradable !== false, answer: JSON.parse(ans || "{}"), explanation: k.explanation ?? null, intent: k.intent ?? null, rubric: k.rubric ?? null } }); say("저장했어요"); done(); } catch (er) { say((er as Error).message); } }}>저장</Btn><Btn kind="sub" onClick={() => setE(null)}>닫기</Btn></div>
+    </div></div>
+  );
+}
+
+function Assignments({ api, say }: P) {
+  const [list, setList] = useState<Any[]>([]);
+  const [f, setF] = useState<Any>({ subject: "science", mode: "online", title: "", unit_id: "", pages: "", instructions: "", material_id: "", stage: "basic" });
+  const [qs, setQs] = useState<Any[]>([]);
+  const [pick, setPick] = useState<string[]>([]);
+  const [item, setItem] = useState({ date: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), id: "" });
+  const load = useCallback(() => api("crud.list", { table: "assignments", order: "created_at", asc: false, limit: 50 }).then(setList), [api]);
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => { if (f.mode === "online") api("questions.review", { review_status: "approved", subject: f.subject }).then((r: Any[]) => setQs(f.unit_id ? r.filter((q) => q.unit_id === f.unit_id) : r)); }, [api, f.mode, f.subject, f.unit_id]);
+  return (
+    <>
+      <Card>
+        <h3 className="mb-2 text-lg font-bold">새 과제</h3>
+        <div className="grid gap-2 md:grid-cols-2">
+          <Field label="제목"><input className={inputCls} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></Field>
+          <Field label="과목"><select className={inputCls} value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value, mode: e.target.value === "math" ? "paper" : "online" })}>{["math", "science", "social", "vocab"].map((s) => <option key={s} value={s}>{SUBJECT_LABEL[s]}</option>)}</select></Field>
+          <Field label="방식"><select className={inputCls} value={f.mode} onChange={(e) => setF({ ...f, mode: e.target.value })}><option value="paper">종이 + 사진</option><option value="online">온라인</option></select></Field>
+          <Field label="단원 ID(선택)"><input className={inputCls} value={f.unit_id} onChange={(e) => setF({ ...f, unit_id: e.target.value })} /></Field>
+          <Field label="교재 ID(종이)"><input className={inputCls} value={f.material_id} onChange={(e) => setF({ ...f, material_id: e.target.value })} /></Field>
+          <Field label="쪽·범위(종이)"><input className={inputCls} value={f.pages} onChange={(e) => setF({ ...f, pages: e.target.value })} /></Field>
+        </div>
+        <Field label="안내"><textarea rows={2} className={inputCls} value={f.instructions} onChange={(e) => setF({ ...f, instructions: e.target.value })} /></Field>
+        {f.mode === "online" && <><p className="font-semibold">문제 고르기 (승인된 문제 {qs.length}개)</p><div className="max-h-64 overflow-y-auto">{qs.map((q) => <label key={q.id} className="flex items-center gap-2 border-b py-1"><input type="checkbox" className="h-5 w-5" checked={pick.includes(q.id)} onChange={() => setPick(pick.includes(q.id) ? pick.filter((x) => x !== q.id) : [...pick, q.id])} /><span className="flex-1 truncate">{q.prompt}</span><Pill>{q.stage}</Pill></label>)}</div></>}
+        <div className="mt-2"><Btn disabled={!f.title || (f.mode === "online" && !pick.length)} onClick={async () => { const r = await api("crud.save", { table: "assignments", row: { subject: f.subject, mode: f.mode, title: f.title, unit_id: f.unit_id || null, material_id: f.material_id || null, pages: f.pages || null, instructions: f.instructions || null, stage: f.stage, question_ids: pick } }); say(`과제를 만들었어요 (ID ${r[0].id.slice(0, 8)})`); setPick([]); load(); }}>과제 만들기</Btn></div>
+      </Card>
+      <H>만든 과제를 날짜에 넣기</H>
+      <div className="mb-2 flex flex-wrap gap-2"><input type="date" className={inputCls + " max-w-44"} value={item.date} onChange={(e) => setItem({ ...item, date: e.target.value })} /></div>
+      {list.map((a) => <Card key={a.id} className="mb-1 flex items-center gap-2"><span className="flex-1"><b>{a.title}</b> <Pill>{SUBJECT_LABEL[a.subject]}</Pill> <Pill tone="indigo">{a.mode === "paper" ? "사진" : "온라인"}</Pill></span><Btn kind="sub" onClick={async () => { await api("crud.save", { table: "schedule_items", row: { date: item.date, kind: "study", subject: a.subject, title: a.title, detail: a.pages ?? null, assignment_id: a.id, unit_id: a.unit_id, seq: 40, source: "parent" } }); say(`${item.date} 일정에 넣었어요`); }}>일정에 넣기</Btn><Btn kind="ghost" onClick={async () => { await api("crud.delete", { table: "assignments", id: a.id }); load(); }}>삭제</Btn></Card>)}
+    </>
+  );
+}
