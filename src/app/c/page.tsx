@@ -207,7 +207,7 @@ function Checkin({ phase, item, api, onDone }: Any) {
     <div>
       <p className="text-sm font-semibold text-indigo-600">{item.title}</p>
       <h2 className="mb-1 text-3xl font-extrabold">{phase === "before" ? "🚀 " : "🏁 "}{title}</h2>
-      <p className="mb-4 text-slate-500">{phase === "before" ? "골라서 답하면 공부를 시작할 수 있어요." : "짧게만 답해요. 건너뛰어도 괜찮아요."}</p>
+      <p className="mb-4 text-slate-500">{phase === "before" ? "골라서 답하면 공부를 시작할 수 있어요." : "골라서 답하면 오늘 공부가 끝나요."}</p>
       {prompts.map((p) => (
         <Card key={p.code} className="mb-3">
           <p className="mb-2 text-lg font-semibold">{p.text}</p>
@@ -217,8 +217,7 @@ function Checkin({ phase, item, api, onDone }: Any) {
         </Card>
       ))}
       <div className="flex gap-2">
-        <Btn disabled={phase === "before" && prompts.some((p) => p.kind !== "text" && ans[p.code] === undefined)} onClick={async () => { if (Object.keys(ans).length) await api("checkin.save", { phase, schedule_item_id: item.id, subject: item.subject, unit_id: item.unit_id, answers: ans }); onDone(); }}>{phase === "before" ? "공부 시작" : "저장하고 끝내기"}</Btn>
-        {phase !== "before" && <Btn kind="ghost" onClick={onDone}>건너뛰기</Btn>}
+        <Btn disabled={prompts.some((p) => p.kind !== "text" && ans[p.code] === undefined)} onClick={async () => { if (Object.keys(ans).length) await api("checkin.save", { phase, schedule_item_id: item.id, subject: item.subject, unit_id: item.unit_id, answers: ans }); onDone(); }}>{phase === "before" ? "공부 시작" : "저장하고 끝내기"}</Btn>
       </div>
     </div>
   );
