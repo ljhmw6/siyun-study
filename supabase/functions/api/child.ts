@@ -165,16 +165,15 @@ export const child: Record<string, H> = {
     return { ok: true };
   },
 
-  // 해설: 재도전 이후(보충 필요·해결·복습)에만 공개
+  // 찾아보기 안내: 정답·해설·쪽수는 아이에게 보내지 않는다(부모 결정). 어떤 개념을 찾아볼지만 알려 준다.
   async "wrong.solution"(b) {
-    const w = must(await d().from("wrong_items").select("id,question_id,status").eq("id", req(b.wrong_id, "wrong_id")).single()) as any;
-    if (!["remedial_needed", "resolved", "retained"].includes(w.status)) throw new HttpError(403, "다시 풀어 본 뒤에 해설을 볼 수 있어요");
-    const k = must(await d().from("question_keys").select("explanation").eq("question_id", w.question_id).maybeSingle()) as any;
-    const rem = must(await d().from("remediations").select("id,content_id,question_ids,note,status").eq("wrong_item_id", w.id).order("created_at", { ascending: false }).limit(1)) as any[];
-    let content = null, questions: any[] = [];
-    if (rem[0]?.content_id) content = must(await d().from("contents").select("title,body,source_ref").eq("id", rem[0].content_id).eq("review_status", "approved").maybeSingle());
-    if (rem[0]?.question_ids?.length) questions = await publicQuestions(rem[0].question_ids);
-    return { explanation: k?.explanation ?? null, remediation: rem[0] ? { id: rem[0].id, status: rem[0].status, note: rem[0].note, content, questions } : null };
+    const w = must(await d().from("wrong_items").select("id,question_id").eq("id", req(b.wrong_id, "wrong_id")).single()) as any;
+    const q = must(await d().from("questions").select("unit_id,concept_id,material_id,page,subject").eq("id", w.question_id).single()) as any;
+    const unit = q.unit_id ? must(await d().from("units").select("title").eq("id", q.unit_id).maybeSingle()) as any : null;
+    const concept = q.concept_id ? must(await d().from("concepts").select("name").eq("id", q.concept_id).maybeSingle()) as any : null;
+    const rem = must(await d().from("remediations").select("id,question_ids,status").eq("wrong_item_id", w.id).order("created_at", { ascending: false }).limit(1)) as any[];
+    const questions = rem[0]?.question_ids?.length ? await publicQuestions(rem[0].question_ids) : [];
+    return { lookup: { concept: concept?.name ?? null, unit: unit?.title ? String(unit.title).replace(/\s*\(.*?\)\s*/g, " ").replace(/^\S+\s+\d+단원\s*/, "").trim() : null }, remediation: rem[0] ? { id: rem[0].id, status: rem[0].status, questions } : null };
   },
 
   // 재도전(온라인 자동채점 가능하면 즉시, 아니면 부모 채점 대기). 복습 기한이 된 문제도 같은 경로

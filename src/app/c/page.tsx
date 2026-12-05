@@ -406,6 +406,21 @@ function Wrong({ api, say, reload }: Any) {
   );
 }
 
+// 답 대신 스스로 찾아보게 하는 안내
+function LookUp({ g }: Any) {
+  const topic = g?.concept ?? g?.unit;
+  return (
+    <div className="rounded-xl bg-sky-50 p-3 text-lg">
+      {topic ? <p>🔎 <b>{topic}</b> 개념을 찾아봐요.</p> : <p>🔎 이 문제에 쓰인 개념이 무엇인지 먼저 생각해 봐요.</p>}
+      <ol className="mt-2 list-decimal space-y-1 pl-6 text-slate-700">
+        <li>문제를 소리 내어 천천히 다시 읽고, 주어진 조건에 밑줄을 쳐요.</li>
+        <li>책에서 이 개념의 설명과 비슷한 예제를 스스로 찾아 읽어요.</li>
+        <li>예제와 내 풀이에서 어디가 다른지 찾아보고 다시 풀어요.</li>
+      </ol>
+    </div>
+  );
+}
+
 function WrongCard({ w, api, say, reload }: Any) {
   const [cause, setCause] = useState<string>(w.my_cause?.cause ?? "");
   const [memo, setMemo] = useState("");
@@ -414,13 +429,12 @@ function WrongCard({ w, api, say, reload }: Any) {
   const [photos, setPhotos] = useState<string[]>([]);
   const { busy, run } = useAsync();
   const q = w.retry_question ?? w.question;
-  const canSol = ["remedial_needed", "resolved", "retained"].includes(w.status);
   async function retry(extra: Any = {}) {
     const r: Any = await run<Any>(() => api("wrong.retry", { wrong_id: w.id, answer: ans, photos: photos.length ? photos : undefined, ...extra }));
     if (!r) return;
     if (r.pending) say("제출했어요. 부모님이 확인해요");
     else if (r.correct) say(r.next === "retry_original" ? "맞았어요! 이제 처음 문제에 다시 도전해요" : "맞았어요! 스스로 고쳤어요 👏");
-    else say("아직이에요. 해설과 보충 설명을 보고 다시 해 봐요");
+    else say("아직이에요. 책에서 찾아보고 다시 해 봐요");
     reload();
   }
   return (
@@ -435,8 +449,7 @@ function WrongCard({ w, api, say, reload }: Any) {
         <div className="flex flex-wrap gap-2">{Object.entries(CAUSE_LABEL).map(([k, l]) => <button key={k} onClick={() => setCause(k)} className={`min-h-11 rounded-full px-3 ${cause === k ? "bg-indigo-600 text-white" : "bg-slate-100"}`}>{l}</button>)}</div>
         {cause && cause !== w.my_cause?.cause && <div className="mt-2 flex gap-2"><input className={inputCls} placeholder="한마디 (안 써도 돼요)" value={memo} onChange={(e) => setMemo(e.target.value)} /><Btn kind="sub" onClick={async () => { await api("wrong.cause", { wrong_id: w.id, cause, memo: memo || null }); say("기록했어요"); reload(); }}>저장</Btn></div>}
       </div>
-      {canSol && <div className="mt-3">{!sol ? <Btn kind="sub" onClick={async () => setSol(await api("wrong.solution", { wrong_id: w.id }))}>해설 보기</Btn> : (
-        <div className="rounded-xl bg-sky-50 p-3"><p className="whitespace-pre-wrap">{sol.explanation ?? "해설이 아직 없어요"}</p>{sol.remediation?.content && <><h4 className="mt-2 font-bold">{sol.remediation.content.title}</h4><p className="whitespace-pre-wrap">{sol.remediation.content.body}</p></>}{sol.remediation?.note && <p className="mt-1 text-slate-600">{sol.remediation.note}</p>}</div>)}</div>}
+      <div className="mt-3">{!sol ? <Btn kind="sub" onClick={async () => setSol(await api("wrong.solution", { wrong_id: w.id }))}>📖 어디를 찾아볼까?</Btn> : <LookUp g={sol.lookup} />}</div>
       <div className="mt-3 rounded-xl bg-slate-50 p-3">
         <p className="mb-2 font-semibold">{w.status === "remedial_needed" ? "보충 문제에 도전" : "다시 풀어 봐요"}</p>
         {q?.qtype === "paper" ? (
