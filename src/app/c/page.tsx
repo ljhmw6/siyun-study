@@ -207,7 +207,7 @@ function Checkin({ phase, item, api, onDone }: Any) {
     <div>
       <p className="text-sm font-semibold text-indigo-600">{item.title}</p>
       <h2 className="mb-1 text-3xl font-extrabold">{phase === "before" ? "🚀 " : "🏁 "}{title}</h2>
-      <p className="mb-4 text-slate-500">짧게만 답해요. 건너뛰어도 괜찮아요.</p>
+      <p className="mb-4 text-slate-500">{phase === "before" ? "골라서 답하면 공부를 시작할 수 있어요." : "짧게만 답해요. 건너뛰어도 괜찮아요."}</p>
       {prompts.map((p) => (
         <Card key={p.code} className="mb-3">
           <p className="mb-2 text-lg font-semibold">{p.text}</p>
@@ -217,8 +217,8 @@ function Checkin({ phase, item, api, onDone }: Any) {
         </Card>
       ))}
       <div className="flex gap-2">
-        <Btn onClick={async () => { if (Object.keys(ans).length) await api("checkin.save", { phase, schedule_item_id: item.id, subject: item.subject, unit_id: item.unit_id, answers: ans }); onDone(); }}>{phase === "before" ? "공부 시작" : "저장하고 끝내기"}</Btn>
-        <Btn kind="ghost" onClick={onDone}>건너뛰기</Btn>
+        <Btn disabled={phase === "before" && prompts.some((p) => p.kind !== "text" && ans[p.code] === undefined)} onClick={async () => { if (Object.keys(ans).length) await api("checkin.save", { phase, schedule_item_id: item.id, subject: item.subject, unit_id: item.unit_id, answers: ans }); onDone(); }}>{phase === "before" ? "공부 시작" : "저장하고 끝내기"}</Btn>
+        {phase !== "before" && <Btn kind="ghost" onClick={onDone}>건너뛰기</Btn>}
       </div>
     </div>
   );
@@ -262,7 +262,8 @@ function Assignment({ a, api, say, reloadA }: Any) {
           </Card>
         );
       })}</div>}
-      {as.mode === "online" && !submitted && <Btn disabled={busy} onClick={() => run(async () => { const r = await api("assignment.submit_online", { assignment_id: as.id, answers: questions.map((q: Any) => ({ question_id: q.id, answer: ans[q.id] ?? null })) }); say(`${r.total}문제 중 ${r.correct}개 맞았어요`); reloadA(); })}>제출하기</Btn>}
+      {as.mode === "online" && !questions.length && <Card className="mb-3 text-center text-slate-500">문제를 준비하고 있어요. 조금만 기다려 줘요!</Card>}
+      {as.mode === "online" && !submitted && questions.length > 0 && <Btn disabled={busy} onClick={() => run(async () => { const r = await api("assignment.submit_online", { assignment_id: as.id, answers: questions.map((q: Any) => ({ question_id: q.id, answer: ans[q.id] ?? null })) }); say(`${r.total}문제 중 ${r.correct}개 맞았어요`); reloadA(); })}>제출하기</Btn>}
       {as.mode === "paper" && (
         <Card>
           <p className="mb-2 text-lg font-semibold">{submitted ? "사진을 냈어요. 부모님이 채점해요." : "종이에 푼 풀이를 사진으로 찍어요"}</p>
