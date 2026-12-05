@@ -46,6 +46,18 @@ const ROUTINE_GROUPS = [
   { key: "any", label: "언제든", icon: "⭐", box: "bg-slate-100/70", text: "text-slate-700" },
 ];
 function routineGroup(time: string | null) { if (!time) return "any"; return Number(time.slice(0, 2)) < 12 ? "am" : "pm"; }
+// 인사말: 아침·낮·저녁마다 여러 문장 중 날짜로 하나를 골라 매일 바뀌게 한다(같은 날엔 그대로)
+const HELLO = {
+  morning: ["좋은 아침이에요", "오늘도 반가워요", "상쾌하게 시작해 봐요", "오늘은 어떤 걸 알게 될까요?", "천천히, 하나씩 해 봐요", "어제보다 한 걸음만 더!", "잘 잤어요? 오늘도 화이팅"],
+  day: ["오늘도 힘내요", "지금까지 잘하고 있어요", "조금만 더 하면 끝이에요", "모르는 건 표시해 두면 돼요", "집중하는 모습 멋져요", "쉬엄쉬엄, 그래도 끝까지!", "하나씩 해내는 중이에요"],
+  evening: ["오늘 하루 수고했어요", "오늘도 정말 잘했어요", "남은 것만 마무리해요", "오늘 배운 것 하나 떠올려 봐요", "푹 쉬고 내일 또 만나요", "끝까지 해낸 시윤이 최고예요", "오늘의 나에게 박수!"],
+};
+function greeting(date: string, hour: number) {
+  const list = hour < 12 ? HELLO.morning : hour < 18 ? HELLO.day : HELLO.evening;
+  const n = Math.floor(new Date(date + "T00:00:00Z").getTime() / 86400000);
+  return list[n % list.length];
+}
+
 function Today({ k, t, api, reload, setOpen, setTab, say }: Any) {
   if (!t) return <Loading />;
   const hasMood = t.mood.some((m: Any) => m.moment === "before_study");
@@ -55,7 +67,7 @@ function Today({ k, t, api, reload, setOpen, setTab, say }: Any) {
   const total = study.length + t.routines.length + t.english.length;
   const doneN = study.filter((i: Any) => i.status === "done").length + t.routines.filter((r: Any) => r.done).length + t.english.filter((e: Any) => e.done).length;
   const hour = new Date().getHours();
-  const hello = hour < 12 ? "좋은 아침이에요" : hour < 18 ? "오늘도 힘내요" : "오늘 하루 수고했어요";
+  const hello = greeting(t.date, hour);
   return (
     <>
       <div className="overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-600 to-violet-600 p-6 text-white shadow-lg shadow-indigo-200">

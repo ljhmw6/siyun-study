@@ -28,8 +28,8 @@ export function AiPanel({ api, say }: P) {
       <H>확인할 결과 ({todo.length})</H>
       {todo.map((o) => <div key={o.id}><p className="mt-2 text-sm font-semibold text-slate-600">{NAME[o.feature]} · {o.created_at.slice(0, 10)}</p><AiBox o={o} api={api} say={say} reload={load} /></div>)}
       {!todo.length && <Card>확인할 결과가 없어요.</Card>}
-      {done.length > 0 && <div className="mt-4"><Btn kind="ghost" onClick={() => setShowDone(!showDone)}>{showDone ? "확인한 결과 숨기기" : `확인한 결과 ${done.length}개 보기`}</Btn></div>}
-      {showDone && done.map((o) => <div key={o.id}><p className="mt-2 text-sm font-semibold text-slate-600">{NAME[o.feature]} · {o.created_at.slice(0, 10)}</p><AiBox o={o} api={api} say={say} reload={load} /></div>)}
+      {done.length > 0 && <div className="mt-4"><Btn kind="ghost" onClick={() => setShowDone(!showDone)}>{showDone ? "확인한 결과 숨기기" : `확인한 결과 최근 ${Math.min(10, done.length)}개 보기`}</Btn></div>}
+      {showDone && done.slice(0, 10).map((o) => <div key={o.id}><p className="mt-2 text-sm font-semibold text-slate-600">{NAME[o.feature]} · {o.created_at.slice(0, 10)}</p><AiBox o={o} api={api} say={say} reload={load} /></div>)}
     </>
   );
 }
