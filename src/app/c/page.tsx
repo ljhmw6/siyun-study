@@ -37,6 +37,13 @@ export default function Child() {
 }
 
 // ---------- 오늘 ----------
+// 생활 루틴은 예정 시간으로 오전/오후·저녁을 나눈다(시간이 없으면 "언제든")
+const ROUTINE_GROUPS = [
+  { key: "am", label: "오전 루틴", icon: "☀️", box: "bg-amber-50/80 ring-1 ring-amber-100", text: "text-amber-800" },
+  { key: "pm", label: "오후·저녁 루틴", icon: "🌙", box: "bg-indigo-50/70 ring-1 ring-indigo-100", text: "text-indigo-800" },
+  { key: "any", label: "언제든", icon: "⭐", box: "bg-slate-100/70", text: "text-slate-700" },
+];
+function routineGroup(time: string | null) { if (!time) return "any"; return Number(time.slice(0, 2)) < 12 ? "am" : "pm"; }
 function Today({ t, api, reload, setOpen, setTab, say }: Any) {
   if (!t) return <Loading />;
   const hasMood = t.mood.some((m: Any) => m.moment === "before_study");
@@ -60,8 +67,11 @@ function Today({ t, api, reload, setOpen, setTab, say }: Any) {
       <section className="lg:col-start-1 lg:row-span-4 lg:row-start-1">
       {!hasMood && <MoodCard api={api} reload={reload} />}
       <H>생활 루틴</H>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2">
-        {t.routines.map((r: Any) => (
+      {ROUTINE_GROUPS.map((g) => { const rs = t.routines.filter((r: Any) => routineGroup(r.scheduled_time) === g.key); if (!rs.length) return null; const left = rs.filter((r: Any) => !r.done).length; return (
+      <div key={g.key} className={`mb-4 rounded-3xl p-3 ${g.box}`}>
+      <div className="mb-2 flex items-center gap-2 px-1"><span className="text-2xl">{g.icon}</span><b className={`text-lg ${g.text}`}>{g.label}</b><span className="text-sm text-slate-500">{left ? `${left}개 남았어요` : "다 했어요 🎉"}</span></div>
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2">
+        {rs.map((r: Any) => (
           <button key={r.id} onClick={() => toggle("routine.toggle", "routine_id", r.id, !r.done)} className={`flex min-h-20 items-center gap-3 rounded-3xl p-4 text-left text-lg shadow-sm ring-1 transition ${r.done ? "bg-emerald-50 ring-emerald-200" : "bg-white ring-slate-100 active:scale-[0.98]"}`}>
             <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xl font-bold ${r.done ? "bg-emerald-500 text-white" : "border-2 border-slate-300"}`}>{r.done ? "✓" : ""}</span>
             <span className="flex-1"><b>{r.name}</b>{r.scheduled_time && <span className="ml-2 text-slate-500">{r.scheduled_time.slice(0, 5)}</span>}{r.done_criteria && <span className="block text-base text-slate-500">{r.done_criteria}</span>}</span>
@@ -69,6 +79,7 @@ function Today({ t, api, reload, setOpen, setTab, say }: Any) {
           </button>
         ))}
       </div>
+      </div>); })}
       </section>
       <section className="lg:col-start-2 lg:row-start-1">
       <H>오늘 공부</H>
