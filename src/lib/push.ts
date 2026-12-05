@@ -29,16 +29,16 @@ export async function refreshPush(key: string) {
 
 export async function enablePush(key: string): Promise<string> {
   const st = await pushState();
-  if (st === "unsupported") throw new Error("이 브라우저는 알림을 지원하지 않아요. 크롬으로 열어 주세요.");
+  if (st === "unsupported") throw new Error("이 브라우저는 알림을 지원하지 않아. 크롬으로 열어 줘.");
   const perm = await Notification.requestPermission();
-  if (perm !== "granted") throw new Error("알림이 허용되지 않았어요. 크롬 설정 → 사이트 설정 → 알림에서 허용해 주세요.");
+  if (perm !== "granted") throw new Error("알림이 허용되지 않았어. 크롬 설정 → 사이트 설정 → 알림에서 허용해 줘.");
   const reg = await navigator.serviceWorker.register("/sw.js");
   await navigator.serviceWorker.ready;
   const { publicKey } = await (await fetch(PUSH + "?vapid=1")).json();
   let sub = await reg.pushManager.getSubscription();
   if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(publicKey) });
   const r = await fetch(PUSH, { method: "POST", headers: { "content-type": "application/json", "x-access-key": key }, body: JSON.stringify({ subscribe: sub.toJSON() }) });
-  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? "알림 등록에 실패했어요");
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? "알림 등록에 실패했어");
   await fetch(PUSH, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ test: sub.endpoint }) });
-  return "알림을 켰어요. 시험 알림이 곧 와요!";
+  return "알림 켰어! 시험 알림이 곧 올 거야";
 }

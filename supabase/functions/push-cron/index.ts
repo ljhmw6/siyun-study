@@ -67,7 +67,7 @@ Deno.serve(async (req) => {
       return json({ ok: true });
     }
     if (body.test) {
-      const n = await sendAll({ title: "알림이 켜졌어요 🔔", body: "루틴 시간이 되면 이렇게 알려 줄게요.", tag: "test" }, String(body.test));
+      const n = await sendAll({ title: "알림이 켜졌어 🔔", body: "루틴 시간이 되면 이렇게 알려 줄게!", tag: "test" }, String(body.test));
       return json({ sent: n });
     }
     if (req.headers.get("x-cron-secret") !== c.cron_secret) return json({ error: "forbidden" }, 403);
@@ -87,7 +87,7 @@ Deno.serve(async (req) => {
       if ((log as any)?.done) continue; // 이미 했으면 안 울림
       const ins = await db.from("push_log").insert({ routine_id: r.id, date: now.date }).select("id").single();
       if (ins.error) continue; // 오늘 이미 보냄
-      const n = await sendAll({ title: `⏰ ${r.name} 할 시간이에요`, body: r.done_criteria ?? "다 하면 앱에서 체크해요!", tag: `routine-${r.id}`, url: "/c" });
+      const n = await sendAll({ title: `⏰ ${r.name} 할 시간이야`, body: r.done_criteria ?? "다 하면 앱에서 체크해!", tag: `routine-${r.id}`, url: "/c" });
       await db.from("push_log").update({ sent: n }).eq("id", (ins.data as any).id);
       sent += n;
     }

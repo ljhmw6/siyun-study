@@ -20,7 +20,7 @@ export default function Child() {
   useEffect(() => { reload(); }, [reload]);
 
   if (key === undefined) return null;
-  if (!key) return <main className="p-8 text-center text-lg">시윤이 전용 주소로 들어와 주세요.</main>;
+  if (!key) return <main className="p-8 text-center text-lg">시윤이 전용 주소로 들어와 줘.</main>;
 
   const tabs: Tab[] = [["today", "오늘", "🏠"], ["wrong", "오답", "🔁"], ["reflect", "돌아보기", "💭"], ["rewards", "보상", "🎁"]];
   return (
@@ -33,7 +33,7 @@ export default function Child() {
       </div>
       <BottomNav tabs={tabs} active={tab} onChange={(k) => { setTab(k); setOpen(null); }} />
       <Toast msg={msg} onDone={() => setMsg(null)} />
-      {busy && <div className="fixed right-4 top-4 z-30 flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-sm font-semibold text-indigo-700 shadow-md ring-1 ring-indigo-100"><span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-indigo-600 border-t-transparent" />잠깐만요</div>}
+      {busy && <div className="fixed right-4 top-4 z-30 flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-sm font-semibold text-indigo-700 shadow-md ring-1 ring-indigo-100"><span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-indigo-600 border-t-transparent" />잠깐만</div>}
     </div>
   );
 }
@@ -87,7 +87,7 @@ function Today({ k, t, api, reload, setOpen, setTab, say }: Any) {
       <PushCard k={k} say={say} />
       {ROUTINE_GROUPS.map((g) => { const rs = t.routines.filter((r: Any) => routineGroup(r.scheduled_time) === g.key); if (!rs.length) return null; const left = rs.filter((r: Any) => !r.done).length; return (
       <div key={g.key} className={`mb-4 rounded-3xl p-3 ${g.box}`}>
-      <div className="mb-2 flex items-center gap-2 px-1"><span className="text-2xl">{g.icon}</span><b className={`text-lg ${g.text}`}>{g.label}</b><span className="text-sm text-slate-500">{left ? `${left}개 남았어요` : "다 했어요 🎉"}</span></div>
+      <div className="mb-2 flex items-center gap-2 px-1"><span className="text-2xl">{g.icon}</span><b className={`text-lg ${g.text}`}>{g.label}</b><span className="text-sm text-slate-500">{left ? `${left}개 남았어` : "다 했다 🎉"}</span></div>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2">
         {rs.map((r: Any) => (
           <button key={r.id} onClick={() => toggle("routine.toggle", "routine_id", r.id, !r.done)} className={`flex min-h-20 items-center gap-3 rounded-3xl p-4 text-left text-lg shadow-sm ring-1 transition ${r.done ? "bg-emerald-50 ring-emerald-200" : "bg-white ring-slate-100 active:scale-[0.98]"}`}>
@@ -103,12 +103,12 @@ function Today({ k, t, api, reload, setOpen, setTab, say }: Any) {
       <H>오늘 공부</H>
       <div className="grid gap-3">
         {study.map((i: Any) => <Item key={i.id} i={i} api={api} reload={reload} setOpen={setOpen} setTab={setTab} />)}
-        {!study.length && <Empty icon="📅">오늘 공부 일정이 아직 없어요. 부모님께 일정을 만들어 달라고 해요.</Empty>}
+        {!study.length && <Empty icon="📅">오늘 공부 일정이 아직 없어. 부모님께 만들어 달라고 하자.</Empty>}
       </div>
       </section>
       <section className="lg:col-start-2 lg:row-start-2">
       {t.english.length > 0 && (<>
-        <H>영어 <span className="text-base font-medium text-slate-400">했으면 눌러요</span></H>
+        <H>영어 <span className="text-base font-medium text-slate-400">했으면 눌러</span></H>
         <div className="grid gap-3 sm:grid-cols-2">
           {t.english.map((e: Any) => (
             <button key={e.id} onClick={() => toggle("english.toggle", "activity_id", e.id, !e.done)} className={`flex min-h-16 items-center gap-3 rounded-3xl p-4 text-lg shadow-sm ring-1 transition ${e.done ? "bg-emerald-50 ring-emerald-200" : "bg-white ring-slate-100 active:scale-[0.98]"}`}>
@@ -133,7 +133,7 @@ function PushCard({ k, say }: Any) {
   return (
     <div className="mb-4 flex flex-wrap items-center gap-3 rounded-3xl bg-white p-4 shadow-sm ring-1 ring-indigo-100">
       <span className="text-3xl">🔔</span>
-      <div className="min-w-0 flex-1"><b className="text-lg">루틴 알림 켜기</b><p className="text-sm text-slate-500">{st === "denied" ? "알림이 막혀 있어요. 크롬 설정 → 사이트 설정 → 알림에서 허용해 주세요." : "루틴 시간이 되면 패드에 알림이 울려요."}</p></div>
+      <div className="min-w-0 flex-1"><b className="text-lg">루틴 알림 켜기</b><p className="text-sm text-slate-500">{st === "denied" ? "알림이 막혀 있어. 크롬 설정 → 사이트 설정 → 알림에서 허용해 줘." : "루틴 시간이 되면 패드에 알림이 울려."}</p></div>
       {st === "off" && <Btn onClick={async () => { try { say(await enablePush(k)); setSt("on"); } catch (e) { say((e as Error).message); setSt(await pushState()); } }}>켜기</Btn>}
     </div>
   );
@@ -144,12 +144,12 @@ function MoodCard({ api, reload }: Any) {
   const faces = ["😢", "🙁", "😐", "🙂", "😄"];
   return (
     <Card className="mt-4">
-      <p className="mb-3 text-lg font-bold">지금 기분은 어때요?</p>
+      <p className="mb-3 text-lg font-bold">지금 기분은 어때?</p>
       <div className="flex gap-2">{faces.map((f, i) => <button key={i} onClick={() => setMood(i + 1)} className={`h-16 flex-1 rounded-2xl text-4xl transition ${mood === i + 1 ? "scale-105 bg-indigo-100 ring-2 ring-indigo-500" : "bg-slate-50 hover:bg-slate-100"}`}>{f}</button>)}</div>
-      <p className="mb-2 mt-4 text-lg font-bold">오늘 공부할 마음은 어때요?</p>
-      <div className="flex gap-2">{["하기 싫어요", "조금 싫어요", "그냥 그래요", "해 볼 만해요", "하고 싶어요"].map((f, i) => <button key={i} onClick={() => setEnergy(i + 1)} className={`min-h-12 flex-1 rounded-2xl px-1 text-sm font-semibold sm:text-base ${energy === i + 1 ? "bg-indigo-100 text-indigo-700 ring-2 ring-indigo-500" : "bg-slate-50 text-slate-600"}`}>{f}</button>)}</div>
-      <p className="mb-2 mt-4 text-lg font-bold">요즘 마음에 걸리는 일이 있어요?</p>
-      <input className={inputCls} value={note} onChange={(e) => setNote(e.target.value)} placeholder="있으면 짧게 적어요 (없으면 비워 둬도 돼요)" />
+      <p className="mb-2 mt-4 text-lg font-bold">오늘 공부할 마음은 어때?</p>
+      <div className="flex gap-2">{["하기 싫어", "조금 싫어", "그냥 그래", "해 볼 만해", "하고 싶어"].map((f, i) => <button key={i} onClick={() => setEnergy(i + 1)} className={`min-h-12 flex-1 rounded-2xl px-1 text-sm font-semibold sm:text-base ${energy === i + 1 ? "bg-indigo-100 text-indigo-700 ring-2 ring-indigo-500" : "bg-slate-50 text-slate-600"}`}>{f}</button>)}</div>
+      <p className="mb-2 mt-4 text-lg font-bold">요즘 마음에 걸리는 일 있어?</p>
+      <input className={inputCls} value={note} onChange={(e) => setNote(e.target.value)} placeholder="있으면 짧게 적어 줘 (없으면 비워도 돼)" />
       <div className="mt-3 flex gap-2"><Btn disabled={!mood && !energy} onClick={async () => { await api("mood.save", { moment: "before_study", mood: mood || null, energy: energy || null, note: note.trim() || null }); reload(); }}>저장</Btn></div>
     </Card>
   );
@@ -160,9 +160,9 @@ function MoodEnd({ t, api, reload, say }: Any) {
   if (done) return null;
   return (
     <Card className="mt-6">
-      <p className="mb-2 text-lg font-semibold">오늘 하루 마무리: 한마디 남길래요?</p>
+      <p className="mb-2 text-lg font-semibold">오늘 하루 마무리: 한마디 남길래?</p>
       <textarea className={inputCls} rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="오늘 어땠는지 편하게" />
-      <div className="mt-2"><Btn kind="sub" onClick={async () => { await api("mood.save", { moment: "day_end", note: note || null }); say("저장했어요"); reload(); }}>하루 마무리</Btn></div>
+      <div className="mt-2"><Btn kind="sub" onClick={async () => { await api("mood.save", { moment: "day_end", note: note || null }); say("저장했어"); reload(); }}>하루 마무리</Btn></div>
     </Card>
   );
 }
@@ -184,12 +184,12 @@ function Item({ i, api, reload, setOpen, setTab }: Any) {
       <div className="flex flex-wrap items-center gap-4">
         <span className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-3xl ${tone.bg}`}>{SUBJECT_ICON[i.subject ?? i.kind] ?? "📌"}</span>
         <div className="min-w-0 flex-1">
-          <p className={`text-lg font-bold ${done ? "text-slate-500 line-through decoration-2" : ""}`}>{i.title}</p>
+          <p className={`text-lg font-bold ${done ? "text-slate-500" : ""}`}>{i.title}</p>
           {i.detail && <p className="text-slate-600">{i.detail}</p>}
           <div className="mt-1 flex flex-wrap gap-1.5">{i.subject && <Pill tone="none" className={`${tone.bg} ${tone.text}`}>{SUBJECT_LABEL[i.subject]}</Pill>}{i.minutes && <Pill>⏱ 약 {i.minutes}분</Pill>}{i.status === "in_progress" && <Pill tone="amber">하는 중</Pill>}</div>
         </div>
         {done ? <span className="rounded-full bg-emerald-500 px-4 py-2 text-lg font-bold text-white">끝! ✓</span> : <Btn size="lg" onClick={start}>{i.status === "in_progress" ? "이어서 ▶" : "시작 ▶"}</Btn>}
-        {!done && i.kind !== "study" && i.kind !== "arith" && i.kind !== "wrong_review" && i.kind !== "reflection" && <Btn kind="sub" onClick={async () => { await api("item.complete", { id: i.id }); reload(); }}>했어요</Btn>}
+        {!done && i.kind !== "study" && i.kind !== "arith" && i.kind !== "wrong_review" && i.kind !== "reflection" && <Btn kind="sub" onClick={async () => { await api("item.complete", { id: i.id }); reload(); }}>했어</Btn>}
       </div>
     </Card>
   );
@@ -201,7 +201,7 @@ function Open({ open, api, onClose, say }: Any) {
   const item = open.item;
   if (stage === "before") return <Checkin phase="before" item={item} api={api} onDone={() => setStage("work")} />;
   if (stage === "work") return <Work item={item} api={api} onFinish={() => setStage("after")} onClose={onClose} say={say} />;
-  if (stage === "after") return <Checkin phase="after" item={item} api={api} onDone={async () => { await api("item.complete", { id: item.id }); say("오늘 공부 끝! 멋져요"); onClose(); }} />;
+  if (stage === "after") return <Checkin phase="after" item={item} api={api} onDone={async () => { await api("item.complete", { id: item.id }); say("오늘 공부 끝! 멋지다"); onClose(); }} />;
   if (stage === "arith") return <Arith item={item} api={api} onClose={async (finished: boolean) => { if (finished) await api("item.complete", { id: item.id }); onClose(); }} />;
   return null;
 }
@@ -224,13 +224,13 @@ function Checkin({ phase, item, api, onDone }: Any) {
     <div>
       <p className="text-sm font-semibold text-indigo-600">{item.title}</p>
       <h2 className="mb-1 text-3xl font-extrabold">{phase === "before" ? "🚀 " : "🏁 "}{title}</h2>
-      <p className="mb-4 text-slate-500">{phase === "before" ? "골라서 답하면 공부를 시작할 수 있어요." : "골라서 답하면 오늘 공부가 끝나요."}</p>
+      <p className="mb-4 text-slate-500">{phase === "before" ? "골라서 답하면 공부를 시작할 수 있어." : "골라서 답하면 오늘 공부가 끝나."}</p>
       {prompts.map((p) => (
         <Card key={p.code} className="mb-3">
           <p className="mb-2 text-lg font-semibold">{p.text}</p>
           {p.kind === "scale" && <div className="flex gap-2">{Array.from({ length: p.options.max }, (_, i) => i + 1).map((v) => <button key={v} onClick={() => setAns({ ...ans, [p.code]: v })} className={`min-h-14 flex-1 rounded-2xl px-1 text-base font-semibold transition ${ans[p.code] === v ? "bg-indigo-600 text-white shadow" : "bg-slate-50 text-slate-600 hover:bg-slate-100"}`}>{p.options.labels?.[v - 1] ?? v}</button>)}</div>}
           {p.kind === "choice" && <div className="flex flex-wrap gap-2">{p.options.choices.map((c: string) => <button key={c} onClick={() => setAns({ ...ans, [p.code]: c })} className={`min-h-12 rounded-2xl px-4 font-semibold ${ans[p.code] === c ? "bg-indigo-600 text-white shadow" : "bg-slate-50 text-slate-600 hover:bg-slate-100"}`}>{c}</button>)}</div>}
-          {p.kind === "text" && <input className={inputCls} value={ans[p.code] ?? ""} onChange={(e) => setAns({ ...ans, [p.code]: e.target.value })} placeholder="짧게 써 봐요" />}
+          {p.kind === "text" && <input className={inputCls} value={ans[p.code] ?? ""} onChange={(e) => setAns({ ...ans, [p.code]: e.target.value })} placeholder="짧게 써 봐" />}
         </Card>
       ))}
       <div className="flex gap-2">
@@ -253,8 +253,8 @@ function Work({ item, api, onFinish, onClose, say }: Any) {
       <div className="mb-4 flex items-center gap-3"><span className={`flex h-14 w-14 items-center justify-center rounded-2xl text-3xl ${(SUBJECT_TONE[item.subject] ?? { bg: "bg-slate-50" }).bg}`}>{SUBJECT_ICON[item.subject ?? item.kind] ?? "📌"}</span><div><h2 className="text-2xl font-extrabold">{item.title}</h2>{item.detail && <p className="text-lg text-slate-600">{item.detail}</p>}</div></div>
       {item.assignment_id && !a && <Loading />}
       {a && <Assignment a={a} api={api} say={say} onMathDone={finishMath} reloadA={() => api("assignment.get", { id: item.assignment_id }).then(setA)} />}
-      {!item.assignment_id && <Card>공부할 교재와 범위는 위에 적혀 있어요. 다 했으면 아래 버튼을 눌러요.</Card>}
-      <div className="sticky bottom-20 mt-6 lg:bottom-4 flex items-center gap-2 rounded-3xl bg-white/90 p-2 shadow-lg ring-1 ring-slate-100 backdrop-blur">{mathMode ? <p className="flex-1 px-3 text-base text-slate-500">{submitted ? "제출 완료! 부모님이 채점해요" : "모든 문제 사진을 올리고 제출하면 끝나요"}</p> : submitted ? <Btn size="lg" className="flex-1" onClick={onFinish}>다 했어요 ✓</Btn> : <p className="flex-1 px-3 text-base text-slate-500">{a ? "제출하면 '다 했어요' 버튼이 나와요" : ""}</p>}<Btn kind="sub" size="lg" onClick={onClose}>나중에</Btn></div>
+      {!item.assignment_id && <Card>공부할 교재와 범위는 위에 적혀 있어. 다 했으면 아래 버튼을 눌러.</Card>}
+      <div className="sticky bottom-20 mt-6 lg:bottom-4 flex items-center gap-2 rounded-3xl bg-white/90 p-2 shadow-lg ring-1 ring-slate-100 backdrop-blur">{mathMode ? <p className="flex-1 px-3 text-base text-slate-500">{submitted ? "제출 완료! 부모님이 채점할 거야" : "모든 문제 사진을 올리고 제출하면 끝!"}</p> : submitted ? <Btn size="lg" className="flex-1" onClick={onFinish}>다 했어 ✓</Btn> : <p className="flex-1 px-3 text-base text-slate-500">{a ? "제출하면 '다 했어' 버튼이 나와" : ""}</p>}<Btn kind="sub" size="lg" onClick={onClose}>나중에</Btn></div>
     </div>
   );
 }
@@ -265,8 +265,8 @@ function PaperList({ material, pages }: Any) {
   const total = groups.reduce((n, g) => n + g.nums.length, 0);
   return (
     <Card className="mb-3 bg-amber-50/60 ring-amber-200">
-      <p className="text-lg font-bold">📖 책을 펴고 풀어요{material ? ` · ${material.title}` : ""}</p>
-      <p className="mb-3 text-slate-600">아래 {total}문제만 골라 풀면 돼요. 공책이나 책에 풀고 사진을 찍어 내요.</p>
+      <p className="text-lg font-bold">📖 책을 펴고 풀자{material ? ` · ${material.title}` : ""}</p>
+      <p className="mb-3 text-slate-600">아래 {total}문제만 골라 풀면 돼. 공책이나 책에 풀고 사진을 찍어서 내자.</p>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{groups.map((g, i) => (
         <div key={i} className="rounded-2xl bg-white p-3 ring-1 ring-amber-100">
           <p className="mb-2 text-xl font-extrabold text-amber-700">{g.page ? `${g.page}쪽` : "문제"}</p>
@@ -293,7 +293,7 @@ function PhotoPicker({ photos, setPhotos }: Any) {
         <label className={`${btn} bg-slate-100 text-slate-700`}>🖼️ 앨범에서<input type="file" accept="image/*" multiple className="hidden" onChange={(e) => { add(e.target.files); e.target.value = ""; }} /></label>
       </div>
       {busy && <p className="mt-2 text-slate-500">사진 준비 중…</p>}
-      {photos.length > 0 && <p className="mt-3 font-semibold">{photos.length}장 · 더 찍어도 돼요</p>}
+      {photos.length > 0 && <p className="mt-3 font-semibold">{photos.length}장 · 더 찍어도 돼</p>}
       <div className="mt-2 flex flex-wrap gap-2">{photos.map((p: string, i: number) => <div key={i} className="relative"><img src={p} alt="" className="h-28 rounded-xl" /><button className="absolute -right-2 -top-2 h-8 w-8 rounded-full bg-black/70 text-white" onClick={() => setPhotos(photos.filter((_: string, j: number) => j !== i))}>×</button></div>)}</div>
     </div>
   );
@@ -311,7 +311,7 @@ function Assignment({ a, api, say, reloadA, onMathDone }: Any) {
   if (photoMode && questions.length > 0) return <MathSolve a={a} api={api} say={say} reloadA={reloadA} onDone={onMathDone} />;
   return (
     <div>
-      {photoMode && !submitted && questions.length > 0 && <Card className="mb-3 bg-indigo-50 text-lg">✏️ 노트에 문제 번호를 쓰고, <b>식과 풀이 과정</b>을 모두 적어요. 다 풀면 맨 아래에서 사진을 찍어 내요.</Card>}
+      {photoMode && !submitted && questions.length > 0 && <Card className="mb-3 bg-indigo-50 text-lg">✏️ 노트에 문제 번호를 쓰고, <b>식과 풀이 과정</b>을 모두 적어. 다 풀면 맨 아래에서 사진을 찍어서 내자.</Card>}
       {as.mode === "paper" && as.pages ? <PaperList material={material} pages={as.pages} /> : material && <p className="mb-2 text-slate-600">교재: {material.title} {as.pages && `· ${as.pages}`}</p>}
       {as.instructions && <Card className="mb-3 whitespace-pre-wrap">{as.instructions}</Card>}
       {contents.map((c: Any) => <Card key={c.id} className="mb-3"><h3 className="mb-1 text-lg font-bold">{c.title}</h3><div className="whitespace-pre-wrap text-lg leading-relaxed">{c.body}</div>{c.source_ref && <p className="mt-1 text-sm text-slate-500">{c.source_ref}</p>}</Card>)}
@@ -325,20 +325,20 @@ function Assignment({ a, api, say, reloadA, onMathDone }: Any) {
             {q.data?.text && <p className={`mb-2 whitespace-pre-wrap rounded-lg p-3 ${q.subject === "writing" ? "bg-teal-50 text-xl leading-relaxed ring-1 ring-teal-200" : "bg-slate-50"}`}>{q.data.text}</p>}
             {q.data?.table && <table className="mb-2 w-full border text-center">{q.data.table.map((row: string[], ri: number) => <tr key={ri}>{row.map((c, ci) => <td key={ci} className="border p-1">{c}</td>)}</tr>)}</table>}
             {photoMode ? <QView q={q} /> : <QInput q={q} v={ans[q.id]} set={(v: Any) => setAns({ ...ans, [q.id]: v })} locked={submitted} />}
-            {submitted && r && <p className="mt-2 text-lg">{r.pending ? "⏳ 부모님이 확인하는 중" : r.correct ? "⭕ 맞았어요" : "❌ 다시 살펴봐요 (오답 탭)"}</p>}
-            <button className="mt-1 text-sm text-slate-400 underline" onClick={async () => { await api("question.flag", { question_id: q.id }); say("부모님께 알렸어요"); }}>문제가 이상해요</button>
+            {submitted && r && <p className="mt-2 text-lg">{r.pending ? "⏳ 부모님이 확인하는 중" : r.correct ? "⭕ 맞았어" : "❌ 다시 살펴보자 (오답 탭)"}</p>}
+            <button className="mt-1 text-sm text-slate-400 underline" onClick={async () => { await api("question.flag", { question_id: q.id }); say("부모님께 알렸어"); }}>문제가 이상해</button>
           </Card>
         );
       })}</div>}
-      {as.mode === "online" && !questions.length && <Card className="mb-3 text-center text-slate-500">문제를 준비하고 있어요. 조금만 기다려 줘요!</Card>}
-      {!photoMode && as.mode === "online" && !submitted && questions.length > 0 && <Btn disabled={busy} onClick={() => run(async () => { const r = await api("assignment.submit_online", { assignment_id: as.id, answers: questions.map((q: Any) => ({ question_id: q.id, answer: ans[q.id] ?? null })) }); say(`${r.total}문제 중 ${r.correct}개 맞았어요`); reloadA(); })}>제출하기</Btn>}
+      {as.mode === "online" && !questions.length && <Card className="mb-3 text-center text-slate-500">문제를 준비하고 있어. 조금만 기다려 줘!</Card>}
+      {!photoMode && as.mode === "online" && !submitted && questions.length > 0 && <Btn disabled={busy} onClick={() => run(async () => { const r = await api("assignment.submit_online", { assignment_id: as.id, answers: questions.map((q: Any) => ({ question_id: q.id, answer: ans[q.id] ?? null })) }); say(`${r.total}문제 중 ${r.correct}개 맞았어`); reloadA(); })}>제출하기</Btn>}
       {(as.mode === "paper" || (photoMode && questions.length > 0)) && (
         <Card>
-          <p className="mb-2 text-lg font-semibold">{!submitted ? (photoMode ? "식과 풀이를 쓴 노트를 사진으로 찍어요" : "종이에 푼 풀이를 사진으로 찍어요") : pendingPhotos ? "사진을 냈어요. 부모님이 채점해요." : "채점이 끝났어요."}</p>
+          <p className="mb-2 text-lg font-semibold">{!submitted ? (photoMode ? "식과 풀이를 쓴 노트를 사진으로 찍자" : "종이에 푼 풀이를 사진으로 찍자") : pendingPhotos ? "사진을 냈어. 부모님이 채점할 거야." : "채점이 끝났어."}</p>
           {(!submitted || pendingPhotos) && <>
-            {pendingPhotos && <p className="mb-2 text-slate-600">빠뜨린 쪽이 있으면 더 찍어서 보낼 수 있어요.</p>}
+            {pendingPhotos && <p className="mb-2 text-slate-600">빠뜨린 쪽이 있으면 더 찍어서 보낼 수 있어.</p>}
             <PhotoPicker photos={photos} setPhotos={setPhotos} />
-            <div className="mt-3"><Btn disabled={!photos.length || busy} onClick={() => run(async () => { await api("assignment.submit_paper", { assignment_id: as.id, photos }); setPhotos([]); say("사진을 냈어요"); reloadA(); })}>{pendingPhotos ? "사진 더 보내기" : "풀이 사진 제출"}</Btn></div>
+            <div className="mt-3"><Btn disabled={!photos.length || busy} onClick={() => run(async () => { await api("assignment.submit_paper", { assignment_id: as.id, photos }); setPhotos([]); say("사진을 냈어"); reloadA(); })}>{pendingPhotos ? "사진 더 보내기" : "풀이 사진 제출"}</Btn></div>
           </>}
         </Card>
       )}
@@ -368,24 +368,24 @@ function MathSolve({ a, api, say, reloadA, onDone }: Any) {
       for (const f of [...files].slice(0, 4)) list.push(await shrinkPhoto(f));
       const out = await api("assignment.photo_add", { assignment_id: a.assignment.id, question_id: q.id, photos: list });
       setPhotos(out.photos);
-      say(`${idx + 1}번 사진을 올렸어요`);
-    } catch (e: Any) { say(e?.message ?? "사진을 못 올렸어요"); } finally { setBusy(false); }
+      say(`${idx + 1}번 사진을 올렸어`);
+    } catch (e: Any) { say(e?.message ?? "사진을 못 올렸어"); } finally { setBusy(false); }
   }
   async function remove(id: string) {
     setBusy(true);
-    try { const out = await api("assignment.photo_remove", { photo_id: id }); setPhotos(out.photos); } catch (e: Any) { say(e?.message ?? "못 지웠어요"); } finally { setBusy(false); }
+    try { const out = await api("assignment.photo_remove", { photo_id: id }); setPhotos(out.photos); } catch (e: Any) { say(e?.message ?? "못 지웠어"); } finally { setBusy(false); }
   }
   async function submit() {
     setBusy(true);
-    try { await api("assignment.photos_submit", { assignment_id: a.assignment.id }); say("제출했어요! 부모님이 채점해요"); if (onDone) await onDone(); else reloadA(); } catch (e: Any) { say(e?.message ?? "제출하지 못했어요"); } finally { setBusy(false); }
+    try { await api("assignment.photos_submit", { assignment_id: a.assignment.id }); say("제출했어! 부모님이 채점할 거야"); if (onDone) await onDone(); else reloadA(); } catch (e: Any) { say(e?.message ?? "제출하지 못했어"); } finally { setBusy(false); }
   }
   const btn = "flex min-h-16 flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl text-lg font-bold";
   const go = (n: number) => { setIdx(Math.max(0, Math.min(questions.length - 1, n))); if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" }); };
   return (
     <div>
-      {!submitted && <Card className="mb-3 bg-indigo-50 text-lg">✏️ 노트에 <b>문제 번호</b>를 쓰고 <b>식과 풀이 과정</b>을 적어요. 한 문제를 풀면 그 문제의 풀이를 사진으로 찍어 올려요.</Card>}
-      {submitted && !graded && <Card className="mb-3 bg-amber-50 text-lg">⏳ 제출했어요. 부모님이 채점해요. 빠뜨린 사진은 더 올릴 수 있어요.</Card>}
-      {graded && <Card className="mb-3 bg-emerald-50 text-lg">채점이 끝났어요. 틀린 문제는 오답 탭에서 다시 풀어요.</Card>}
+      {!submitted && <Card className="mb-3 bg-indigo-50 text-lg">✏️ 노트에 <b>문제 번호</b>를 쓰고 <b>식과 풀이 과정</b>을 적어. 한 문제를 풀면 그 문제 풀이를 사진으로 찍어 올려.</Card>}
+      {submitted && !graded && <Card className="mb-3 bg-amber-50 text-lg">⏳ 제출했어. 부모님이 채점할 거야. 빠뜨린 사진은 더 올릴 수 있어.</Card>}
+      {graded && <Card className="mb-3 bg-emerald-50 text-lg">채점이 끝났어. 틀린 문제는 오답 탭에서 다시 풀자.</Card>}
       <div className="mb-3 flex flex-wrap gap-2">{questions.map((x: Any, i: number) => {
         const rr = results.find((y: Any) => y.question_id === x.id);
         const mark = rr && !rr.pending ? (rr.correct ? "⭕" : "❌") : done(x.id) ? "✓" : "";
@@ -397,8 +397,8 @@ function MathSolve({ a, api, say, reloadA, onDone }: Any) {
           {q.image_url && <QImage url={q.image_url} />}
           {q.data?.text && <p className="mb-2 whitespace-pre-wrap rounded-lg bg-slate-50 p-3">{q.data.text}</p>}
           <QView q={q} />
-          {r && <p className="mt-3 text-lg">{r.pending ? "⏳ 부모님이 확인하는 중" : r.correct ? "⭕ 맞았어요" : "❌ 다시 살펴봐요 (오답 탭)"}</p>}
-          <button className="mt-2 text-sm text-slate-400 underline" onClick={async () => { await api("question.flag", { question_id: q.id }); say("부모님께 알렸어요"); }}>문제가 이상해요</button>
+          {r && <p className="mt-3 text-lg">{r.pending ? "⏳ 부모님이 확인하는 중" : r.correct ? "⭕ 맞았어" : "❌ 다시 살펴보자 (오답 탭)"}</p>}
+          <button className="mt-2 text-sm text-slate-400 underline" onClick={async () => { await api("question.flag", { question_id: q.id }); say("부모님께 알렸어"); }}>문제가 이상해</button>
         </Card>
         <div className="grid gap-3 lg:sticky lg:top-4">
           <Card>
@@ -415,8 +415,8 @@ function MathSolve({ a, api, say, reloadA, onDone }: Any) {
             <Btn size="lg" className="flex-1" disabled={idx === questions.length - 1} onClick={() => go(idx + 1)}>다음 ▶</Btn>
           </div>
           {!submitted && <Card>
-            {missing.length ? <p className="mb-2 text-slate-600">사진이 없는 문제: {missing.join(", ")}번</p> : <p className="mb-2 font-semibold text-emerald-700">모든 문제에 사진을 올렸어요!</p>}
-            <Btn size="lg" className="w-full" disabled={busy || missing.length > 0} onClick={submit}>다 풀었어요, 제출하기</Btn>
+            {missing.length ? <p className="mb-2 text-slate-600">사진이 없는 문제: {missing.join(", ")}번</p> : <p className="mb-2 font-semibold text-emerald-700">모든 문제에 사진을 올렸어!</p>}
+            <Btn size="lg" className="w-full" disabled={busy || missing.length > 0} onClick={submit}>다 풀었어, 제출하기</Btn>
           </Card>}
         </div>
       </div>
@@ -449,7 +449,7 @@ function QInput({ q, v, set, locked }: Any) {
     return <div className="grid gap-2">{Array.from({ length: n }, (_, i) => <input key={i} disabled={locked} className={inputCls} placeholder={`${i + 1}단계`} value={v?.[i] ?? ""} onChange={(e) => { const nv = [...(v ?? [])]; nv[i] = e.target.value; set(nv); }} />)}</div>;
   }
   if (q.subject === "writing") return <textarea disabled={locked} rows={3} lang="en" spellCheck={false} autoCorrect="off" autoCapitalize="sentences" className={inputCls + " text-xl"} value={v ?? ""} onChange={(e) => set(e.target.value)} placeholder="Write your sentence here." />;
-  if (q.qtype === "essay" || q.qtype === "data" || q.qtype === "sentence") return <textarea disabled={locked} rows={q.qtype === "sentence" ? 2 : 5} className={inputCls} value={v ?? ""} onChange={(e) => set(e.target.value)} placeholder="내 생각을 써 봐요" />;
+  if (q.qtype === "essay" || q.qtype === "data" || q.qtype === "sentence") return <textarea disabled={locked} rows={q.qtype === "sentence" ? 2 : 5} className={inputCls} value={v ?? ""} onChange={(e) => set(e.target.value)} placeholder="내 생각을 써 봐" />;
   return <input disabled={locked} className={inputCls} value={v ?? ""} onChange={(e) => set(e.target.value)} placeholder="답" />;
 }
 
@@ -463,7 +463,7 @@ function Arith({ api, onClose }: Any) {
   const [res, setRes] = useState<Any>(null);
   useEffect(() => { api("arith.start").then((x: Any) => { setS(x); const done = new Set(x.answers.filter((a: Any) => a.correct).map((a: Any) => a.i)); let k = 0; while (done.has(k)) k++; setI(k); }); }, [api]);
   if (!s) return <Loading />;
-  if (res) return <Card className="mx-auto max-w-md py-10 text-center"><p className="text-6xl">🎉</p><h2 className="mt-3 text-3xl font-extrabold">연습 끝!</h2><p className="my-3 text-xl text-slate-600">{res.total}문제 중 <b className="text-indigo-600">{res.correct}개</b> 맞혔고,<br />한 번에 맞힌 건 <b className="text-indigo-600">{res.first_try_correct}개</b>예요.</p><Btn size="lg" onClick={() => onClose(true)}>오늘 화면으로</Btn></Card>;
+  if (res) return <Card className="mx-auto max-w-md py-10 text-center"><p className="text-6xl">🎉</p><h2 className="mt-3 text-3xl font-extrabold">연습 끝!</h2><p className="my-3 text-xl text-slate-600">{res.total}문제 중 <b className="text-indigo-600">{res.correct}개</b> 맞혔고,<br />한 번에 맞힌 건 <b className="text-indigo-600">{res.first_try_correct}개</b>야.</p><Btn size="lg" onClick={() => onClose(true)}>오늘 화면으로</Btn></Card>;
   async function submit() {
     const r = await api("arith.answer", { session_id: s.id, index: i, answer: val });
     if (r.correct) {
@@ -473,7 +473,7 @@ function Arith({ api, onClose }: Any) {
         if (i + 1 >= s.total) setRes(await api("arith.finish", { session_id: s.id, seconds: Math.round((Date.now() - t0) / 1000) }));
         else setI(i + 1);
       }, 500);
-    } else setFb("다시 한 번 계산해 봐요");
+    } else setFb("다시 한 번 계산해 봐");
   }
   // 태블릿에서 키보드가 화면을 가리지 않게 숫자판을 직접 보여 준다(키보드 입력도 됨)
   const press = (k: string) => {
@@ -514,8 +514,8 @@ function Wrong({ api, say, reload }: Any) {
   return (
     <>
       <h1 className="text-3xl font-extrabold">🔁 틀린 문제 다시 보기</h1>
-      <p className="mb-4 mt-1 text-slate-500">틀린 건 괜찮아요. 왜 틀렸는지 알고 고치면 실력이 커져요.</p>
-      {!todo.length && !waiting.length && <Empty icon="🎉">지금 다시 볼 문제가 없어요.</Empty>}
+      <p className="mb-4 mt-1 text-slate-500">틀려도 괜찮아. 왜 틀렸는지 알고 고치면 실력이 쑥 커져.</p>
+      {!todo.length && !waiting.length && <Empty icon="🎉">지금 다시 볼 문제가 없어.</Empty>}
       <div className="grid items-start lg:grid-cols-2 lg:gap-x-4">{todo.map((w) => <WrongCard key={w.id} w={w} api={api} say={say} reload={() => { load(); reload(); }} />)}</div>
       {waiting.length > 0 && <><H>부모님이 확인하는 중</H>{waiting.map((w) => <Card key={w.id} className="mb-2">{w.question?.prompt ?? "문제"} <Pill tone="amber">확인 중</Pill></Card>)}</>}
     </>
@@ -527,11 +527,11 @@ function LookUp({ g }: Any) {
   const topic = g?.concept ?? g?.unit;
   return (
     <div className="rounded-xl bg-sky-50 p-3 text-lg">
-      {topic ? <p>🔎 <b>{topic}</b> 개념을 찾아봐요.</p> : <p>🔎 이 문제에 쓰인 개념이 무엇인지 먼저 생각해 봐요.</p>}
+      {topic ? <p>🔎 <b>{topic}</b> 개념을 찾아보자.</p> : <p>🔎 이 문제에 쓰인 개념이 무엇인지 먼저 생각해 보자.</p>}
       <ol className="mt-2 list-decimal space-y-1 pl-6 text-slate-700">
-        <li>문제를 소리 내어 천천히 다시 읽고, 주어진 조건에 밑줄을 쳐요.</li>
-        <li>책에서 이 개념의 설명과 비슷한 예제를 스스로 찾아 읽어요.</li>
-        <li>예제와 내 풀이에서 어디가 다른지 찾아보고 다시 풀어요.</li>
+        <li>문제를 소리 내어 천천히 다시 읽고, 주어진 조건에 밑줄을 쳐.</li>
+        <li>책에서 이 개념의 설명과 비슷한 예제를 스스로 찾아 읽어.</li>
+        <li>예제와 내 풀이에서 어디가 다른지 찾아보고 다시 풀어.</li>
       </ol>
     </div>
   );
@@ -549,28 +549,28 @@ function WrongCard({ w, api, say, reload }: Any) {
   async function retry(extra: Any = {}) {
     const r: Any = await run<Any>(() => api("wrong.retry", { wrong_id: w.id, answer: ans, photos: photos.length ? photos : undefined, ...extra }));
     if (!r) return;
-    if (r.pending) say("제출했어요. 부모님이 확인해요");
-    else if (r.correct) say(r.next === "retry_original" ? "맞았어요! 이제 처음 문제에 다시 도전해요" : "맞았어요! 스스로 고쳤어요 👏");
-    else say("아직이에요. 책에서 찾아보고 다시 해 봐요");
+    if (r.pending) say("제출했어. 부모님이 확인할 거야");
+    else if (r.correct) say(r.next === "retry_original" ? "맞았어! 이제 처음 문제에 다시 도전하자" : "맞았어! 스스로 고쳤네 👏");
+    else say("아직이야. 책에서 찾아보고 다시 해 보자");
     reload();
   }
   return (
     <Card className="mb-3">
       <div className="mb-1 flex items-center justify-between"><Pill tone={w.status === "remedial_needed" ? "rose" : "indigo"}>{w.reviewDue ? "복습할 시간" : STATUS_LABEL[w.status]}</Pill><span className="text-slate-500">{SUBJECT_LABEL[w.subject]}</span></div>
       {q?.image_url ? <QImage url={q.image_url} /> : <p className="text-lg font-semibold">{q?.prompt ?? "교재 문제"}</p>}
-      {q?.qtype === "paper" && !q?.image_url && <p className="text-slate-600">교재 {q.page ? `${q.page}쪽 ` : ""}{q.number}번 문제를 종이에 다시 풀어요</p>}
+      {q?.qtype === "paper" && !q?.image_url && <p className="text-slate-600">교재 {q.page ? `${q.page}쪽 ` : ""}{q.number}번 문제를 종이에 다시 풀자</p>}
       {w.first_answer && <p className="mt-1 text-slate-600">내가 쓴 답: {typeof w.first_answer === "object" ? JSON.stringify(w.first_answer) : String(w.first_answer)}</p>}
       {w.feedback.map((f: Any, i: number) => <p key={i} className="mt-2 rounded-lg bg-amber-50 p-2">💬 {f.body}</p>)}
       <div className="mt-3">
-        <p className="mb-1 font-semibold">왜 틀렸다고 생각해요?</p>
+        <p className="mb-1 font-semibold">왜 틀렸다고 생각해?</p>
         <div className="flex flex-wrap gap-2">{Object.entries(CAUSE_LABEL).map(([k, l]) => <button key={k} onClick={() => setCause(k)} className={`min-h-11 rounded-full px-3 ${cause === k ? "bg-indigo-600 text-white" : "bg-slate-100"}`}>{l}</button>)}</div>
-        {cause && cause !== w.my_cause?.cause && <div className="mt-2 flex gap-2"><input className={inputCls} placeholder="한마디 (안 써도 돼요)" value={memo} onChange={(e) => setMemo(e.target.value)} /><Btn kind="sub" onClick={async () => { await api("wrong.cause", { wrong_id: w.id, cause, memo: memo || null }); say("기록했어요"); reload(); }}>저장</Btn></div>}
+        {cause && cause !== w.my_cause?.cause && <div className="mt-2 flex gap-2"><input className={inputCls} placeholder="한마디 (안 써도 돼)" value={memo} onChange={(e) => setMemo(e.target.value)} /><Btn kind="sub" onClick={async () => { await api("wrong.cause", { wrong_id: w.id, cause, memo: memo || null }); say("기록했어"); reload(); }}>저장</Btn></div>}
       </div>
       <div className="mt-3">{!sol ? <Btn kind="sub" onClick={async () => setSol(await api("wrong.solution", { wrong_id: w.id }))}>📖 어디를 찾아볼까?</Btn> : <LookUp g={sol.lookup} />}</div>
       <div className="mt-3 rounded-xl bg-slate-50 p-3">
-        <p className="mb-2 font-semibold">{w.status === "remedial_needed" ? "보충 문제에 도전" : "다시 풀어 봐요"}</p>
+        <p className="mb-2 font-semibold">{w.status === "remedial_needed" ? "보충 문제에 도전" : "다시 풀어 보자"}</p>
         {photoQ ? (<>
-          {q?.qtype !== "paper" && <><QView q={q} /><p className="my-2 text-slate-600">노트에 식과 풀이를 다시 쓰고 사진으로 찍어요.</p></>}
+          {q?.qtype !== "paper" && <><QView q={q} /><p className="my-2 text-slate-600">노트에 식과 풀이를 다시 쓰고 사진으로 찍자.</p></>}
           <PhotoPicker photos={photos} setPhotos={setPhotos} />
         </>) : <QInput q={q} v={ans} set={setAns} />}
         <div className="mt-2"><Btn disabled={busy || (photoQ ? !photos.length : ans === null || ans === "")} onClick={() => retry()}>제출</Btn></div>
@@ -603,9 +603,9 @@ function Reflect({ api, say }: Any) {
     <>
       <h1 className="mb-3 text-3xl font-extrabold">💭 돌아보기</h1>
       <div className="mb-4 inline-flex gap-1 rounded-2xl bg-slate-200/60 p-1">{(["weekly", "monthly"] as const).map((k) => <button key={k} onClick={() => setPeriod(k)} className={`min-h-11 rounded-xl px-5 font-semibold ${period === k ? "bg-white text-indigo-700 shadow-sm" : "text-slate-600"}`}>{k === "weekly" ? "이번 주" : "이번 달"}</button>)}</div>
-      {cur && <p className="mb-2 text-slate-600">{cur.reflection ? "써 둔 걸 고칠 수 있어요. 고치기 전 글은 남아 있어요." : "생각나는 것만 짧게 써도 돼요."}</p>}
+      {cur && <p className="mb-2 text-slate-600">{cur.reflection ? "써 둔 걸 고칠 수 있어. 고치기 전 글도 남아 있어." : "생각나는 것만 짧게 써도 돼."}</p>}
       {prompts.map((p) => <Field key={p.code} label={p.text}><textarea rows={2} className={inputCls} value={ans[p.code] ?? ""} onChange={(e) => setAns({ ...ans, [p.code]: e.target.value })} /></Field>)}
-      <Btn disabled={!Object.values(ans).some((v) => v?.trim())} onClick={async () => { await api("reflection.save", { period, period_start: cur.period_start, answers: ans }); say("저장했어요"); load(); }}>저장</Btn>
+      <Btn disabled={!Object.values(ans).some((v) => v?.trim())} onClick={async () => { await api("reflection.save", { period, period_start: cur.period_start, answers: ans }); say("저장했어"); load(); }}>저장</Btn>
       {past.length > 0 && <><H>지난 기록</H>{past.map((r) => <Card key={r.id} className="mb-2"><p className="font-semibold">{r.period_start}</p>{Object.entries(r.answers).map(([k, v]) => v ? <p key={k} className="text-slate-700">· {prompts.find((p) => p.code === k)?.text ?? ""} → {String(v)}</p> : null)}</Card>)}</>}
     </>
   );
@@ -615,17 +615,17 @@ function Reflect({ api, say }: Any) {
 function SuggestBox({ api, say, reload, list }: Any) {
   const [f, setF] = useState({ name: "", wish_cost: "", reason: "" });
   const tone = (st: string) => (st === "approved" ? "green" : st === "rejected" ? "slate" : "amber");
-  const label: Record<string, string> = { pending: "부모님이 보는 중", approved: "보상에 추가됐어요 🎉", rejected: "이번엔 어려워요" };
+  const label: Record<string, string> = { pending: "부모님이 보는 중", approved: "보상에 추가됐어 🎉", rejected: "이번엔 어려워" };
   return (
     <>
       <Card className="mb-3">
-        <p className="mb-3 text-slate-600">받고 싶은 보상이 있으면 제안해요. 부모님이 보고 코인을 정해서 보상에 넣어 줘요.</p>
+        <p className="mb-3 text-slate-600">받고 싶은 보상이 있으면 제안해 봐. 부모님이 보고 코인을 정해서 보상에 넣어 줄 거야.</p>
         <div className="grid gap-2 lg:grid-cols-[2fr_1fr]">
           <input className={inputCls} placeholder="어떤 보상? (예: 주말에 보드게임 1시간)" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
           <input className={inputCls} inputMode="numeric" placeholder="코인 얼마쯤?" value={f.wish_cost} onChange={(e) => setF({ ...f, wish_cost: e.target.value.replace(/[^0-9]/g, "") })} />
         </div>
-        <input className={inputCls + " mt-2"} placeholder="왜 받고 싶어요?" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} />
-        <div className="mt-3"><Btn disabled={!f.name.trim()} onClick={async () => { try { await api("reward.suggest", { name: f.name, wish_cost: f.wish_cost || null, reason: f.reason || null }); setF({ name: "", wish_cost: "", reason: "" }); say("부모님께 제안했어요"); reload(); } catch (e) { say((e as Error).message); } }}>제안하기</Btn></div>
+        <input className={inputCls + " mt-2"} placeholder="왜 받고 싶어?" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} />
+        <div className="mt-3"><Btn disabled={!f.name.trim()} onClick={async () => { try { await api("reward.suggest", { name: f.name, wish_cost: f.wish_cost || null, reason: f.reason || null }); setF({ name: "", wish_cost: "", reason: "" }); say("부모님께 제안했어"); reload(); } catch (e) { say((e as Error).message); } }}>제안하기</Btn></div>
       </Card>
       {list.length > 0 && <div className="grid gap-2 lg:grid-cols-2">{list.map((g: Any) => (
         <Card key={g.id} className="p-4"><div className="flex flex-wrap items-center gap-2"><b className="flex-1">{g.name}</b><Pill tone={tone(g.status)}>{label[g.status]}</Pill></div>
@@ -644,13 +644,13 @@ function Rewards({ api, say }: Any) {
   const label = (c: string) => x.rules.find((r: Any) => r.code === c)?.label ?? c;
   return (
     <>
-      <div className="rounded-3xl bg-gradient-to-br from-amber-400 to-orange-500 p-6 text-center text-white shadow-lg shadow-amber-200"><p className="text-amber-50">쓸 수 있는 코인</p><p className="mt-1 text-6xl font-extrabold">🪙 {d.xp.balance}</p><p className="mt-2 text-amber-50">보상을 받으면 줄어들어요. 아래 누적 코인은 줄지 않아요.</p></div>
+      <div className="rounded-3xl bg-gradient-to-br from-amber-400 to-orange-500 p-6 text-center text-white shadow-lg shadow-amber-200"><p className="text-amber-50">쓸 수 있는 코인</p><p className="mt-1 text-6xl font-extrabold">🪙 {d.xp.balance}</p><p className="mt-2 text-amber-50">보상을 받으면 줄어. 아래 누적 코인은 안 줄어.</p></div>
       <Card className="mt-3"><GoalBar xp={d.xp} /></Card>
       <H>받을 수 있는 보상</H>
-      <div className="grid lg:grid-cols-2 lg:gap-x-4">{d.rewards.map((r: Any) => <Card key={r.id} className="mb-3 flex items-center gap-4 p-4"><span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-50 text-2xl">🎁</span><div className="flex-1"><b className="text-lg">{r.name}</b><div className="mt-1 flex items-center gap-2"><div className="w-32"><Progress value={Math.min(d.xp.balance, r.cost)} max={r.cost} /></div><span className="text-sm text-slate-500">{r.cost} 코인</span></div></div><Btn disabled={d.xp.balance < r.cost} onClick={async () => { await api("reward.claim", { reward_id: r.id }); say("부모님께 알렸어요"); load(); }}>받기</Btn></Card>)}</div>
+      <div className="grid lg:grid-cols-2 lg:gap-x-4">{d.rewards.map((r: Any) => <Card key={r.id} className="mb-3 flex items-center gap-4 p-4"><span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-50 text-2xl">🎁</span><div className="flex-1"><b className="text-lg">{r.name}</b><div className="mt-1 flex items-center gap-2"><div className="w-32"><Progress value={Math.min(d.xp.balance, r.cost)} max={r.cost} /></div><span className="text-sm text-slate-500">{r.cost} 코인</span></div></div><Btn disabled={d.xp.balance < r.cost} onClick={async () => { await api("reward.claim", { reward_id: r.id }); say("부모님께 알렸어"); load(); }}>받기</Btn></Card>)}</div>
       <H>보상 제안하기</H>
       <SuggestBox api={api} say={say} reload={load} list={d.suggestions ?? []} />
-      {d.claims.length > 0 && <><H>신청 기록</H>{d.claims.map((c: Any) => <p key={c.id}>{c.created_at.slice(0, 10)} · <Pill tone={c.status === "approved" ? "green" : c.status === "rejected" ? "rose" : "amber"}>{{ pending: "기다리는 중", approved: "받았어요", rejected: "다음에" }[c.status as string]}</Pill></p>)}</>}
+      {d.claims.length > 0 && <><H>신청 기록</H>{d.claims.map((c: Any) => <p key={c.id}>{c.created_at.slice(0, 10)} · <Pill tone={c.status === "approved" ? "green" : c.status === "rejected" ? "rose" : "amber"}>{{ pending: "기다리는 중", approved: "받았어", rejected: "다음에" }[c.status as string]}</Pill></p>)}</>}
       <H>최근 받은 코인</H>
       {x.recent.map((e: Any, i: number) => <p key={i} className="text-slate-700">{e.date} · {label(e.code)} +{e.xp}</p>)}
     </>
@@ -671,7 +671,7 @@ function GoalBar({ xp, light }: Any) {
         <span className={`font-bold ${light ? "text-white" : "text-slate-900"}`}>{xp.earned.toLocaleString()} / {g.target.toLocaleString()}{left !== null ? ` · ${left}일 남음` : ""}</span>
       </div>
       <div className={`h-3 overflow-hidden rounded-full ${light ? "bg-white/25" : "bg-slate-100"}`}><div className={`h-full rounded-full transition-all ${light ? "bg-amber-300" : "bg-amber-500"}`} style={{ width: `${pct}%` }} /></div>
-      {xp.earned >= g.target && <p className={`mt-2 font-bold ${light ? "" : "text-amber-600"}`}>🎉 목표를 이뤘어요!</p>}
+      {xp.earned >= g.target && <p className={`mt-2 font-bold ${light ? "" : "text-amber-600"}`}>🎉 목표를 이뤘어!</p>}
     </div>
   );
 }

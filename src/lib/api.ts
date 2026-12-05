@@ -35,7 +35,7 @@ export async function shrinkPhoto(file: File): Promise<string> {
 
 export const CAUSE_LABEL: Record<string, string> = {
   concept: "개념 부족", interpretation: "문제 해석 오류", missed_condition: "조건 누락", calculation: "계산 실수",
-  reasoning: "논리적 추론 오류", data: "자료 해석 오류", expression: "서술·표현 부족", careless: "단순 실수", other: "기타", unsure: "잘 모르겠어요",
+  reasoning: "논리적 추론 오류", data: "자료 해석 오류", expression: "서술·표현 부족", careless: "단순 실수", other: "기타", unsure: "잘 모르겠어",
 };
 export const SUBJECT_LABEL: Record<string, string> = { math: "수학", arith: "기초연산", science: "과학", social: "사회", vocab: "어휘", english: "영어", writing: "영작" };
 export const STATUS_LABEL: Record<string, string> = {

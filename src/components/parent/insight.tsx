@@ -1,4 +1,5 @@
 "use client";
+import { MiniChart } from "../charts";
 import { useCallback, useEffect, useState } from "react";
 import { Btn, Card, H, Pill, Segmented, Loading } from "../ui";
 import { CAUSE_LABEL, STATUS_LABEL, SUBJECT_LABEL } from "@/lib/api";
@@ -19,11 +20,22 @@ export function Insight({ api }: P) {
       <Segmented items={[["stats", "학습·오답 통계"], ["ef", "실행기능"], ["meta", "성찰·자기평가 비교"]] as [string, string][]} active={sub} onChange={setSub} />
       <p className="mb-2 text-sm text-slate-500">{s.from} ~ {s.to} · 시윤이의 능력을 점수로 매기는 용도가 아니라 지켜보는 용도예요.</p>
       {sub === "stats" && (<>
+        <H>하루하루 흐름 <span className="text-base font-medium text-slate-400">막대나 점을 누르면 그날 값이 보여요</span></H>
+        <div className="grid gap-3 md:grid-cols-2">
+          <MiniChart title="일정 완료율" kind="bar" points={(s.daily ?? []).map((x: Any) => ({ label: x.date.slice(5).replace("-", "/"), value: x.completion, tip: x.planned ? `${x.done}/${x.planned}` : undefined }))} />
+          <MiniChart title="처음 정답률" kind="line" points={(s.daily ?? []).map((x: Any) => ({ label: x.date.slice(5).replace("-", "/"), value: x.accuracy, tip: x.answered ? `${x.answered}문제` : undefined }))} note="채점이 끝난 첫 풀이만 세요" />
+          <MiniChart title="루틴 완료율" kind="bar" points={(s.daily ?? []).map((x: Any) => ({ label: x.date.slice(5).replace("-", "/"), value: x.routine }))} />
+          <MiniChart title="하루 코인" kind="bar" unit="" max={100} points={(s.daily ?? []).map((x: Any) => ({ label: x.date.slice(5).replace("-", "/"), value: x.xp || null }))} />
+        </div>
         <H>과목별</H>
         <Card><table className="w-full text-left"><thead><tr className="text-slate-500"><th>과목</th><th>일정 완료</th><th>푼 문제</th><th>처음 정답률</th></tr></thead><tbody>{s.perSubject.map((p: Any) => <tr key={p.subject} className="border-t"><td className="py-2 font-semibold">{p.name}</td><td>{p.done}/{p.planned} {p.completion != null && `(${p.completion}%)`}</td><td>{p.answered}</td><td className="flex items-center gap-2 py-2">{p.accuracy != null ? <>{bar(p.accuracy)}{p.accuracy}%</> : "-"}</td></tr>)}</tbody></table><p className="mt-2 text-sm text-slate-500">영어는 성취도 통계에서 빼고 아래에 했는지만 보여요.</p></Card>
         <H>생활·영어</H>
         <Card>루틴 완료율 {s.routine.rate ?? "-"}% ({s.routine.done}/{s.routine.total}) · 영어 실행 {s.english.done}/{s.english.total}회 · 모은 코인 {s.xp}</Card>
         <H>기초연산</H>
+        <div className="mb-3 grid gap-3 md:grid-cols-2">
+          <MiniChart title="한 번에 맞힌 비율" kind="line" points={s.arith.filter((a: Any) => a.completed).map((a: Any) => ({ label: a.date.slice(5).replace("-", "/"), value: a.accuracy, tip: `${a.first_try_correct}/${a.total}` }))} />
+          <MiniChart title="걸린 시간" kind="bar" unit="분" max={15} points={s.arith.filter((a: Any) => a.completed && a.seconds).map((a: Any) => ({ label: a.date.slice(5).replace("-", "/"), value: Math.round(a.seconds / 6) / 10 }))} />
+        </div>
         <Card>{s.arith.length ? s.arith.map((a: Any, i: number) => <p key={i}>{a.date} · {a.levelName} · {a.first_try_correct}/{a.total} 한 번에 정답{a.seconds ? ` · ${Math.round(a.seconds / 60)}분` : ""}</p>) : "아직 기록이 없어요"}</Card>
         <H>오답</H>
         <Card><div className="flex flex-wrap gap-2">{Object.entries(s.wrongStatus).map(([k, v]) => <Pill key={k}>{STATUS_LABEL[k]} {String(v)}</Pill>)}</div>
@@ -72,7 +84,7 @@ function Meta({ c, r, pr }: { c: Any; r: Any; pr: Any[] }) {
     const know = avg(before.map((x) => num(x.answers?.b_know)).filter((v): v is number => v != null));
     const conf = avg(after.map((x) => num(x.answers?.a_conf)).filter((v): v is number => v != null));
     const vs = { easy: 0, same: 0, hard: 0 };
-    for (const x of after) { const v = x.answers?.a_vs; if (v === "더 쉬웠어요") vs.easy++; else if (v === "비슷했어요") vs.same++; else if (v === "더 어려웠어요") vs.hard++; }
+    for (const x of after) { const v = x.answers?.a_vs; if (typeof v !== "string") continue; if (v.startsWith("더 쉬웠")) vs.easy++; else if (v.startsWith("비슷했")) vs.same++; else if (v.startsWith("더 어려웠")) vs.hard++; }
     const acc = c.selfVsActual.filter((x: Any) => x.subject === sub && x.actual_accuracy != null).map((x: Any) => x.actual_accuracy);
     const accAvg = avg(acc);
     let flag: Any = null;
@@ -107,6 +119,12 @@ function Meta({ c, r, pr }: { c: Any; r: Any; pr: Any[] }) {
         <p className="mt-2 text-sm text-slate-500">숫자는 평균이에요. 끝난 뒤 자신감과 실제 정답률을 비교해서, 자기가 얼마나 정확하게 아는지(메타인지)를 봐요.</p>
       </Card>
       <H>주별 추이</H>
+      <div className="mb-3 grid gap-3 md:grid-cols-2">
+        <MiniChart title="끝난 뒤 자신감" kind="line" unit="" max={5} points={wrows.slice().reverse().map((x) => ({ label: x.w.slice(5).replace("-", "/"), value: x.conf }))} empty="자신감 답이 쌓이면 보여요" />
+        <MiniChart title="실제 처음 정답률" kind="line" points={wrows.slice().reverse().map((x) => ({ label: x.w.slice(5).replace("-", "/"), value: x.acc }))} />
+        <MiniChart title="기분" kind="line" unit="" max={5} points={wrows.slice().reverse().map((x) => ({ label: x.w.slice(5).replace("-", "/"), value: x.mood }))} />
+        <MiniChart title="공부할 마음" kind="line" unit="" max={5} points={wrows.slice().reverse().map((x) => ({ label: x.w.slice(5).replace("-", "/"), value: x.energy }))} />
+      </div>
       <Card className="overflow-x-auto">
         {wrows.length ? <table className="w-full min-w-[520px] text-left text-base"><thead><tr className="text-sm text-slate-500"><th className="py-1">주(월요일)</th><th>기분</th><th>공부할 마음</th><th>점검 횟수</th><th>끝난 뒤 자신감</th><th>처음 정답률</th></tr></thead>
           <tbody>{wrows.map((x) => <tr key={x.w} className="border-t"><td className="py-2 font-semibold">{x.w.slice(5)}</td><td>{x.mood != null ? `${["😢", "🙁", "😐", "🙂", "😄"][Math.round(x.mood) - 1]} ${x.mood}` : "-"}</td><td>{cell(x.energy, "/5")}</td><td>{x.n}</td><td>{cell(x.conf, "/5")}</td><td>{cell(x.acc, "%")}</td></tr>)}</tbody></table> : "아직 기록이 없어요"}

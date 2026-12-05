@@ -357,7 +357,18 @@ export const parent: Record<string, H> = {
     const wrongStatus: Record<string, number> = {};
     for (const w of wi) wrongStatus[w.status] = (wrongStatus[w.status] ?? 0) + 1;
     const xp = must(await d().from("xp_events").select("date,xp").gte("date", from).lte("date", to)) as any[];
+    // 그래프용 하루 단위 흐름(오늘까지)
+    const kst = (ts: string) => new Date(new Date(ts).getTime() + 9 * 3600_000).toISOString().slice(0, 10);
+    const firstAtt = new Map(atts.filter((a) => a.kind === "first").map((a) => [a.id, kst(a.created_at)]));
+    const daily: any[] = [];
+    for (let day = from; day <= to && day <= seoulToday(); day = addDays(day, 1)) {
+      const its = items.filter((i) => i.date === day && i.kind !== "english");
+      const fa = ans.filter((a) => firstAtt.get(a.attempt_id) === day);
+      const rd = rl.filter((r) => r.date === day);
+      daily.push({ date: day, planned: its.length, done: its.filter((i) => i.status === "done").length, completion: rate(its.filter((i) => i.status === "done").length, its.length), answered: fa.length, accuracy: rate(fa.filter((a) => a.final_correct).length, fa.length), routine: rate(rd.filter((r) => r.done).length, rd.length), xp: xp.filter((x) => x.date === day).reduce((s, r) => s + r.xp, 0) });
+    }
     return {
+      daily,
       from, to, perSubject,
       routine: { total: rl.length, done: rl.filter((r) => r.done).length, rate: rate(rl.filter((r) => r.done).length, rl.length) },
       english: { total: el.length, done: el.filter((r) => r.done).length, rate: rate(el.filter((r) => r.done).length, el.length) },
