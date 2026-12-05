@@ -12,14 +12,15 @@ const QTYPES = ["mc", "short", "choice", "sentence", "essay", "data", "steps", "
 
 export function Content({ api, say }: P) {
   const [sub, setSub] = useState("q");
-  const tabs: [string, string][] = [["q", "문제 검토·추가"], ["a", "과제 만들기"], ["u", "단원"], ["c", "설명 콘텐츠"], ["m", "교재"], ["an", "학습지 분석"]];
+  const tabs: [string, string][] = [["q", "문제 검토·추가"], ["k", "개념 카드"], ["a", "과제 만들기"], ["u", "단원"], ["c", "설명 콘텐츠"], ["m", "교재"], ["an", "학습지 분석"]];
   return (
     <>
       <Segmented items={tabs as [string, string][]} active={sub} onChange={setSub} />
       {sub === "q" && <Questions api={api} say={say} />}
+      {sub === "k" && <ConceptCards api={api} say={say} />}
       {sub === "a" && <Assignments api={api} say={say} />}
       {sub === "u" && <Crud api={api} table="units" title="단원" order="seq" cols={[{ k: "subject", label: "과목", type: "select", options: SUBJ }, { k: "grade", label: "학년", type: "number" }, { k: "semester", label: "학기", type: "number" }, { k: "seq", label: "순서", type: "number" }, { k: "title", label: "단원명" }, { k: "code", label: "코드" }, { k: "area", label: "영역" }, { k: "material_id", label: "교재 ID", show: false }, { k: "page_from", label: "시작쪽", type: "number" }, { k: "page_to", label: "끝쪽", type: "number" }, { k: "source", label: "출처", type: "select", options: ["textbook", "curriculum", "kjso", "claude", "parent"], show: false }, { k: "is_enrichment", label: "심화(필수 아님)", type: "bool" }, { k: "status", label: "상태", type: "select", options: ["draft", "confirmed"] }]} defaults={{ subject: "math", source: "textbook", status: "draft", seq: 0 }} />}
-      {sub === "c" && <Crud api={api} table="contents" title="설명·학습 콘텐츠" cols={[{ k: "subject", label: "과목", type: "select", options: SUBJ }, { k: "unit_id", label: "단원 ID" }, { k: "concept_id", label: "개념 ID", show: false }, { k: "kind", label: "종류", type: "select", options: ["goal", "explain", "summary", "example", "remedial", "material_ref"] }, { k: "title", label: "제목" }, { k: "body", label: "내용", type: "textarea", show: false }, { k: "origin", label: "출처", type: "select", options: ["source_ref", "ai", "claude", "parent"] }, { k: "source_ref", label: "원본 참조" }, { k: "review_status", label: "검토", type: "select", options: ["draft", "approved", "rejected"] }, { k: "seq", label: "순서", type: "number", show: false }]} defaults={{ subject: "science", kind: "explain", origin: "claude", review_status: "draft", seq: 0 }} />}
+      {sub === "c" && <Crud api={api} table="contents" title="설명·학습 콘텐츠" cols={[{ k: "subject", label: "과목", type: "select", options: SUBJ }, { k: "unit_id", label: "단원 ID" }, { k: "concept_id", label: "개념 ID", show: false }, { k: "kind", label: "종류", type: "select", options: ["goal", "explain", "summary", "example", "remedial", "material_ref", "concept"] }, { k: "title", label: "제목" }, { k: "body", label: "내용", type: "textarea", show: false }, { k: "origin", label: "출처", type: "select", options: ["source_ref", "ai", "claude", "parent"] }, { k: "source_ref", label: "원본 참조" }, { k: "review_status", label: "검토", type: "select", options: ["draft", "approved", "rejected"] }, { k: "seq", label: "순서", type: "number", show: false }]} defaults={{ subject: "science", kind: "explain", origin: "claude", review_status: "draft", seq: 0 }} />}
       {sub === "m" && <Crud api={api} table="materials" title="교재·학습지" cols={[{ k: "subject", label: "과목", type: "select", options: SUBJ }, { k: "title", label: "이름" }, { k: "series", label: "시리즈" }, { k: "grade", label: "학년", type: "number" }, { k: "semester", label: "학기", type: "number" }, { k: "level", label: "단계" }, { k: "file_ref", label: "파일 위치", show: false }, { k: "answer_ref", label: "정답 위치", show: false }, { k: "notes", label: "메모", type: "textarea", show: false }, { k: "active", label: "사용", type: "bool" }]} defaults={{ subject: "math", active: true }} />}
       {sub === "an" && <Crud api={api} table="material_analyses" title="학습지 분석 결과" cols={[{ k: "material_id", label: "교재 ID" }, { k: "unit_id", label: "단원 ID" }, { k: "analysis", label: "분석(JSON)", type: "json" }, { k: "origin", label: "출처", type: "select", options: ["ai", "claude", "parent"] }, { k: "status", label: "검토", type: "select", options: ["draft", "approved", "rejected"] }]} defaults={{ origin: "claude", status: "draft" }} />}
     </>
@@ -135,4 +136,47 @@ export function answerText(a: Any, choices: Any[] | null): string {
   if (a.map) return Object.entries(a.map).map(([k, v]) => `${k} → ${v}`).join(" · ");
   if (a.steps) return (a.steps as string[][]).map((s, i) => `${i + 1}단계: ${s.join(" 또는 ")}`).join(" / ");
   return JSON.stringify(a);
+}
+
+// 개념 카드: 아이는 문제를 낸 뒤에만 보고, 오답 탭에서 다시 볼 수 있다. 승인한 카드만 보인다
+function ConceptCards({ api, say }: P) {
+  const [list, setList] = useState<Any[]>([]);
+  const [units, setUnits] = useState<Record<string, string>>({});
+  const [edit, setEdit] = useState<Any | null>(null);
+  const load = useCallback(async () => {
+    const [c, u] = await Promise.all([api("crud.list", { table: "contents", eq: { kind: "concept" }, order: "created_at" }), api("crud.list", { table: "units", select: "id,code,title", order: "seq" })]);
+    setList(c); setUnits(Object.fromEntries(u.map((x: Any) => [x.id, `${x.code} ${x.title}`])));
+  }, [api]);
+  useEffect(() => { load(); }, [load]);
+  const save = async (row: Any, msg: string) => { await api("crud.save", { table: "contents", row }); say(msg); setEdit(null); load(); };
+  const tone: Record<string, "amber" | "green" | "rose"> = { draft: "amber", approved: "green", rejected: "rose" };
+  const label: Record<string, string> = { draft: "검토 대기", approved: "승인됨", rejected: "반려" };
+  return (
+    <>
+      <p className="mb-3 text-sm text-slate-500">시윤이는 문제를 먼저 풀고, 제출한 뒤에 이 카드를 읽어요. 틀린 문제를 다시 풀 때 오답 탭에서도 볼 수 있어요. 승인한 카드만 보여요.</p>
+      {!list.length && <Empty icon="📘">개념 카드가 아직 없어요.</Empty>}
+      {list.map((c) => (
+        <Card key={c.id} className="mb-3">
+          <div className="mb-2 flex flex-wrap items-center gap-2"><Pill tone={tone[c.review_status] ?? "slate"}>{label[c.review_status] ?? c.review_status}</Pill><span className="text-sm text-slate-500">{SUBJECT_LABEL[c.subject] ?? c.subject} · {units[c.unit_id] ?? "단원 없음"}</span></div>
+          {edit?.id === c.id ? (
+            <>
+              <Field label="제목"><input className={inputCls} value={edit.title} onChange={(e) => setEdit({ ...edit, title: e.target.value })} /></Field>
+              <Field label="내용 (■로 시작하는 줄은 소제목)"><textarea rows={16} className={inputCls} value={edit.body ?? ""} onChange={(e) => setEdit({ ...edit, body: e.target.value })} /></Field>
+              <div className="mt-2 flex gap-2"><Btn onClick={() => save(edit, "저장했어요")}>저장</Btn><Btn kind="sub" onClick={() => setEdit(null)}>취소</Btn></div>
+            </>
+          ) : (
+            <>
+              <h3 className="text-lg font-bold">{c.title}</h3>
+              <div className="mt-1 whitespace-pre-wrap text-slate-700">{c.body}</div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {c.review_status !== "approved" && <Btn onClick={() => save({ ...c, review_status: "approved" }, "승인했어요")}>승인</Btn>}
+                {c.review_status !== "rejected" && <Btn kind="sub" onClick={() => save({ ...c, review_status: "rejected" }, "반려했어요")}>반려</Btn>}
+                <Btn kind="soft" onClick={() => setEdit({ ...c })}>고치기</Btn>
+              </div>
+            </>
+          )}
+        </Card>
+      ))}
+    </>
+  );
 }

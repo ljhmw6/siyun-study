@@ -94,7 +94,10 @@ export const child: Record<string, H> = {
         .map((r) => ({ question_id: r.question_id, answer: r.answer, correct: r.final_correct ?? r.auto_correct, pending: r.final_correct === null && r.needs_review }));
     }
     const photos = attempts.length ? await childPhotos(attempts[attempts.length - 1].id) : [];
-    return { assignment: { ...a, question_ids: undefined }, material, questions, contents, attempts, results, photos };
+    // 개념 카드는 문제를 제출한 뒤에만 보여 준다(먼저 풀고 → 카드 → 틀린 문제 다시)
+    const submittedOnce = attempts.some((t) => t.status !== "in_progress");
+    const concepts = submittedOnce && a.unit_id ? await conceptCards([a.unit_id]) : [];
+    return { assignment: { ...a, question_ids: undefined }, material, questions, contents, concepts, attempts, results, photos };
   },
 
   async "assignment.submit_online"(b) {
@@ -193,6 +196,7 @@ export const child: Record<string, H> = {
     const fbs = ids.length ? must(await d().from("feedbacks").select("wrong_item_id,body,created_at").eq("visible_to_child", true).in("wrong_item_id", ids)) as any[] : [];
     const fids = items.map((w: any) => w.first_answer_id).filter(Boolean);
     const firsts = fids.length ? must(await d().from("attempt_answers").select("id,question_id,answer").in("id", fids)) as any[] : [];
+    const cards = await conceptCards([...new Set(qs.map((q: any) => q.unit_id).filter(Boolean))] as string[]);
     return items
       .filter((w) => w.status !== "resolved" || (w.next_review_date && w.next_review_date <= today))
       .map((w) => ({
@@ -203,6 +207,7 @@ export const child: Record<string, H> = {
         my_cause: causes.filter((c) => c.wrong_item_id === w.id).pop() ?? null,
         feedback: fbs.filter((f) => f.wrong_item_id === w.id),
         first_answer: firsts.find((f: any) => f.id === w.first_answer_id)?.answer ?? null,
+        concepts: cards.filter((c: any) => c.unit_id === qs.find((q) => q.id === w.question_id)?.unit_id),
       }));
   },
 
@@ -397,6 +402,12 @@ export async function savePhotos(attemptId: string, photos: string[], questionId
     if (up.error) throw new HttpError(500, up.error.message);
     must(await d().from("attempt_photos").insert({ attempt_id: attemptId, storage_path: path, question_id: questionId }));
   }
+}
+
+// 승인된 개념 카드(제출 뒤·오답에서만 부른다)
+async function conceptCards(unitIds: string[]) {
+  if (!unitIds.length) return [];
+  return must(await d().from("contents").select("id,unit_id,title,body").eq("kind", "concept").eq("review_status", "approved").in("unit_id", unitIds).order("seq")) as any[];
 }
 
 async function childPhotos(attemptId: string) {

@@ -314,6 +314,8 @@ function Assignment({ a, api, say, reloadA, onMathDone }: Any) {
       {photoMode && !submitted && questions.length > 0 && <Card className="mb-3 bg-indigo-50 text-lg">✏️ 노트에 문제 번호를 쓰고, <b>식과 풀이 과정</b>을 모두 적어. 다 풀면 맨 아래에서 사진을 찍어서 내자.</Card>}
       {as.mode === "paper" && as.pages ? <PaperList material={material} pages={as.pages} /> : material && <p className="mb-2 text-slate-600">교재: {material.title} {as.pages && `· ${as.pages}`}</p>}
       {as.instructions && <Card className="mb-3 whitespace-pre-wrap">{as.instructions}</Card>}
+      {submitted && (a.concepts ?? []).length > 0 && <ConceptCards cards={a.concepts} lead="다 풀었으니 이제 개념 카드를 읽어 봐. 틀린 문제는 읽고 나서 오답 탭에서 다시 풀자." />}
+      {submitted && as.subject === "science" && <Card className="mb-3 bg-sky-50 text-lg">📘 채점이 끝나면 틀린 문제는 KJSO 학습지에서 그 부분을 찾아 읽고 오답 탭에서 다시 풀자.</Card>}
       {contents.map((c: Any) => <Card key={c.id} className="mb-3"><h3 className="mb-1 text-lg font-bold">{c.title}</h3><div className="whitespace-pre-wrap text-lg leading-relaxed">{c.body}</div>{c.source_ref && <p className="mt-1 text-sm text-slate-500">{c.source_ref}</p>}</Card>)}
       {as.mode === "online" && <div className="mb-3 grid items-start gap-3 lg:grid-cols-2">{questions.map((q: Any, idx: number) => {
         const r = results.find((x: Any) => x.question_id === q.id);
@@ -522,6 +524,24 @@ function Wrong({ api, say, reload }: Any) {
   );
 }
 
+// 개념 카드: 문제를 낸 뒤에만 서버가 보내 준다
+function ConceptCards({ cards, lead }: { cards: Any[]; lead?: string }) {
+  return (
+    <div className="mb-3">
+      {lead && <p className="mb-2 text-lg font-semibold text-indigo-700">{lead}</p>}
+      {cards.map((c: Any) => (
+        <Card key={c.id} className="mb-3 border-l-4 border-indigo-400 bg-indigo-50/40">
+          <h3 className="mb-2 text-xl font-extrabold">📘 {c.title}</h3>
+          <div className="space-y-1 text-lg leading-relaxed">{String(c.body ?? "").split("\n").map((line: string, i: number) =>
+            line.startsWith("■") ? <p key={i} className="pt-2 font-bold text-indigo-800">{line.slice(1).trim()}</p>
+            : line.trim() === "" ? null
+            : <p key={i} className="pl-2 text-slate-700">{line}</p>)}</div>
+        </Card>
+      ))}
+    </div>
+  );
+}
+
 // 답 대신 스스로 찾아보게 하는 안내
 function LookUp({ g }: Any) {
   const topic = g?.concept ?? g?.unit;
@@ -566,6 +586,7 @@ function WrongCard({ w, api, say, reload }: Any) {
         <div className="flex flex-wrap gap-2">{Object.entries(CAUSE_LABEL).map(([k, l]) => <button key={k} onClick={() => setCause(k)} className={`min-h-11 rounded-full px-3 ${cause === k ? "bg-indigo-600 text-white" : "bg-slate-100"}`}>{l}</button>)}</div>
         {cause && cause !== w.my_cause?.cause && <div className="mt-2 flex gap-2"><input className={inputCls} placeholder="한마디 (안 써도 돼)" value={memo} onChange={(e) => setMemo(e.target.value)} /><Btn kind="sub" onClick={async () => { await api("wrong.cause", { wrong_id: w.id, cause, memo: memo || null }); say("기록했어"); reload(); }}>저장</Btn></div>}
       </div>
+      {(w.concepts ?? []).length > 0 && <details className="mt-3"><summary className="cursor-pointer text-lg font-semibold text-indigo-700">📘 개념 카드 다시 보기</summary><div className="mt-2"><ConceptCards cards={w.concepts} /></div></details>}
       <div className="mt-3">{!sol ? <Btn kind="sub" onClick={async () => setSol(await api("wrong.solution", { wrong_id: w.id }))}>📖 어디를 찾아볼까?</Btn> : <LookUp g={sol.lookup} />}</div>
       <div className="mt-3 rounded-xl bg-slate-50 p-3">
         <p className="mb-2 font-semibold">{w.status === "remedial_needed" ? "보충 문제에 도전" : "다시 풀어 보자"}</p>
