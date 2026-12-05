@@ -92,7 +92,13 @@ export async function generateSchedule(from: string, to: string) {
         continue;
       }
       used[s.code] ??= await usedQuestions(s.code);
-      const perDay = Math.max(1, Number(st.config?.per_day ?? 6));
+      // 날짜별 분량: per_day_by_date 중 from <= 오늘인 마지막 항목, 없으면 per_day
+      let n = Number(st.config?.per_day ?? 6);
+      const byDate = Array.isArray(st.config?.per_day_by_date) ? st.config.per_day_by_date : [];
+      for (const e of [...byDate].sort((a: any, b: any) => String(a.from).localeCompare(String(b.from)))) {
+        if (e?.from && String(e.from) <= date && Number(e.n) > 0) n = Number(e.n);
+      }
+      const perDay = Math.max(1, n);
       const b = await nextBatch(s.code, date, perDay, used[s.code]);
       if (!b) { rows.push({ date, kind: "study", subject: s.code, title: `${s.name} 공부`, detail: "진도 계획을 먼저 정해 주세요", minutes: st.minutes ?? null, seq: seq++, source: "rule" }); continue; }
       if (b.missing) {
