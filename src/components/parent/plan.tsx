@@ -1,6 +1,6 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
-import { Btn, Card, Field, H, inputCls, Pill, Segmented, overlayCls, sheetCls, Empty, fmtDate } from "../ui";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { Btn, Card, Field, H, inputCls, Loading, Pill, Segmented, overlayCls, sheetCls, Empty, fmtDate } from "../ui";
 import { Crud, DaysChips } from "../crud";
 import { ITEM_STATUS, SUBJECT_ICON, SUBJECT_LABEL } from "@/lib/api";
 
@@ -235,16 +235,35 @@ function NewPlan({ o, sub, api, say, close, reload }: Any) {
   );
 }
 
+const RULE_DEFAULT = { advance_accuracy: 80, hold_accuracy: 60, min_answers: 10, overdue_days: 1, repeat_wrong_concept: 3, postpone_days: 2, hold_days: 2 };
 function Rules({ api, say }: P) {
   const [r, setR] = useState<Any>(null);
-  useEffect(() => { api("crud.list", { table: "app_settings" }).then((rows: Any[]) => setR(rows.find((x) => x.key === "progress_rules")?.value ?? {})); }, [api]);
-  if (!r) return null;
-  const f: [string, string][] = [["advance_accuracy", "다음 단원 제안 정답률(%)"], ["hold_accuracy", "보충 제안 정답률(%) 미만"], ["min_answers", "판단에 필요한 최소 푼 문제 수"], ["overdue_days", "밀린 날 수가 이 이상이면 미루기 제안"], ["repeat_wrong_concept", "같은 개념 오답이 이 이상이면 보충 제안"], ["postpone_days", "미루는 일수"]];
-  return (
-    <Card>
-      <p className="mb-3 text-slate-600">AI가 아니라 이 숫자로 제안이 만들어져요. 제안은 승인해야 일정에 반영돼요.</p>
-      {f.map(([k, l]) => <Field key={k} label={l}><input type="number" className={inputCls + " max-w-40"} value={r[k] ?? ""} onChange={(e) => setR({ ...r, [k]: Number(e.target.value) })} /></Field>)}
-      <Btn onClick={async () => { await api("crud.save", { table: "app_settings", row: { key: "progress_rules", value: r, updated_at: new Date().toISOString() } }); say("저장했어요"); }}>저장</Btn>
+  const [saved, setSaved] = useState<string>("");
+  useEffect(() => { api("crud.list", { table: "app_settings" }).then((rows: Any[]) => { const v = { ...RULE_DEFAULT, ...(rows.find((x) => x.key === "progress_rules")?.value ?? {}) }; setR(v); setSaved(JSON.stringify(v)); }); }, [api]);
+  if (!r) return <Loading />;
+  const dirty = JSON.stringify(r) !== saved;
+  const bad = r.hold_accuracy >= r.advance_accuracy;
+  const N = (k: string, unit?: string, w = "w-20") => (
+    <span className="mx-1 inline-flex items-center gap-1 align-middle"><input type="number" min={0} className={`${w} rounded-xl border border-slate-200 bg-white px-2 py-1 text-center text-lg font-bold text-indigo-700 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100`} value={r[k] ?? ""} onChange={(e) => setR({ ...r, [k]: Number(e.target.value) })} />{unit && <span className="text-slate-600">{unit}</span>}</span>
+  );
+  const Rule = (icon: string, title: string, tone: string, children: ReactNode, then: ReactNode) => (
+    <Card className="mb-3">
+      <div className="mb-2 flex items-center gap-2"><span className={`flex h-10 w-10 items-center justify-center rounded-xl text-xl ${tone}`}>{icon}</span><h3 className="text-lg font-bold">{title}</h3></div>
+      <p className="text-base leading-[2.6rem] text-slate-700"><span className="mr-1 font-semibold text-slate-500">언제</span>{children}</p>
+      <p className="mt-1 text-base leading-[2.6rem] text-slate-700"><span className="mr-1 font-semibold text-slate-500">제안</span>{then}</p>
     </Card>
+  );
+  return (
+    <>
+      <Card className="mb-3 bg-indigo-50/60 ring-indigo-100">
+        <p className="text-slate-700">AI 없이 아래 숫자로만 판단해요. 하루에 한 번 부모 화면을 열 때 자동으로 점검하고, 제안은 <b>오늘 탭</b>에 떠요. 승인해야 일정에 반영되고, 승인할 때 일수는 바꿀 수 있어요.</p>
+        <p className="mt-1 text-sm text-slate-500">정답률은 지금 공부하는 단원에서 <b>처음 푼 답</b>만 셉니다(다시 풀기는 빼고).</p>
+      </Card>
+      {Rule("🚀", "다음 단원으로", "bg-emerald-50", <>처음 푼 문제가{N("min_answers", "개")}이상이고, 정답률{N("advance_accuracy", "%")}이상이며 남은 오답이 없을 때</>, <>지금 단원을 끝내고 다음 단원으로 넘어가자</>)}
+      {Rule("🧱", "멈추고 보충", "bg-amber-50", <>처음 푼 문제가 {r.min_answers}개 이상인데 정답률이{N("hold_accuracy", "%")}미만이거나, 같은 개념에서 틀린 문제가{N("repeat_wrong_concept", "개")}이상일 때</>, <>진도를{N("hold_days", "일")}멈추고 오답·보충 먼저</>)}
+      {Rule("📅", "일정 뒤로 미루기", "bg-rose-50", <>못 끝낸 공부는 다음 날로 이어지고 일요일에 끝내는 게 원칙이에요. 그래도 월요일에 지난주 공부가{N("overdue_days", "일치")}이상 남아 있을 때</>, <>남은 일정을{N("postpone_days", "일")}뒤로 미루자</>)}
+      {bad && <p className="mb-3 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">보충 기준({r.hold_accuracy}%)은 다음 단원 기준({r.advance_accuracy}%)보다 낮아야 해요.</p>}
+      <div className="flex gap-2"><Btn disabled={!dirty || bad} onClick={async () => { await api("crud.save", { table: "app_settings", row: { key: "progress_rules", value: r, updated_at: new Date().toISOString() } }); setSaved(JSON.stringify(r)); say("저장했어요"); }}>{dirty ? "저장" : "저장됨"}</Btn>{dirty && <Btn kind="sub" onClick={() => setR(JSON.parse(saved))}>되돌리기</Btn>}<Btn kind="ghost" onClick={() => setR({ ...RULE_DEFAULT })}>기본값</Btn></div>
+    </>
   );
 }

@@ -102,6 +102,7 @@ function Today({ k, t, api, reload, setOpen, setTab, say }: Any) {
       <section className="lg:col-start-2 lg:row-start-1">
       <H>오늘 공부</H>
       <div className="grid gap-3">
+        {t.carried > 0 && <p className="rounded-2xl bg-amber-50 px-4 py-3 text-base font-semibold text-amber-800 ring-1 ring-amber-100">{t.weekday === 0 ? `오늘은 일요일! 이번 주에 밀린 거 ${t.carried}개 끝내는 날이야 💪` : `전에 못 한 거 ${t.carried}개가 같이 있어. 먼저 끝내 보자!`}</p>}
         {study.map((i: Any) => <Item key={i.id} i={i} api={api} reload={reload} setOpen={setOpen} setTab={setTab} />)}
         {!study.length && <Empty icon="📅">오늘 공부 일정이 아직 없어. 부모님께 만들어 달라고 하자.</Empty>}
       </div>
@@ -186,7 +187,7 @@ function Item({ i, api, reload, setOpen, setTab }: Any) {
         <div className="min-w-0 flex-1">
           <p className={`text-lg font-bold ${done ? "text-slate-500" : ""}`}>{i.title}</p>
           {i.detail && <p className="text-slate-600">{i.detail}</p>}
-          <div className="mt-1 flex flex-wrap gap-1.5">{i.subject && <Pill tone="none" className={`${tone.bg} ${tone.text}`}>{SUBJECT_LABEL[i.subject]}</Pill>}{i.minutes && <Pill>⏱ 약 {i.minutes}분</Pill>}{i.status === "in_progress" && <Pill tone="amber">하는 중</Pill>}</div>
+          <div className="mt-1 flex flex-wrap gap-1.5">{i.subject && <Pill tone="none" className={`${tone.bg} ${tone.text}`}>{SUBJECT_LABEL[i.subject]}</Pill>}{i.minutes && <Pill>⏱ 약 {i.minutes}분</Pill>}{i.carried && <Pill tone="rose">밀린 거 · {Number(i.date.slice(5, 7))}/{Number(i.date.slice(8))}</Pill>}{i.status === "in_progress" && <Pill tone="amber">하는 중</Pill>}</div>
         </div>
         {done ? <span className="rounded-full bg-emerald-500 px-4 py-2 text-lg font-bold text-white">끝! ✓</span> : <Btn size="lg" onClick={start}>{i.status === "in_progress" ? "이어서 ▶" : "시작 ▶"}</Btn>}
         {!done && i.kind !== "study" && i.kind !== "arith" && i.kind !== "wrong_review" && i.kind !== "reflection" && <Btn kind="sub" onClick={async () => { await api("item.complete", { id: i.id }); reload(); }}>했어</Btn>}

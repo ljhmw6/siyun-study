@@ -30,7 +30,11 @@ export const child: Record<string, H> = {
     const rlogs = must(await d().from("routine_logs").select("routine_id,done,parent_confirmed").eq("date", today)) as any[];
     const eng = (must(await d().from("english_activities").select("id,name,days").eq("active", true).order("seq")) as any[]).filter((a) => a.days.includes(wd));
     const elogs = must(await d().from("english_logs").select("activity_id,done,minutes").eq("date", today)) as any[];
-    const items = must(await d().from("schedule_items").select("id,date,kind,subject,title,detail,start_time,minutes,unit_id,assignment_id,english_activity_id,status,started_at,completed_at,seq").eq("date", today).order("seq")) as any[];
+    const COLS = "id,date,kind,subject,title,detail,start_time,minutes,unit_id,assignment_id,english_activity_id,status,started_at,completed_at,seq";
+    const todayItems = must(await d().from("schedule_items").select(COLS).eq("date", today).order("seq")) as any[];
+    // 밀린 공부: 끝내지 못한 공부는 다음 날로 이어 붙는다(최근 2주). 일요일엔 이걸 끝내는 날
+    const late = must(await d().from("schedule_items").select(COLS).eq("kind", "study").in("status", ["planned", "in_progress"]).lt("date", today).gte("date", addDays(today, -14)).order("date").order("seq")) as any[];
+    const items = [...late.map((i) => ({ ...i, carried: true })), ...todayItems];
     const arith = must(await d().from("arith_sessions").select("id,level,total,correct,completed").eq("date", today).order("created_at", { ascending: false }).limit(1)) as any[];
     const reviewDue = must(await d().from("wrong_items").select("id").eq("status", "resolved").lte("next_review_date", today)) as any[];
     const wrongOpen = must(await d().from("wrong_items").select("id,status").in("status", ["wrong_confirmed", "retry_waiting", "remedial_needed", "reviewing"])) as any[];
@@ -43,7 +47,7 @@ export const child: Record<string, H> = {
       english: eng.map((a) => ({ ...a, done: !!elogs.find((l) => l.activity_id === a.id)?.done, minutes: elogs.find((l) => l.activity_id === a.id)?.minutes ?? null })),
       items, arith: arith[0] ?? null,
       wrong: { open: wrongOpen.length, reviewDue: reviewDue.length },
-      mood, weeklyReflectionDone: !!weekly, weekStart,
+      mood, weeklyReflectionDone: !!weekly, weekStart, carried: late.length,
       xp: await xpTotal(),
     };
   },

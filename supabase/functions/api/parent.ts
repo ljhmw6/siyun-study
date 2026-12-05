@@ -36,6 +36,12 @@ function rate(n: number, total: number) { return total ? Math.round((n / total) 
 export const parent: Record<string, H> = {
   async dashboard() {
     const today = seoulToday();
+    // 진도 점검은 하루 한 번 자동으로(부모 화면을 열 때)
+    const evd = must(await d().from("app_settings").select("value").eq("key", "progress_eval_date").maybeSingle()) as any;
+    if (evd?.value !== today) {
+      must(await d().from("app_settings").upsert({ key: "progress_eval_date", value: today, updated_at: new Date().toISOString() }));
+      try { await evaluateProgress(); } catch (e) { console.error("evaluateProgress", e); }
+    }
     const [grading, proposals, flagged, wrong, claims, items, mood, aiReq] = await Promise.all([
       d().from("attempts").select("id", { count: "exact", head: true }).eq("status", "submitted"),
       d().from("progress_proposals").select("*").eq("status", "pending").order("created_at"),
@@ -46,13 +52,14 @@ export const parent: Record<string, H> = {
       d().from("mood_logs").select("date,moment,mood,energy,note").gte("date", addDays(today, -6)).order("created_at"),
       d().from("ai_requests").select("id,feature,status,created_at").in("status", ["pending"]),
     ]);
+    const late = must(await d().from("schedule_items").select("id,date,subject,kind,title,status").eq("kind", "study").in("status", ["planned", "in_progress"]).lt("date", today).gte("date", addDays(today, -14)).order("date").order("seq")) as any[];
     const sugg = must(await d().from("reward_suggestions").select("*").eq("status", "pending").order("created_at")) as any[];
     const ev = must(await d().from("xp_events").select("xp")) as any[];
     const goal = (must(await d().from("app_settings").select("value").eq("key", "xp_goal").maybeSingle()) as any)?.value ?? null;
     const coins = { earned: ev.reduce((s, r) => s + r.xp, 0), goal };
     const wc: Record<string, number> = {};
     for (const w of (wrong.data ?? []) as any[]) wc[w.status] = (wc[w.status] ?? 0) + 1;
-    return { today, gradingQueue: grading.count ?? 0, proposals: proposals.data, flagged: flagged.data, wrongByStatus: wc, rewardClaims: claims.data, items: items.data, mood: mood.data, aiRequests: aiReq.data ?? [], rewardSuggestions: sugg, coins };
+    return { today, gradingQueue: grading.count ?? 0, proposals: proposals.data, flagged: flagged.data, wrongByStatus: wc, rewardClaims: claims.data, items: items.data, mood: mood.data, aiRequests: aiReq.data ?? [], rewardSuggestions: sugg, coins, late };
   },
 
   // ---------- 공통 편집 ----------

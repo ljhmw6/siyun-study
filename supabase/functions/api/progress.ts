@@ -1,11 +1,11 @@
 // 규칙 기반 일정 생성과 진도 조정 제안 (AI 사용 없음)
-import { addDays, db, HttpError, must, seoulToday, weekday } from "./shared.ts";
+import { addDays, db, HttpError, mondayOf, must, seoulToday, weekday } from "./shared.ts";
 
 const d = () => db();
 
 async function rules() {
   const r = must(await d().from("app_settings").select("value").eq("key", "progress_rules").maybeSingle()) as any;
-  return { advance_accuracy: 80, hold_accuracy: 60, min_answers: 8, overdue_days: 2, repeat_wrong_concept: 3, postpone_days: 2, ...(r?.value ?? {}) };
+  return { advance_accuracy: 80, hold_accuracy: 60, min_answers: 8, overdue_days: 1, repeat_wrong_concept: 3, postpone_days: 2, hold_days: 2, ...(r?.value ?? {}) };
 }
 
 // 이미 시작한 진도 계획의 단원들(계획 순서대로). 늦어진 단원도 이어서 하도록 시작일만 본다
@@ -172,7 +172,8 @@ export async function evaluateProgress() {
     made.push(must(await d().from("progress_proposals").insert(p).select("*").single()));
   };
   for (const s of subjects) {
-    const overdue = must(await d().from("schedule_items").select("id,date").eq("subject", s.code).eq("kind", "study").in("status", ["planned", "in_progress"]).lt("date", today)) as any[];
+    // 밀린 공부는 다음 날로 이어지고 일요일에 끝내는 게 원칙 → 지난주(이번 주 월요일 전) 것이 남아 있을 때만 '뒤로 미루기' 제안
+    const overdue = must(await d().from("schedule_items").select("id,date").eq("subject", s.code).eq("kind", "study").in("status", ["planned", "in_progress"]).lt("date", mondayOf(today))) as any[];
     const overdueDays = new Set(overdue.map((o) => o.date)).size;
     const u = await currentUnit(s.code, today);
     const m = u ? await unitMetrics(u.id) : null;
@@ -181,11 +182,11 @@ export async function evaluateProgress() {
       if (m.accuracy >= R.advance_accuracy && m.openWrong === 0) {
         await add({ subject: s.code, unit_id: u.id, kind: "advance", metrics, reason: `정답률 ${m.accuracy}% (기준 ${R.advance_accuracy}%) · 남은 오답 없음 → 다음 단원으로` });
       } else if (m.accuracy < R.hold_accuracy || m.conceptRepeat >= R.repeat_wrong_concept) {
-        await add({ subject: s.code, unit_id: u.id, kind: "hold", metrics, params: { days: 2 }, reason: m.accuracy < R.hold_accuracy ? `정답률 ${m.accuracy}% (기준 ${R.hold_accuracy}% 미만) → 진도 멈추고 보충` : `같은 개념 오답 ${m.conceptRepeat}개 → 진도 멈추고 보충` });
+        await add({ subject: s.code, unit_id: u.id, kind: "hold", metrics, params: { days: R.hold_days }, reason: m.accuracy < R.hold_accuracy ? `정답률 ${m.accuracy}% (기준 ${R.hold_accuracy}% 미만) → 진도 멈추고 보충` : `같은 개념 오답 ${m.conceptRepeat}개 → 진도 멈추고 보충` });
       }
     }
     if (overdueDays >= R.overdue_days) {
-      await add({ subject: s.code, unit_id: u?.id ?? null, kind: "postpone", metrics, params: { days: R.postpone_days }, reason: `밀린 공부 ${overdueDays}일 → 남은 일정을 ${R.postpone_days}일 뒤로` });
+      await add({ subject: s.code, unit_id: u?.id ?? null, kind: "postpone", metrics, params: { days: R.postpone_days }, reason: `일요일까지 못 끝낸 공부 ${overdueDays}일치 → 남은 일정을 ${R.postpone_days}일 뒤로` });
     }
   }
   return { created: made.length, proposals: made };
