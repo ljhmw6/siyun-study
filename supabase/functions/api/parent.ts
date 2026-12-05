@@ -46,9 +46,10 @@ export const parent: Record<string, H> = {
       d().from("mood_logs").select("date,moment,mood,energy,note").gte("date", addDays(today, -6)).order("created_at"),
       d().from("ai_requests").select("id,feature,status,created_at").in("status", ["pending"]),
     ]);
+    const sugg = must(await d().from("reward_suggestions").select("*").eq("status", "pending").order("created_at")) as any[];
     const wc: Record<string, number> = {};
     for (const w of (wrong.data ?? []) as any[]) wc[w.status] = (wc[w.status] ?? 0) + 1;
-    return { today, gradingQueue: grading.count ?? 0, proposals: proposals.data, flagged: flagged.data, wrongByStatus: wc, rewardClaims: claims.data, items: items.data, mood: mood.data, aiRequests: aiReq.data ?? [] };
+    return { today, gradingQueue: grading.count ?? 0, proposals: proposals.data, flagged: flagged.data, wrongByStatus: wc, rewardClaims: claims.data, items: items.data, mood: mood.data, aiRequests: aiReq.data ?? [], rewardSuggestions: sugg };
   },
 
   // ---------- 공통 편집 ----------
@@ -362,6 +363,20 @@ export const parent: Record<string, H> = {
   // ---------- 보상 ----------
   async "reward.decide"(b) {
     must(await d().from("reward_claims").update({ status: req(b.status, "status"), decided_at: now() }).eq("id", req(b.id, "id")));
+    return { ok: true };
+  },
+  // 시윤이의 보상 제안: 승인하면 보상 목록에 추가(이름·경험치는 부모가 정함)
+  async "reward.suggestion.decide"(b) {
+    const sg = must(await d().from("reward_suggestions").select("*").eq("id", req(b.id, "id")).single()) as any;
+    if (sg.status !== "pending") throw new HttpError(409, "이미 답한 제안이에요");
+    if (b.action === "approve") {
+      const cost = Math.round(Number(req(b.cost, "cost")));
+      if (!(cost >= 0)) throw new HttpError(400, "경험치를 숫자로 적어 주세요");
+      const r = must(await d().from("rewards").insert({ name: String(b.name ?? sg.name).slice(0, 100), cost, note: b.note ?? sg.reason ?? null, active: true }).select("id").single()) as any;
+      must(await d().from("reward_suggestions").update({ status: "approved", reward_id: r.id, parent_note: b.note ?? null, decided_at: now() }).eq("id", sg.id));
+    } else {
+      must(await d().from("reward_suggestions").update({ status: "rejected", parent_note: b.note ?? null, decided_at: now() }).eq("id", sg.id));
+    }
     return { ok: true };
   },
   async "xp.adjust"(b) {

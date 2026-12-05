@@ -25,6 +25,7 @@ export function Dashboard({ api, say, go }: P & { go: (t: string) => void }) {
       {!d.proposals.length && <Empty icon="👌">지금은 제안이 없어요.</Empty>}
       {d.proposals.map((p: Any) => <Proposal key={p.id} p={p} api={api} say={say} reload={load} />)}
       <div className="mt-3 flex flex-wrap gap-2"><Btn kind="sub" onClick={async () => { const r = await api("progress.evaluate"); say(`제안 ${r.created}개 만들었어요`); load(); }}>진도 점검하기</Btn><Btn kind="sub" onClick={async () => { const r = await api("schedule.generate", {}); say(`이번 주 일정 ${r.created}개를 만들었어요`); load(); }}>이번 주 일정 만들기</Btn></div>
+      {d.rewardSuggestions?.length > 0 && <><H>시윤이의 보상 제안 <span className="text-base font-medium text-slate-400">승인하면 보상 목록에 들어가요</span></H>{d.rewardSuggestions.map((g: Any) => <Suggestion key={g.id} g={g} api={api} say={say} reload={load} />)}</>}
       {d.rewardClaims.length > 0 && <><H>보상 신청</H>{d.rewardClaims.map((c: Any) => <Card key={c.id} className="mb-2 flex items-center gap-2"><span className="flex-1">{c.cost} 경험치 신청 ({c.created_at.slice(0, 10)})</span><Btn onClick={async () => { await api("reward.decide", { id: c.id, status: "approved" }); load(); }}>승인</Btn><Btn kind="sub" onClick={async () => { await api("reward.decide", { id: c.id, status: "rejected" }); load(); }}>보류</Btn></Card>)}</>}
       {d.flagged.length > 0 && <><H>시윤이가 이상하다고 표시한 문제</H>{d.flagged.map((q: Any) => <Card key={q.id} className="mb-2">{SUBJECT_LABEL[q.subject]} · {q.prompt?.slice(0, 60)} <span className="text-slate-500">{q.flag_note}</span></Card>)}</>}
       <H>오늘 일정 진행</H>
@@ -32,6 +33,25 @@ export function Dashboard({ api, say, go }: P & { go: (t: string) => void }) {
       {d.items.map((i: Any) => <Card key={i.id} className="mb-2 flex items-center gap-3 p-4"><span className="text-2xl">{SUBJECT_ICON[i.subject ?? i.kind] ?? "📌"}</span><div className="flex-1"><b>{i.title}</b>{i.detail && <p className="text-sm text-slate-500">{i.detail}</p>}</div><Pill tone={i.status === "done" ? "green" : i.status === "in_progress" ? "amber" : "slate"}>{{ planned: "예정", in_progress: "하는 중", done: "끝", skipped: "건너뜀" }[i.status as string]}</Pill>{i.started_at && <span className="text-sm text-slate-500">{new Date(i.started_at).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}~{i.completed_at ? new Date(i.completed_at).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" }) : ""}</span>}</Card>)}
       {mood.length > 0 && <><H>최근 마음 기록 (시윤이가 직접 고른 값)</H><div className="flex flex-wrap gap-2">{mood.map((m: Any, i: number) => <Pill key={i} tone={m.mood <= 2 ? "rose" : m.mood === 3 ? "amber" : "green"}>{m.date.slice(5)} {["😢", "🙁", "😐", "🙂", "😄"][m.mood - 1]} 힘 {m.energy ?? "-"}</Pill>)}</div></>}
     </>
+  );
+}
+
+function Suggestion({ g, api, say, reload }: P & { g: Any; reload: () => void }) {
+  const [f, setF] = useState({ name: g.name, cost: g.wish_cost != null ? String(g.wish_cost) : "", note: "" });
+  return (
+    <Card className="mb-2">
+      <p className="text-lg font-bold">🎁 {g.name}</p>
+      <p className="text-slate-600">{g.wish_cost != null ? `시윤이가 바란 경험치 ${g.wish_cost}` : "경험치는 안 정했어요"}{g.reason ? ` · ${g.reason}` : ""}</p>
+      <div className="mt-2 grid gap-2 md:grid-cols-[2fr_1fr_2fr]">
+        <input className={inputCls} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="보상 이름" />
+        <input className={inputCls} inputMode="numeric" value={f.cost} onChange={(e) => setF({ ...f, cost: e.target.value.replace(/[^0-9]/g, "") })} placeholder="필요 경험치" />
+        <input className={inputCls} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="시윤이에게 한마디(선택)" />
+      </div>
+      <div className="mt-2 flex gap-2">
+        <Btn disabled={!f.cost || !f.name.trim()} onClick={async () => { await api("reward.suggestion.decide", { id: g.id, action: "approve", name: f.name, cost: Number(f.cost), note: f.note || null }); say("보상에 추가했어요"); reload(); }}>승인</Btn>
+        <Btn kind="sub" onClick={async () => { await api("reward.suggestion.decide", { id: g.id, action: "reject", note: f.note || null }); say("보류했어요"); reload(); }}>이번엔 보류</Btn>
+      </div>
+    </Card>
   );
 }
 

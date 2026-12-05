@@ -442,6 +442,29 @@ function Reflect({ api, say }: Any) {
 }
 
 // ---------- 보상 ----------
+function SuggestBox({ api, say, reload, list }: Any) {
+  const [f, setF] = useState({ name: "", wish_cost: "", reason: "" });
+  const tone = (st: string) => (st === "approved" ? "green" : st === "rejected" ? "slate" : "amber");
+  const label: Record<string, string> = { pending: "부모님이 보는 중", approved: "보상에 추가됐어요 🎉", rejected: "이번엔 어려워요" };
+  return (
+    <>
+      <Card className="mb-3">
+        <p className="mb-3 text-slate-600">받고 싶은 보상이 있으면 제안해요. 부모님이 보고 경험치를 정해서 보상에 넣어 줘요.</p>
+        <div className="grid gap-2 lg:grid-cols-[2fr_1fr]">
+          <input className={inputCls} placeholder="어떤 보상? (예: 주말에 보드게임 1시간)" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+          <input className={inputCls} inputMode="numeric" placeholder="경험치 얼마쯤?" value={f.wish_cost} onChange={(e) => setF({ ...f, wish_cost: e.target.value.replace(/[^0-9]/g, "") })} />
+        </div>
+        <input className={inputCls + " mt-2"} placeholder="왜 받고 싶어요?" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} />
+        <div className="mt-3"><Btn disabled={!f.name.trim()} onClick={async () => { try { await api("reward.suggest", { name: f.name, wish_cost: f.wish_cost || null, reason: f.reason || null }); setF({ name: "", wish_cost: "", reason: "" }); say("부모님께 제안했어요"); reload(); } catch (e) { say((e as Error).message); } }}>제안하기</Btn></div>
+      </Card>
+      {list.length > 0 && <div className="grid gap-2 lg:grid-cols-2">{list.map((g: Any) => (
+        <Card key={g.id} className="p-4"><div className="flex flex-wrap items-center gap-2"><b className="flex-1">{g.name}</b><Pill tone={tone(g.status)}>{label[g.status]}</Pill></div>
+          <p className="text-sm text-slate-500">{g.wish_cost != null ? `바란 경험치 ${g.wish_cost}` : ""}{g.reason ? ` · ${g.reason}` : ""}</p>
+          {g.parent_note && <p className="mt-1 rounded-xl bg-amber-50 p-2 text-sm">💬 {g.parent_note}</p>}
+        </Card>))}</div>}
+    </>
+  );
+}
 function Rewards({ api, say }: Any) {
   const [d, setD] = useState<Any>(null);
   const [x, setX] = useState<Any>(null);
@@ -454,6 +477,8 @@ function Rewards({ api, say }: Any) {
       <div className="rounded-3xl bg-gradient-to-br from-amber-400 to-orange-500 p-6 text-center text-white shadow-lg shadow-amber-200"><p className="text-amber-50">내 경험치</p><p className="mt-1 text-6xl font-extrabold">⭐ {d.xp.balance}</p></div>
       <H>받을 수 있는 보상</H>
       <div className="grid lg:grid-cols-2 lg:gap-x-4">{d.rewards.map((r: Any) => <Card key={r.id} className="mb-3 flex items-center gap-4 p-4"><span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-50 text-2xl">🎁</span><div className="flex-1"><b className="text-lg">{r.name}</b><div className="mt-1 flex items-center gap-2"><div className="w-32"><Progress value={Math.min(d.xp.balance, r.cost)} max={r.cost} /></div><span className="text-sm text-slate-500">{r.cost} 경험치</span></div></div><Btn disabled={d.xp.balance < r.cost} onClick={async () => { await api("reward.claim", { reward_id: r.id }); say("부모님께 알렸어요"); load(); }}>받기</Btn></Card>)}</div>
+      <H>보상 제안하기</H>
+      <SuggestBox api={api} say={say} reload={load} list={d.suggestions ?? []} />
       {d.claims.length > 0 && <><H>신청 기록</H>{d.claims.map((c: Any) => <p key={c.id}>{c.created_at.slice(0, 10)} · <Pill tone={c.status === "approved" ? "green" : c.status === "rejected" ? "rose" : "amber"}>{{ pending: "기다리는 중", approved: "받았어요", rejected: "다음에" }[c.status as string]}</Pill></p>)}</>}
       <H>최근 경험치</H>
       {x.recent.map((e: Any, i: number) => <p key={i} className="text-slate-700">{e.date} · {label(e.code)} +{e.xp}</p>)}

@@ -306,7 +306,19 @@ export const child: Record<string, H> = {
   async rewards() {
     const list = must(await d().from("rewards").select("id,name,cost,note").eq("active", true).order("cost"));
     const claims = must(await d().from("reward_claims").select("id,reward_id,cost,status,created_at").order("created_at", { ascending: false }).limit(20));
-    return { rewards: list, claims, xp: await xpTotal() };
+    // 시윤이가 제안한 보상(부모 메모는 승인·보류 뒤 보여 줌)
+    const suggestions = must(await d().from("reward_suggestions").select("id,name,reason,wish_cost,status,parent_note,created_at").order("created_at", { ascending: false }).limit(20));
+    return { rewards: list, claims, suggestions, xp: await xpTotal() };
+  },
+
+  async "reward.suggest"(b) {
+    const name = String(req(b.name, "name")).trim().slice(0, 100);
+    if (!name) throw new HttpError(400, "어떤 보상인지 적어 주세요");
+    const pending = must(await d().from("reward_suggestions").select("id").eq("status", "pending")) as any[];
+    if (pending.length >= 5) throw new HttpError(409, "부모님이 확인 중인 제안이 5개 있어요. 답을 받은 뒤에 또 제안해요");
+    const wish = b.wish_cost === undefined || b.wish_cost === null || b.wish_cost === "" ? null : Math.max(0, Math.min(100000, Math.round(Number(b.wish_cost)) || 0));
+    must(await d().from("reward_suggestions").insert({ name, reason: b.reason ? String(b.reason).slice(0, 300) : null, wish_cost: wish }));
+    return { ok: true };
   },
 
   async "reward.claim"(b) {
