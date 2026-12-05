@@ -42,8 +42,8 @@ function Questions({ api, say }: P) {
         <Card key={q.id} className="mb-2">
           <div className="flex flex-wrap items-center gap-2"><Pill>{SUBJECT_LABEL[q.subject]}</Pill><Pill tone="indigo">{STAGE_LABEL[q.stage] ?? q.stage}</Pill><Pill>{QTYPE_LABEL[q.qtype] ?? q.qtype}</Pill><Pill tone={q.origin === "ai" || q.origin === "claude" ? "amber" : "slate"}>{{ textbook: "교재", ai: "AI 생성", claude: "Claude 작성", parent: "직접" }[q.origin as string]}</Pill>{q.flagged && <Pill tone="rose">신고됨 {q.flag_note}</Pill>}</div>
           <p className="mt-1 whitespace-pre-wrap font-semibold">{q.prompt ?? `${q.page ?? ""}쪽 ${q.number ?? ""}번`}</p>
-          {q.choices && <ol className="mt-1 grid gap-1 text-slate-600">{((q.choices?.options ?? q.choices) as Any[]).map((c: Any, i: number) => <li key={i} className="rounded-xl bg-slate-50 px-3 py-1">{i + 1}. {typeof c === "string" ? c : JSON.stringify(c)}</li>)}</ol>}
-          <p className="text-emerald-700">정답: {JSON.stringify(k?.answer)}</p>{k?.explanation && <p className="text-slate-600">해설: {k.explanation}</p>}
+          {q.choices && <ol className="mt-1 grid gap-1 text-slate-600">{((q.choices?.options ?? q.choices) as Any[]).map((c: Any, i: number) => { const ok = isCorrectIdx(k?.answer, i); return <li key={i} className={`rounded-xl px-3 py-1 ${ok ? "bg-emerald-50 font-semibold text-emerald-800 ring-1 ring-emerald-300" : "bg-slate-50"}`}>{"①②③④⑤⑥⑦⑧"[i] ?? i + 1} {typeof c === "string" ? c : JSON.stringify(c)}{ok && " ✓"}</li>; })}</ol>}
+          <p className="text-emerald-700">정답: {answerText(k?.answer, (q.choices?.options ?? q.choices) as Any[] | null)}</p>{k?.explanation && <p className="text-slate-600">해설: {k.explanation}</p>}
           <div className="mt-2 flex gap-2">
             {rs !== "approved" && <Btn onClick={async () => { await api("questions.review", { ids: [q.id], status: "approved" }); load(); }}>승인</Btn>}
             {rs !== "rejected" && <Btn kind="sub" onClick={async () => { await api("questions.review", { ids: [q.id], status: "rejected" }); load(); }}>반려</Btn>}
@@ -77,7 +77,7 @@ function QEdit({ e, setE, api, say, done }: Any) {
       <Field label="문제"><textarea rows={3} className={inputCls} value={q.prompt ?? ""} onChange={(x) => sq({ prompt: x.target.value })} /></Field>
       <Field label='보기 (JSON 배열, 예: ["가","나","다"])'><input className={inputCls} value={ch} onChange={(x) => setCh(x.target.value)} /></Field>
       <Field label="추가 자료 (JSON, 예: 지문·표·분류 항목)"><input className={inputCls} value={dt} onChange={(x) => setDt(x.target.value)} /></Field>
-      <Field label='정답 (JSON: {"correct":1} · {"accept":["답1","답2"]} · {"map":{"항목":"분류"}} · {"steps":[["1단계 답"],["2단계 답"]]})'><input className={inputCls} value={ans} onChange={(x) => setAns(x.target.value)} /></Field>
+      <Field label='정답 (JSON: 객관식은 {"correct":0}이 ①번, {"correct":1}이 ②번 · {"accept":["답1","답2"]} · {"map":{"항목":"분류"}} · {"steps":[["1단계 답"],["2단계 답"]]})'><input className={inputCls} value={ans} onChange={(x) => setAns(x.target.value)} /></Field>
       <label className="mb-3 flex items-center gap-2"><input type="checkbox" className="h-6 w-6" checked={k.auto_gradable !== false} onChange={(x) => sk({ auto_gradable: x.target.checked })} />자동 채점 (서술형은 끄고 평가 기준을 적어요)</label>
       <Field label="해설"><textarea rows={3} className={inputCls} value={k.explanation ?? ""} onChange={(x) => sk({ explanation: x.target.value })} /></Field>
       <Field label="출제 의도"><input className={inputCls} value={k.intent ?? ""} onChange={(x) => sk({ intent: x.target.value })} /></Field>
@@ -117,4 +117,22 @@ function Assignments({ api, say }: P) {
       {list.map((a) => <Card key={a.id} className="mb-1 flex items-center gap-2"><span className="flex-1"><b>{a.title}</b> <Pill>{SUBJECT_LABEL[a.subject]}</Pill> <Pill tone="indigo">{a.mode === "paper" ? "사진" : "온라인"}</Pill></span><Btn kind="sub" onClick={async () => { await api("crud.save", { table: "schedule_items", row: { date: item.date, kind: "study", subject: a.subject, title: a.title, detail: a.pages ?? null, assignment_id: a.id, unit_id: a.unit_id, seq: 40, source: "parent" } }); say(`${item.date} 일정에 넣었어요`); }}>일정에 넣기</Btn><Btn kind="ghost" onClick={async () => { await api("crud.delete", { table: "assignments", id: a.id }); load(); }}>삭제</Btn></Card>)}
     </>
   );
+}
+
+// 정답을 사람이 읽기 쉬운 글로(선택지 번호는 ①부터)
+function isCorrectIdx(a: Any, i: number) {
+  if (!a || a.correct === undefined) return false;
+  return Array.isArray(a.correct) ? a.correct.map(Number).includes(i) : Number(a.correct) === i;
+}
+function answerText(a: Any, choices: Any[] | null): string {
+  if (!a) return "없음";
+  const circ = (i: number) => "①②③④⑤⑥⑦⑧"[i] ?? String(i + 1);
+  if (a.correct !== undefined) {
+    const arr = (Array.isArray(a.correct) ? a.correct : [a.correct]).map(Number);
+    return arr.map((i: number) => `${circ(i)} ${choices?.[i] ?? ""}`.trim()).join(", ");
+  }
+  if (a.accept) return (a.accept as string[]).join(" 또는 ");
+  if (a.map) return Object.entries(a.map).map(([k, v]) => `${k} → ${v}`).join(" · ");
+  if (a.steps) return (a.steps as string[][]).map((s, i) => `${i + 1}단계: ${s.join(" 또는 ")}`).join(" / ");
+  return JSON.stringify(a);
 }
