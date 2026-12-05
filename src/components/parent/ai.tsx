@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { Btn, Card, H, inputCls, Pill } from "../ui";
+import { Btn, Card, H, inputCls } from "../ui";
 import { Crud } from "../crud";
 import { AiBox } from "./grading";
 
@@ -28,8 +28,7 @@ export function AiPanel({ api, say }: P) {
       {outs.map((o) => <div key={o.id}><p className="mt-2 text-sm font-semibold text-slate-600">{NAME[o.feature]} · {o.created_at.slice(0, 10)}</p><AiBox o={o} api={api} say={say} reload={load} /></div>)}
       {!outs.length && <Card>아직 결과가 없어요.</Card>}
       <H>기능 설정</H>
-      <Crud api={api} table="ai_features" title="AI 기능" keyField="code" order="code" cols={[{ k: "code", label: "코드" }, { k: "label", label: "이름" }, { k: "model", label: "처리 모델" }, { k: "enabled", label: "사용", type: "bool" }]} />
-      <Pill>처리 모델 표시는 기록용이에요</Pill>
+      <Crud api={api} table="ai_features" title="AI 기능" keyField="code" order="code" cols={[{ k: "code", label: "코드" }, { k: "label", label: "이름" }, { k: "enabled", label: "사용", type: "bool" }]} />
     </>
   );
 }
