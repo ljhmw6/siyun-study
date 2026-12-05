@@ -22,11 +22,11 @@ function table(name: string) {
 
 async function photosFor(attemptIds: string[]) {
   if (!attemptIds.length) return [];
-  const ph = must(await d().from("attempt_photos").select("attempt_id,storage_path").in("attempt_id", attemptIds)) as any[];
+  const ph = must(await d().from("attempt_photos").select("attempt_id,storage_path,question_id").in("attempt_id", attemptIds).order("created_at")) as any[];
   const out = [];
   for (const p of ph) {
     const s = await d().storage.from("photos").createSignedUrl(p.storage_path, 600);
-    out.push({ attempt_id: p.attempt_id, path: p.storage_path, url: s.data?.signedUrl ?? null });
+    out.push({ attempt_id: p.attempt_id, question_id: p.question_id, path: p.storage_path, url: s.data?.signedUrl ?? null });
   }
   return out;
 }

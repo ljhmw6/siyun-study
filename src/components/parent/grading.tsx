@@ -31,7 +31,7 @@ function Attempt({ a, photos, api, say, reload }: P & { a: Any; photos: Any[]; r
     <Card className="mt-3">
       <div className="flex items-center gap-2"><b className="text-lg">{a.assignment?.title ?? "재도전"}</b>{a.assignment && <Pill>{SUBJECT_LABEL[a.assignment.subject]}</Pill>}<Pill tone="indigo">{kindLabel}</Pill><Pill>{a.mode === "paper" ? "사진" : "온라인"}</Pill></div>
       <p className="text-sm text-slate-500">{a.submitted_at?.slice(0, 16).replace("T", " ")}{a.assignment?.pages && ` · ${a.assignment.pages}`}</p>
-      {photos.length > 0 && <div className="mt-2 flex flex-wrap gap-2">{photos.map((p, i) => p.url && <a key={i} href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt="풀이 사진" className="h-48 rounded-lg ring-1 ring-slate-300" /></a>)}</div>}
+      {photos.some((p) => !p.question_id) && <div className="mt-2 flex flex-wrap gap-2">{photos.filter((p) => !p.question_id).map((p, i) => p.url && <a key={i} href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt="풀이 사진" className="h-48 rounded-lg ring-1 ring-slate-300" /></a>)}</div>}
       {isPaperFirst ? (
         <div className="mt-3">
           {a.assignment?.questions?.length > 0 && <>
@@ -41,15 +41,21 @@ function Attempt({ a, photos, api, say, reload }: P & { a: Any; photos: Any[]; r
                 const on = picked.includes(qq.id);
                 const k = Array.isArray(qq.question_keys) ? qq.question_keys[0] : qq.question_keys;
                 const ch = (qq.choices?.options ?? qq.choices) as Any[] | null;
+                const qp = photos.filter((p) => p.question_id === qq.id);
                 return (
-                  <button key={qq.id} onClick={() => setPicked(on ? picked.filter((x) => x !== qq.id) : [...picked, qq.id])} className={`rounded-xl p-3 text-left ring-1 ${on ? "bg-rose-50 ring-2 ring-rose-500" : "bg-white ring-slate-300"}`}>
-                    <p className="font-semibold"><span className={`mr-2 inline-flex h-7 w-7 items-center justify-center rounded-full text-sm text-white ${on ? "bg-rose-500" : "bg-slate-500"}`}>{i + 1}</span>{qq.prompt}</p>
-                    {qq.image_url && <img src={qq.image_url} alt="문제" className="mt-1 w-full rounded-lg ring-1 ring-slate-200" />}
-                    {ch?.length ? <p className="mt-1 text-sm text-slate-600">{ch.map((c, j) => `${"①②③④⑤⑥⑦⑧"[j] ?? j + 1} ${c}`).join("  ")}</p> : null}
-                    <p className="mt-1 font-semibold text-emerald-700">정답: {answerText(k?.answer, ch)}</p>
-                    {k?.explanation && <p className="text-sm text-slate-600">풀이: {k.explanation}</p>}
-                    <p className={`mt-1 text-sm font-bold ${on ? "text-rose-600" : "text-slate-400"}`}>{on ? "❌ 틀림으로 표시함" : "눌러서 틀림 표시"}</p>
-                  </button>
+                  <div key={qq.id} className={`rounded-xl p-3 text-left ring-1 ${on ? "bg-rose-50 ring-2 ring-rose-500" : "bg-white ring-slate-300"} ${qp.length ? "lg:col-span-2" : ""}`}>
+                    <div className={qp.length ? "grid gap-3 lg:grid-cols-2" : ""}>
+                      <div>
+                        <p className="font-semibold"><span className={`mr-2 inline-flex h-7 w-7 items-center justify-center rounded-full text-sm text-white ${on ? "bg-rose-500" : "bg-slate-500"}`}>{i + 1}</span>{qq.image_url ? "" : qq.prompt}</p>
+                        {qq.image_url && <img src={qq.image_url} alt="문제" className="mt-1 w-full rounded-lg ring-1 ring-slate-200" />}
+                        {ch?.length ? <p className="mt-1 text-sm text-slate-600">{ch.map((c, j) => `${"①②③④⑤⑥⑦⑧"[j] ?? j + 1} ${c}`).join("  ")}</p> : null}
+                        <p className="mt-1 font-semibold text-emerald-700">정답: {answerText(k?.answer, ch)}</p>
+                        {k?.explanation && <p className="text-sm text-slate-600">풀이: {k.explanation}</p>}
+                      </div>
+                      {qp.length > 0 && <div className="flex flex-wrap content-start gap-2">{qp.map((p, j) => p.url && <a key={j} href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt="풀이 사진" className="max-h-72 rounded-lg ring-1 ring-slate-300" /></a>)}</div>}
+                    </div>
+                    <button onClick={() => setPicked(on ? picked.filter((x) => x !== qq.id) : [...picked, qq.id])} className={`mt-2 w-full rounded-lg py-2 text-base font-bold ring-1 ${on ? "bg-rose-500 text-white ring-rose-500" : "bg-slate-50 text-slate-600 ring-slate-300"}`}>{on ? "❌ 틀림으로 표시함 (다시 누르면 취소)" : "틀렸으면 눌러요"}</button>
+                  </div>
                 );
               })}</div>
             ) : (

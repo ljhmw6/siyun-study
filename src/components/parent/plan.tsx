@@ -6,7 +6,7 @@ import { ITEM_STATUS, SUBJECT_ICON, SUBJECT_LABEL } from "@/lib/api";
 
 type Any = any;
 type P = { api: (op: string, a?: Any) => Promise<Any>; say: (m: string) => void };
-const SUBJ = ["math", "arith", "science", "social", "vocab", "english"];
+const SUBJ = ["math", "arith", "science", "social", "vocab", "writing", "english"];
 
 export function Plan({ api, say }: P) {
   const [sub, setSub] = useState("sched");
@@ -67,7 +67,7 @@ function Progress({ api, say }: P) {
   const st = (id: string) => o.progress.find((p: Any) => p.unit_id === id && p.stage === "unit")?.status ?? "not_started";
   return (
     <>
-      <div className="mb-2 flex flex-wrap gap-2">{["math", "science", "social", "vocab"].map((s) => <Btn key={s} kind={sub === s ? "main" : "sub"} onClick={() => { setSub(s); setPick([]); }}>{SUBJECT_LABEL[s]}</Btn>)}</div>
+      <div className="mb-2 flex flex-wrap gap-2">{["math", "science", "social", "vocab", "writing"].map((s) => <Btn key={s} kind={sub === s ? "main" : "sub"} onClick={() => { setSub(s); setPick([]); }}>{SUBJECT_LABEL[s]}</Btn>)}</div>
       <H>등록된 계획</H>
       {o.plans.filter((p: Any) => p.subject === sub).map((p: Any) => <Card key={p.id} className="mb-1 flex items-center gap-2"><span className="flex-1"><b>{p.label}</b> {p.start_date} ~ {p.end_date} · 단원 {p.unit_ids.length}개</span><Btn kind="ghost" onClick={async () => { await api("crud.delete", { table: "progress_plans", id: p.id }); load(); }}>삭제</Btn></Card>)}
       <H>새 계획 만들기 (단원을 순서대로 눌러 고르세요)</H>

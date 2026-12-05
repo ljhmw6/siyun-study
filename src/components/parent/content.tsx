@@ -6,7 +6,7 @@ import { QTYPE_LABEL, STAGE_LABEL, SUBJECT_LABEL } from "@/lib/api";
 
 type Any = any;
 type P = { api: (op: string, a?: Any) => Promise<Any>; say: (m: string) => void };
-const SUBJ = ["math", "arith", "science", "social", "vocab", "english"];
+const SUBJ = ["math", "arith", "science", "social", "vocab", "writing", "english"];
 const STAGES = ["diagnostic", "prereq", "concept_check", "basic", "applied", "advanced", "top", "descriptive", "unit_eval", "review", "remedial", "similar"];
 const QTYPES = ["mc", "short", "choice", "sentence", "essay", "data", "steps", "classify", "paper"];
 
@@ -102,7 +102,7 @@ function Assignments({ api, say }: P) {
         <h3 className="mb-2 text-lg font-bold">새 과제</h3>
         <div className="grid gap-2 md:grid-cols-2">
           <Field label="제목"><input className={inputCls} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></Field>
-          <Field label="과목"><select className={inputCls} value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value, mode: e.target.value === "math" ? "paper" : "online" })}>{["math", "science", "social", "vocab"].map((s) => <option key={s} value={s}>{SUBJECT_LABEL[s]}</option>)}</select></Field>
+          <Field label="과목"><select className={inputCls} value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value, mode: e.target.value === "math" ? "paper" : "online" })}>{["math", "science", "social", "vocab", "writing"].map((s) => <option key={s} value={s}>{SUBJECT_LABEL[s]}</option>)}</select></Field>
           <Field label="방식"><select className={inputCls} value={f.mode} onChange={(e) => setF({ ...f, mode: e.target.value })}><option value="paper">종이 + 사진</option><option value="online">온라인</option></select></Field>
           <Field label="단원 ID(선택)"><input className={inputCls} value={f.unit_id} onChange={(e) => setF({ ...f, unit_id: e.target.value })} /></Field>
           <Field label="교재 ID(종이)"><input className={inputCls} value={f.material_id} onChange={(e) => setF({ ...f, material_id: e.target.value })} /></Field>

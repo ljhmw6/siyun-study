@@ -287,6 +287,7 @@ function Assignment({ a, api, say, reloadA }: Any) {
   // 수학은 문제를 화면에서 보고, 노트에 식과 풀이를 써서 사진으로만 낸다(답 입력 없음)
   const photoMode = as.mode === "online" && as.subject === "math";
   const pendingPhotos = submitted && !results.length;
+  if (photoMode && questions.length > 0) return <MathSolve a={a} api={api} say={say} reloadA={reloadA} />;
   return (
     <div>
       {photoMode && !submitted && questions.length > 0 && <Card className="mb-3 bg-indigo-50 text-lg">✏️ 노트에 문제 번호를 쓰고, <b>식과 풀이 과정</b>을 모두 적어요. 다 풀면 맨 아래에서 사진을 찍어 내요.</Card>}
@@ -299,7 +300,7 @@ function Assignment({ a, api, say, reloadA }: Any) {
           <Card key={q.id}>
             <p className="mb-3 text-lg font-semibold leading-relaxed"><span className="mr-2 inline-flex h-8 w-8 items-center justify-center rounded-full bg-indigo-600 text-base text-white">{idx + 1}</span>{q.image_url ? "" : q.prompt}</p>
             {q.image_url && <QImage url={q.image_url} />}
-            {q.data?.text && <p className="mb-2 whitespace-pre-wrap rounded-lg bg-slate-50 p-3">{q.data.text}</p>}
+            {q.data?.text && <p className={`mb-2 whitespace-pre-wrap rounded-lg p-3 ${q.subject === "writing" ? "bg-teal-50 text-xl leading-relaxed ring-1 ring-teal-200" : "bg-slate-50"}`}>{q.data.text}</p>}
             {q.data?.table && <table className="mb-2 w-full border text-center">{q.data.table.map((row: string[], ri: number) => <tr key={ri}>{row.map((c, ci) => <td key={ci} className="border p-1">{c}</td>)}</tr>)}</table>}
             {photoMode ? <QView q={q} /> : <QInput q={q} v={ans[q.id]} set={(v: Any) => setAns({ ...ans, [q.id]: v })} locked={submitted} />}
             {submitted && r && <p className="mt-2 text-lg">{r.pending ? "⏳ 부모님이 확인하는 중" : r.correct ? "⭕ 맞았어요" : "❌ 다시 살펴봐요 (오답 탭)"}</p>}
@@ -319,6 +320,84 @@ function Assignment({ a, api, say, reloadA }: Any) {
           </>}
         </Card>
       )}
+    </div>
+  );
+}
+
+// 수학: 한 번에 한 문제씩 보고, 문제마다 풀이 사진을 바로 올린다. 모든 문제에 사진이 있으면 제출
+function MathSolve({ a, api, say, reloadA }: Any) {
+  const { questions, results } = a;
+  const att = a.attempts[a.attempts.length - 1];
+  const submitted = !!att && att.status !== "in_progress";
+  const graded = att?.status === "graded";
+  const [idx, setIdx] = useState(0);
+  const [photos, setPhotos] = useState<Any[]>(a.photos ?? []);
+  const [busy, setBusy] = useState(false);
+  const q = questions[Math.min(idx, questions.length - 1)];
+  const mine = photos.filter((p: Any) => p.question_id === q.id);
+  const done = (id: string) => photos.some((p: Any) => p.question_id === id);
+  const missing = questions.map((x: Any, i: number) => (done(x.id) ? null : i + 1)).filter(Boolean);
+  const r = results.find((x: Any) => x.question_id === q.id);
+  async function add(files: FileList | null) {
+    if (!files?.length) return;
+    setBusy(true);
+    try {
+      const list: string[] = [];
+      for (const f of [...files].slice(0, 4)) list.push(await shrinkPhoto(f));
+      const out = await api("assignment.photo_add", { assignment_id: a.assignment.id, question_id: q.id, photos: list });
+      setPhotos(out.photos);
+      say(`${idx + 1}번 사진을 올렸어요`);
+    } catch (e: Any) { say(e?.message ?? "사진을 못 올렸어요"); } finally { setBusy(false); }
+  }
+  async function remove(id: string) {
+    setBusy(true);
+    try { const out = await api("assignment.photo_remove", { photo_id: id }); setPhotos(out.photos); } catch (e: Any) { say(e?.message ?? "못 지웠어요"); } finally { setBusy(false); }
+  }
+  async function submit() {
+    setBusy(true);
+    try { await api("assignment.photos_submit", { assignment_id: a.assignment.id }); say("제출했어요! 부모님이 채점해요"); reloadA(); } catch (e: Any) { say(e?.message ?? "제출하지 못했어요"); } finally { setBusy(false); }
+  }
+  const btn = "flex min-h-16 flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl text-lg font-bold";
+  const go = (n: number) => { setIdx(Math.max(0, Math.min(questions.length - 1, n))); if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" }); };
+  return (
+    <div>
+      {!submitted && <Card className="mb-3 bg-indigo-50 text-lg">✏️ 노트에 <b>문제 번호</b>를 쓰고 <b>식과 풀이 과정</b>을 적어요. 한 문제를 풀면 그 문제의 풀이를 사진으로 찍어 올려요.</Card>}
+      {submitted && !graded && <Card className="mb-3 bg-amber-50 text-lg">⏳ 제출했어요. 부모님이 채점해요. 빠뜨린 사진은 더 올릴 수 있어요.</Card>}
+      {graded && <Card className="mb-3 bg-emerald-50 text-lg">채점이 끝났어요. 틀린 문제는 오답 탭에서 다시 풀어요.</Card>}
+      <div className="mb-3 flex flex-wrap gap-2">{questions.map((x: Any, i: number) => {
+        const rr = results.find((y: Any) => y.question_id === x.id);
+        const mark = rr && !rr.pending ? (rr.correct ? "⭕" : "❌") : done(x.id) ? "✓" : "";
+        return <button key={x.id} onClick={() => go(i)} className={`h-12 min-w-12 rounded-2xl px-2 text-lg font-bold ring-2 ${i === idx ? "bg-indigo-600 text-white ring-indigo-600" : done(x.id) ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : "bg-white text-slate-600 ring-slate-200"}`}>{i + 1}{mark && <span className="ml-0.5 text-sm">{mark}</span>}</button>;
+      })}</div>
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <Card>
+          <p className="mb-3 text-lg font-semibold leading-relaxed"><span className="mr-2 inline-flex h-9 w-9 items-center justify-center rounded-full bg-indigo-600 text-lg text-white">{idx + 1}</span>{q.image_url ? <span className="text-slate-500">/ {questions.length}문제</span> : q.prompt}</p>
+          {q.image_url && <QImage url={q.image_url} />}
+          {q.data?.text && <p className="mb-2 whitespace-pre-wrap rounded-lg bg-slate-50 p-3">{q.data.text}</p>}
+          <QView q={q} />
+          {r && <p className="mt-3 text-lg">{r.pending ? "⏳ 부모님이 확인하는 중" : r.correct ? "⭕ 맞았어요" : "❌ 다시 살펴봐요 (오답 탭)"}</p>}
+          <button className="mt-2 text-sm text-slate-400 underline" onClick={async () => { await api("question.flag", { question_id: q.id }); say("부모님께 알렸어요"); }}>문제가 이상해요</button>
+        </Card>
+        <div className="grid gap-3 lg:sticky lg:top-4">
+          <Card>
+            <p className="mb-2 text-lg font-semibold">{idx + 1}번 풀이 사진 {mine.length > 0 && <span className="text-emerald-600">✓ {mine.length}장</span>}</p>
+            {!graded && <div className="flex gap-2">
+              <label className={`${btn} bg-indigo-600 text-white shadow ${busy ? "opacity-50" : ""}`}>📷 바로 찍기<input type="file" accept="image/*" capture="environment" className="hidden" disabled={busy} onChange={(e) => { add(e.target.files); e.target.value = ""; }} /></label>
+              <label className={`${btn} bg-slate-100 text-slate-700 ${busy ? "opacity-50" : ""}`}>🖼️ 앨범에서<input type="file" accept="image/*" multiple className="hidden" disabled={busy} onChange={(e) => { add(e.target.files); e.target.value = ""; }} /></label>
+            </div>}
+            {busy && <p className="mt-2 text-slate-500">사진 올리는 중…</p>}
+            <div className="mt-3 flex flex-wrap gap-2">{mine.map((p: Any) => <div key={p.id} className="relative">{p.url && <a href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt="" className="h-28 rounded-xl" /></a>}{!graded && <button className="absolute -right-2 -top-2 h-8 w-8 rounded-full bg-black/70 text-white" disabled={busy} onClick={() => remove(p.id)}>×</button>}</div>)}</div>
+          </Card>
+          <div className="flex gap-2">
+            <Btn kind="sub" size="lg" className="flex-1" disabled={idx === 0} onClick={() => go(idx - 1)}>◀ 이전</Btn>
+            <Btn size="lg" className="flex-1" disabled={idx === questions.length - 1} onClick={() => go(idx + 1)}>다음 ▶</Btn>
+          </div>
+          {!submitted && <Card>
+            {missing.length ? <p className="mb-2 text-slate-600">사진이 없는 문제: {missing.join(", ")}번</p> : <p className="mb-2 font-semibold text-emerald-700">모든 문제에 사진을 올렸어요!</p>}
+            <Btn size="lg" className="w-full" disabled={busy || missing.length > 0} onClick={submit}>다 풀었어요, 제출하기</Btn>
+          </Card>}
+        </div>
+      </div>
     </div>
   );
 }
@@ -347,6 +426,7 @@ function QInput({ q, v, set, locked }: Any) {
     const n = q.data?.steps ?? 2;
     return <div className="grid gap-2">{Array.from({ length: n }, (_, i) => <input key={i} disabled={locked} className={inputCls} placeholder={`${i + 1}단계`} value={v?.[i] ?? ""} onChange={(e) => { const nv = [...(v ?? [])]; nv[i] = e.target.value; set(nv); }} />)}</div>;
   }
+  if (q.subject === "writing") return <textarea disabled={locked} rows={3} lang="en" spellCheck={false} autoCorrect="off" autoCapitalize="sentences" className={inputCls + " text-xl"} value={v ?? ""} onChange={(e) => set(e.target.value)} placeholder="Write your sentence here." />;
   if (q.qtype === "essay" || q.qtype === "data" || q.qtype === "sentence") return <textarea disabled={locked} rows={q.qtype === "sentence" ? 2 : 5} className={inputCls} value={v ?? ""} onChange={(e) => set(e.target.value)} placeholder="내 생각을 써 봐요" />;
   return <input disabled={locked} className={inputCls} value={v ?? ""} onChange={(e) => set(e.target.value)} placeholder="답" />;
 }

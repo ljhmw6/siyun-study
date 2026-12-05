@@ -93,7 +93,8 @@ export const child: Record<string, H> = {
       results = (must(await d().from("attempt_answers").select("question_id,answer,auto_correct,needs_review,final_correct").eq("attempt_id", last.id)) as any[])
         .map((r) => ({ question_id: r.question_id, answer: r.answer, correct: r.final_correct ?? r.auto_correct, pending: r.final_correct === null && r.needs_review }));
     }
-    return { assignment: { ...a, question_ids: undefined }, material, questions, contents, attempts, results };
+    const photos = attempts.length ? await childPhotos(attempts[attempts.length - 1].id) : [];
+    return { assignment: { ...a, question_ids: undefined }, material, questions, contents, attempts, results, photos };
   },
 
   async "assignment.submit_online"(b) {
@@ -135,11 +136,49 @@ export const child: Record<string, H> = {
     if (kind === "first") {
       // 이미 낸 과제: 채점 전이면 빠뜨린 사진을 같은 제출에 더하고, 채점이 끝났으면 막는다
       const prior = must(await d().from("attempts").select("id,status").eq("assignment_id", a.id).eq("kind", "first").order("created_at", { ascending: false }).limit(1)) as any[];
-      if (prior.length && prior[0].status !== "submitted") throw new HttpError(409, "이미 채점이 끝난 과제예요. 틀린 문제는 오답 노트에서 다시 풀어요.");
+      if (prior.length && prior[0].status === "graded") throw new HttpError(409, "이미 채점이 끝난 과제예요. 틀린 문제는 오답 노트에서 다시 풀어요.");
       if (prior.length) { await savePhotos(prior[0].id, photos); return { attempt_id: prior[0].id, added: true }; }
     }
     const att = must(await d().from("attempts").insert({ assignment_id: a.id, wrong_item_id: b.wrong_item_id ?? null, kind, mode: "paper", status: "submitted", submitted_at: new Date().toISOString() }).select("id").single()) as any;
     await savePhotos(att.id, photos);
+    await awardXp("assignment_submit", att.id);
+    return { attempt_id: att.id };
+  },
+
+  // 수학: 문제마다 풀이 사진을 바로 올린다(제출 전에는 in_progress로 모아 둠)
+  async "assignment.photo_add"(b) {
+    const a = must(await d().from("assignments").select("id,subject,mode,question_ids").eq("id", req(b.assignment_id, "assignment_id")).single()) as any;
+    const qid = req(b.question_id, "question_id");
+    if (!(a.question_ids ?? []).includes(qid)) throw new HttpError(400, "이 과제의 문제가 아니에요");
+    const photos: string[] = req(b.photos, "photos");
+    if (!photos.length || photos.length > 4) throw new HttpError(400, "사진은 한 번에 1~4장까지 올릴 수 있어요");
+    const prior = must(await d().from("attempts").select("id,status").eq("assignment_id", a.id).eq("kind", "first").order("created_at", { ascending: false }).limit(1)) as any[];
+    if (prior.length && prior[0].status === "graded") throw new HttpError(409, "이미 채점이 끝난 과제예요. 틀린 문제는 오답 노트에서 다시 풀어요.");
+    const attId = prior.length ? prior[0].id : (must(await d().from("attempts").insert({ assignment_id: a.id, kind: "first", mode: "paper", status: "in_progress" }).select("id").single()) as any).id;
+    const have = must(await d().from("attempt_photos").select("id").eq("attempt_id", attId).eq("question_id", qid)) as any[];
+    if (have.length + photos.length > 6) throw new HttpError(400, "한 문제에 사진은 6장까지예요");
+    await savePhotos(attId, photos, qid);
+    return { photos: await childPhotos(attId) };
+  },
+
+  async "assignment.photo_remove"(b) {
+    const p = must(await d().from("attempt_photos").select("id,storage_path,attempt_id,attempts(status)").eq("id", req(b.photo_id, "photo_id")).single()) as any;
+    if (p.attempts?.status === "graded") throw new HttpError(409, "채점이 끝나서 지울 수 없어요");
+    await d().storage.from("photos").remove([p.storage_path]);
+    must(await d().from("attempt_photos").delete().eq("id", p.id));
+    return { photos: await childPhotos(p.attempt_id) };
+  },
+
+  async "assignment.photos_submit"(b) {
+    const a = must(await d().from("assignments").select("id,question_ids").eq("id", req(b.assignment_id, "assignment_id")).single()) as any;
+    const prior = must(await d().from("attempts").select("id,status").eq("assignment_id", a.id).eq("kind", "first").order("created_at", { ascending: false }).limit(1)) as any[];
+    if (!prior.length) throw new HttpError(400, "아직 올린 사진이 없어요");
+    const att = prior[0];
+    if (att.status !== "in_progress") return { attempt_id: att.id, already: true };
+    const ph = must(await d().from("attempt_photos").select("question_id").eq("attempt_id", att.id)) as any[];
+    const missing = (a.question_ids ?? []).filter((q: string) => !ph.some((p) => p.question_id === q));
+    if (missing.length) throw new HttpError(400, `사진을 안 올린 문제가 ${missing.length}개 있어요`);
+    must(await d().from("attempts").update({ status: "submitted", submitted_at: new Date().toISOString() }).eq("id", att.id));
     await awardXp("assignment_submit", att.id);
     return { attempt_id: att.id };
   },
@@ -346,7 +385,7 @@ export const child: Record<string, H> = {
 };
 
 // 사진: data URL(base64) → 비공개 버킷 photos/attempts/<id>/<n>.jpg
-export async function savePhotos(attemptId: string, photos: string[]) {
+export async function savePhotos(attemptId: string, photos: string[], questionId: string | null = null) {
   let n = 0;
   for (const p of photos) {
     const m = /^data:(image\/(jpeg|png|webp));base64,(.+)$/.exec(p);
@@ -356,8 +395,18 @@ export async function savePhotos(attemptId: string, photos: string[]) {
     const path = `attempts/${attemptId}/${Date.now()}-${++n}.${m[2] === "jpeg" ? "jpg" : m[2]}`;
     const up = await d().storage.from("photos").upload(path, bytes, { contentType: m[1], upsert: true });
     if (up.error) throw new HttpError(500, up.error.message);
-    must(await d().from("attempt_photos").insert({ attempt_id: attemptId, storage_path: path }));
+    must(await d().from("attempt_photos").insert({ attempt_id: attemptId, storage_path: path, question_id: questionId }));
   }
+}
+
+async function childPhotos(attemptId: string) {
+  const ph = must(await d().from("attempt_photos").select("id,question_id,storage_path").eq("attempt_id", attemptId).order("created_at")) as any[];
+  const out = [];
+  for (const p of ph) {
+    const s = await d().storage.from("photos").createSignedUrl(p.storage_path, 3600);
+    out.push({ id: p.id, question_id: p.question_id, url: s.data?.signedUrl ?? null });
+  }
+  return out;
 }
 
 export { WRONG_OPEN };
