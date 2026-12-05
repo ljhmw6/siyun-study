@@ -102,12 +102,11 @@ function MoodCard({ api, reload }: Any) {
   const faces = ["😢", "🙁", "😐", "🙂", "😄"];
   return (
     <Card className="mt-4">
-      <p className="text-lg font-bold">지금 기분은 어때요?</p>
-      <p className="mb-3 text-sm text-slate-500">고르기 싫으면 넘어가도 돼요</p>
+      <p className="mb-3 text-lg font-bold">지금 기분은 어때요?</p>
       <div className="flex gap-2">{faces.map((f, i) => <button key={i} onClick={() => setMood(i + 1)} className={`h-16 flex-1 rounded-2xl text-4xl transition ${mood === i + 1 ? "scale-105 bg-indigo-100 ring-2 ring-indigo-500" : "bg-slate-50 hover:bg-slate-100"}`}>{f}</button>)}</div>
       <p className="mb-2 mt-4 text-lg font-bold">힘은 얼마나 남았어요?</p>
       <div className="flex gap-2">{["바닥", "조금", "보통", "넉넉", "가득"].map((f, i) => <button key={i} onClick={() => setEnergy(i + 1)} className={`h-12 flex-1 rounded-2xl font-semibold ${energy === i + 1 ? "bg-indigo-100 text-indigo-700 ring-2 ring-indigo-500" : "bg-slate-50 text-slate-600"}`}>{f}</button>)}</div>
-      <div className="mt-3 flex gap-2"><Btn disabled={!mood && !energy} onClick={async () => { await api("mood.save", { moment: "before_study", mood: mood || null, energy: energy || null }); reload(); }}>저장</Btn><Btn kind="ghost" onClick={async () => { await api("mood.save", { moment: "before_study" }); reload(); }}>오늘은 넘길래요</Btn></div>
+      <div className="mt-3 flex gap-2"><Btn disabled={!mood && !energy} onClick={async () => { await api("mood.save", { moment: "before_study", mood: mood || null, energy: energy || null }); reload(); }}>저장</Btn></div>
     </Card>
   );
 }
@@ -117,7 +116,7 @@ function MoodEnd({ t, api, reload, say }: Any) {
   if (done) return null;
   return (
     <Card className="mt-6">
-      <p className="mb-2 text-lg font-semibold">오늘 하루 마무리: 한마디 남길래요? (안 써도 돼요)</p>
+      <p className="mb-2 text-lg font-semibold">오늘 하루 마무리: 한마디 남길래요?</p>
       <textarea className={inputCls} rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="오늘 어땠는지 편하게" />
       <div className="mt-2"><Btn kind="sub" onClick={async () => { await api("mood.save", { moment: "day_end", note: note || null }); say("저장했어요"); reload(); }}>하루 마무리</Btn></div>
     </Card>
