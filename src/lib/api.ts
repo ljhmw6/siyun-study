@@ -21,16 +21,16 @@ export async function call<T = any>(key: string, op: string, args: Record<string
   return j.data as T;
 }
 
-// 사진을 줄여서(긴 변 1600px, JPEG) data URL로
+// 사진을 줄여서(긴 변 1400px, JPEG 0.75: 풀이 글씨는 잘 보이고 한 장 200KB 안팎) data URL로
 export async function shrinkPhoto(file: File): Promise<string> {
   const url = URL.createObjectURL(file);
   const img = await new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
-  const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+  const k = Math.min(1, 1400 / Math.max(img.width, img.height));
   const c = document.createElement("canvas");
   c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
   c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
   URL.revokeObjectURL(url);
-  return c.toDataURL("image/jpeg", 0.8);
+  return c.toDataURL("image/jpeg", 0.75);
 }
 
 export const CAUSE_LABEL: Record<string, string> = {
