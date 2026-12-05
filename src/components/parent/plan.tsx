@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { Btn, Card, Field, H, inputCls, Pill, Segmented, overlayCls, sheetCls, Empty, fmtDate } from "../ui";
-import { Crud } from "../crud";
+import { Crud, DaysChips } from "../crud";
 import { ITEM_STATUS, SUBJECT_ICON, SUBJECT_LABEL } from "@/lib/api";
 
 type Any = any;
@@ -16,7 +16,13 @@ export function Plan({ api, say }: P) {
       {sub === "sched" && <Schedule api={api} say={say} />}
       {sub === "prog" && <Progress api={api} say={say} />}
       {sub === "rules" && <Rules api={api} say={say} />}
-      {sub === "set" && <Crud api={api} table="subject_settings" title="과목별 학습 빈도·양" keyField="subject" order="subject" cols={[{ k: "subject", label: "과목", type: "select", options: SUBJ }, { k: "days", label: "요일", type: "days" }, { k: "amount", label: "양" }, { k: "minutes", label: "분", type: "number" }, { k: "active", label: "사용", type: "bool" }, { k: "config", label: "설정(JSON)", type: "json", show: false }]} defaults={{ days: [1, 2, 3, 4, 5], active: true }} />}
+      {sub === "set" && <Crud api={api} table="subject_settings" title="과목별 빈도·양" keyField="subject" order="subject" titleKey="subject" toggleKey="active" canDelete={false}
+        desc="요일·하루 분량·예상 시간이에요. 바꾸면 다음에 일정을 만들 때부터 반영돼요."
+        icon={(r) => <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 text-xl">{({ math: "🔢", arith: "➗", science: "🔬", social: "🌏", vocab: "📝", writing: "✍️", english: "🔤" } as Any)[r.subject] ?? "📘"}</span>}
+        sub={(r) => r.amount}
+        meta={(r) => <>{r.minutes ? <Pill tone="sky">⏱ {r.minutes}분</Pill> : null}<DaysChips days={r.days} /></>}
+        cols={[{ k: "subject", label: "과목", type: "select", options: Object.entries(SUBJECT_LABEL), readOnlyExisting: true }, { k: "days", label: "요일", type: "days" }, { k: "amount", label: "하루 분량 (보여 줄 글)", half: true }, { k: "minutes", label: "예상 시간(분)", type: "number", half: true }, { k: "config", label: "세부 설정", type: "json", show: false, hint: 'per_day: 하루 문제 수 · per_day_by_date: 날짜별 문제 수 · 기초연산은 level(1~6)·count' }, { k: "active", label: "사용", type: "bool" }]}
+        defaults={{ days: [1, 2, 3, 4, 5], active: true }} />}
     </>
   );
 }
