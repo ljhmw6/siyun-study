@@ -283,8 +283,12 @@ function Assignment({ a, api, say, reloadA }: Any) {
   const [ans, setAns] = useState<Record<string, Any>>({});
   const [photos, setPhotos] = useState<string[]>([]);
   const { busy, run } = useAsync();
+  // 수학은 문제를 화면에서 보고, 노트에 식과 풀이를 써서 사진으로만 낸다(답 입력 없음)
+  const photoMode = as.mode === "online" && as.subject === "math";
+  const pendingPhotos = submitted && !results.length;
   return (
     <div>
+      {photoMode && !submitted && questions.length > 0 && <Card className="mb-3 bg-indigo-50 text-lg">✏️ 노트에 문제 번호를 쓰고, <b>식과 풀이 과정</b>을 모두 적어요. 다 풀면 맨 아래에서 사진을 찍어 내요.</Card>}
       {as.mode === "paper" && as.pages ? <PaperList material={material} pages={as.pages} /> : material && <p className="mb-2 text-slate-600">교재: {material.title} {as.pages && `· ${as.pages}`}</p>}
       {as.instructions && <Card className="mb-3 whitespace-pre-wrap">{as.instructions}</Card>}
       {contents.map((c: Any) => <Card key={c.id} className="mb-3"><h3 className="mb-1 text-lg font-bold">{c.title}</h3><div className="whitespace-pre-wrap text-lg leading-relaxed">{c.body}</div>{c.source_ref && <p className="mt-1 text-sm text-slate-500">{c.source_ref}</p>}</Card>)}
@@ -295,25 +299,33 @@ function Assignment({ a, api, say, reloadA }: Any) {
             <p className="mb-3 text-lg font-semibold leading-relaxed"><span className="mr-2 inline-flex h-8 w-8 items-center justify-center rounded-full bg-indigo-600 text-base text-white">{idx + 1}</span>{q.prompt}</p>
             {q.data?.text && <p className="mb-2 whitespace-pre-wrap rounded-lg bg-slate-50 p-3">{q.data.text}</p>}
             {q.data?.table && <table className="mb-2 w-full border text-center">{q.data.table.map((row: string[], ri: number) => <tr key={ri}>{row.map((c, ci) => <td key={ci} className="border p-1">{c}</td>)}</tr>)}</table>}
-            <QInput q={q} v={ans[q.id]} set={(v: Any) => setAns({ ...ans, [q.id]: v })} locked={submitted} />
+            {photoMode ? <QView q={q} /> : <QInput q={q} v={ans[q.id]} set={(v: Any) => setAns({ ...ans, [q.id]: v })} locked={submitted} />}
             {submitted && r && <p className="mt-2 text-lg">{r.pending ? "⏳ 부모님이 확인하는 중" : r.correct ? "⭕ 맞았어요" : "❌ 다시 살펴봐요 (오답 탭)"}</p>}
             <button className="mt-1 text-sm text-slate-400 underline" onClick={async () => { await api("question.flag", { question_id: q.id }); say("부모님께 알렸어요"); }}>문제가 이상해요</button>
           </Card>
         );
       })}</div>}
       {as.mode === "online" && !questions.length && <Card className="mb-3 text-center text-slate-500">문제를 준비하고 있어요. 조금만 기다려 줘요!</Card>}
-      {as.mode === "online" && !submitted && questions.length > 0 && <Btn disabled={busy} onClick={() => run(async () => { const r = await api("assignment.submit_online", { assignment_id: as.id, answers: questions.map((q: Any) => ({ question_id: q.id, answer: ans[q.id] ?? null })) }); say(`${r.total}문제 중 ${r.correct}개 맞았어요`); reloadA(); })}>제출하기</Btn>}
-      {as.mode === "paper" && (
+      {!photoMode && as.mode === "online" && !submitted && questions.length > 0 && <Btn disabled={busy} onClick={() => run(async () => { const r = await api("assignment.submit_online", { assignment_id: as.id, answers: questions.map((q: Any) => ({ question_id: q.id, answer: ans[q.id] ?? null })) }); say(`${r.total}문제 중 ${r.correct}개 맞았어요`); reloadA(); })}>제출하기</Btn>}
+      {(as.mode === "paper" || (photoMode && questions.length > 0)) && (
         <Card>
-          <p className="mb-2 text-lg font-semibold">{submitted ? "사진을 냈어요. 부모님이 채점해요." : "종이에 푼 풀이를 사진으로 찍어요"}</p>
-          {!submitted && <>
+          <p className="mb-2 text-lg font-semibold">{!submitted ? (photoMode ? "식과 풀이를 쓴 노트를 사진으로 찍어요" : "종이에 푼 풀이를 사진으로 찍어요") : pendingPhotos ? "사진을 냈어요. 부모님이 채점해요." : "채점이 끝났어요."}</p>
+          {(!submitted || pendingPhotos) && <>
+            {pendingPhotos && <p className="mb-2 text-slate-600">빠뜨린 쪽이 있으면 더 찍어서 보낼 수 있어요.</p>}
             <PhotoPicker photos={photos} setPhotos={setPhotos} />
-            <div className="mt-3"><Btn disabled={!photos.length || busy} onClick={() => run(async () => { await api("assignment.submit_paper", { assignment_id: as.id, photos }); setPhotos([]); say("사진을 냈어요"); reloadA(); })}>사진 제출</Btn></div>
+            <div className="mt-3"><Btn disabled={!photos.length || busy} onClick={() => run(async () => { await api("assignment.submit_paper", { assignment_id: as.id, photos }); setPhotos([]); say("사진을 냈어요"); reloadA(); })}>{pendingPhotos ? "사진 더 보내기" : "풀이 사진 제출"}</Btn></div>
           </>}
         </Card>
       )}
     </div>
   );
+}
+
+// 수학처럼 노트에 푸는 문제: 보기만 보여 주고 고르지는 않는다
+function QView({ q }: Any) {
+  const choices: string[] = q?.choices?.options ?? q?.choices ?? [];
+  if (!choices.length) return null;
+  return <div className="grid gap-2">{choices.map((c: string, i: number) => <div key={i} className="rounded-2xl bg-slate-50 px-4 py-3 text-lg ring-1 ring-slate-200"><b className="mr-2">{"①②③④⑤⑥⑦⑧"[i] ?? i + 1}</b>{c}</div>)}</div>;
 }
 
 function QInput({ q, v, set, locked }: Any) {
@@ -429,6 +441,7 @@ function WrongCard({ w, api, say, reload }: Any) {
   const [photos, setPhotos] = useState<string[]>([]);
   const { busy, run } = useAsync();
   const q = w.retry_question ?? w.question;
+  const photoQ = q?.qtype === "paper" || (q?.subject ?? w.subject) === "math";
   async function retry(extra: Any = {}) {
     const r: Any = await run<Any>(() => api("wrong.retry", { wrong_id: w.id, answer: ans, photos: photos.length ? photos : undefined, ...extra }));
     if (!r) return;
@@ -452,10 +465,11 @@ function WrongCard({ w, api, say, reload }: Any) {
       <div className="mt-3">{!sol ? <Btn kind="sub" onClick={async () => setSol(await api("wrong.solution", { wrong_id: w.id }))}>📖 어디를 찾아볼까?</Btn> : <LookUp g={sol.lookup} />}</div>
       <div className="mt-3 rounded-xl bg-slate-50 p-3">
         <p className="mb-2 font-semibold">{w.status === "remedial_needed" ? "보충 문제에 도전" : "다시 풀어 봐요"}</p>
-        {q?.qtype === "paper" ? (
+        {photoQ ? (<>
+          {q?.qtype !== "paper" && <><QView q={q} /><p className="my-2 text-slate-600">노트에 식과 풀이를 다시 쓰고 사진으로 찍어요.</p></>}
           <PhotoPicker photos={photos} setPhotos={setPhotos} />
-        ) : <QInput q={q} v={ans} set={setAns} />}
-        <div className="mt-2"><Btn disabled={busy || (q?.qtype === "paper" ? !photos.length : ans === null || ans === "")} onClick={() => retry()}>제출</Btn></div>
+        </>) : <QInput q={q} v={ans} set={setAns} />}
+        <div className="mt-2"><Btn disabled={busy || (photoQ ? !photos.length : ans === null || ans === "")} onClick={() => retry()}>제출</Btn></div>
       </div>
     </Card>
   );

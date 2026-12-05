@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Btn, Card, H, inputCls, Pill, Loading } from "../ui";
 import { SUBJECT_LABEL } from "@/lib/api";
+import { answerText } from "./content";
 
 type Any = any;
 type P = { api: (op: string, a?: Any) => Promise<Any>; say: (m: string) => void };
@@ -35,7 +36,24 @@ function Attempt({ a, photos, api, say, reload }: P & { a: Any; photos: Any[]; r
         <div className="mt-3">
           {a.assignment?.questions?.length > 0 && <>
             <p className="mb-1 font-semibold">틀린 문제를 눌러요 (나머지는 맞음으로 기록돼요)</p>
+            {a.assignment.questions.some((qq: Any) => qq.prompt && qq.qtype !== "paper") ? (
+              <div className="mb-3 grid gap-2 lg:grid-cols-2">{a.assignment.questions.map((qq: Any, i: number) => {
+                const on = picked.includes(qq.id);
+                const k = Array.isArray(qq.question_keys) ? qq.question_keys[0] : qq.question_keys;
+                const ch = (qq.choices?.options ?? qq.choices) as Any[] | null;
+                return (
+                  <button key={qq.id} onClick={() => setPicked(on ? picked.filter((x) => x !== qq.id) : [...picked, qq.id])} className={`rounded-xl p-3 text-left ring-1 ${on ? "bg-rose-50 ring-2 ring-rose-500" : "bg-white ring-slate-300"}`}>
+                    <p className="font-semibold"><span className={`mr-2 inline-flex h-7 w-7 items-center justify-center rounded-full text-sm text-white ${on ? "bg-rose-500" : "bg-slate-500"}`}>{i + 1}</span>{qq.prompt}</p>
+                    {ch?.length ? <p className="mt-1 text-sm text-slate-600">{ch.map((c, j) => `${"①②③④⑤⑥⑦⑧"[j] ?? j + 1} ${c}`).join("  ")}</p> : null}
+                    <p className="mt-1 font-semibold text-emerald-700">정답: {answerText(k?.answer, ch)}</p>
+                    {k?.explanation && <p className="text-sm text-slate-600">풀이: {k.explanation}</p>}
+                    <p className={`mt-1 text-sm font-bold ${on ? "text-rose-600" : "text-slate-400"}`}>{on ? "❌ 틀림으로 표시함" : "눌러서 틀림 표시"}</p>
+                  </button>
+                );
+              })}</div>
+            ) : (
             <div className="mb-3 flex flex-wrap gap-2">{a.assignment.questions.map((qq: Any) => { const on = picked.includes(qq.id); return <button key={qq.id} onClick={() => setPicked(on ? picked.filter((x) => x !== qq.id) : [...picked, qq.id])} className={`rounded-lg px-3 py-2 text-base ring-1 ${on ? "bg-rose-500 text-white ring-rose-500" : "bg-white ring-slate-300"}`}>p.{qq.page} {qq.number}</button>; })}</div>
+            )}
           </>}
           <p className="mb-1 font-semibold">{a.assignment?.questions?.length ? "목록에 없는 문제를 틀렸으면 적어요" : "틀린 문제만 적어요 (맞은 건 안 적어도 돼요)"}</p>
           {wrong.map((w, i) => <div key={i} className="mb-2 flex gap-2"><input className={inputCls + " w-24"} placeholder="쪽" value={w.page} onChange={(e) => setWrong(wrong.map((x, j) => j === i ? { ...x, page: e.target.value } : x))} /><input className={inputCls + " w-28"} placeholder="번호" value={w.number} onChange={(e) => setWrong(wrong.map((x, j) => j === i ? { ...x, number: e.target.value } : x))} /><input className={inputCls} placeholder="메모(나만 봐요)" value={w.note} onChange={(e) => setWrong(wrong.map((x, j) => j === i ? { ...x, note: e.target.value } : x))} /><Btn kind="ghost" onClick={() => setWrong(wrong.filter((_, j) => j !== i))}>×</Btn></div>)}
@@ -60,8 +78,10 @@ function Answer({ x, a, api, say, reload }: P & { x: Any; a: Any; reload: () => 
   return (
     <div className="rounded-xl bg-slate-50 p-3">
       <p className="font-semibold">{x.question?.prompt ?? `${x.question?.page ?? ""}쪽 ${x.question?.number ?? ""}번`}</p>
-      <p className="mt-1">시윤이 답: <b className="whitespace-pre-wrap">{typeof x.answer === "object" ? JSON.stringify(x.answer) : String(x.answer ?? "(사진)")}</b></p>
-      {key && <p className="mt-1 text-sm text-emerald-700">정답 기준: {JSON.stringify(key.answer)} {key.rubric && `· 평가기준: ${key.rubric}`}</p>}
+      <p className="mt-1">시윤이 답: <b className="whitespace-pre-wrap">{x.answer == null ? "(위 사진)" : typeof x.answer === "object" ? JSON.stringify(x.answer) : String(x.answer)}</b></p>
+      {x.question?.choices && <p className="mt-1 text-sm text-slate-600">{((x.question.choices.options ?? x.question.choices) as Any[]).map((c, j) => `${"①②③④⑤⑥⑦⑧"[j] ?? j + 1} ${c}`).join("  ")}</p>}
+      {key && <p className="mt-1 font-semibold text-emerald-700">정답: {answerText(key.answer, (x.question?.choices?.options ?? x.question?.choices) as Any[] | null)} {key.rubric && `· 평가기준: ${key.rubric}`}</p>}
+      {key?.explanation && <p className="text-sm text-slate-600">풀이: {key.explanation}</p>}
       <input className={inputCls + " mt-2"} placeholder="시윤이에게 보여줄 한마디(선택)" value={fb} onChange={(e) => setFb(e.target.value)} />
       <input className={inputCls + " mt-2"} placeholder="나만 보는 채점 메모(선택)" value={note} onChange={(e) => setNote(e.target.value)} />
       <div className="mt-2 flex gap-2"><Btn onClick={() => g(true)}>⭕ 맞음</Btn><Btn kind="warn" onClick={() => g(false)}>❌ 틀림</Btn></div>

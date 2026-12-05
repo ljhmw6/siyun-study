@@ -124,7 +124,7 @@ function isCorrectIdx(a: Any, i: number) {
   if (!a || a.correct === undefined) return false;
   return Array.isArray(a.correct) ? a.correct.map(Number).includes(i) : Number(a.correct) === i;
 }
-function answerText(a: Any, choices: Any[] | null): string {
+export function answerText(a: Any, choices: Any[] | null): string {
   if (!a) return "없음";
   const circ = (i: number) => "①②③④⑤⑥⑦⑧"[i] ?? String(i + 1);
   if (a.correct !== undefined) {

@@ -1,6 +1,6 @@
 // 부모 화면용 API. 모든 데이터 접근 가능(정답, 메모, 관찰 기록 포함)
 import { addDays, CAUSES, db, HttpError, mondayOf, must, req, seoulToday, sha256 } from "./shared.ts";
-import { applyRetryResult, markResolved, openWrong, setWrongStatus, createRemediation } from "./domain.ts";
+import { applyRetryResult, awardXp, markResolved, openWrong, setWrongStatus, createRemediation } from "./domain.ts";
 import { applyProposal, evaluateProgress, generateSchedule } from "./progress.ts";
 import { ARITH_LEVELS } from "./arith.ts";
 
@@ -155,7 +155,7 @@ export const parent: Record<string, H> = {
     const assignments = asg.length ? must(await d().from("assignments").select("*").in("id", asg)) as any[] : [];
     // 종이 과제는 배정된 핵심 문제 목록을 함께 보내 부모가 틀린 번호를 눌러 고를 수 있게 한다
     const aqIds = [...new Set(assignments.flatMap((x) => x.question_ids ?? []))];
-    const aqs = aqIds.length ? must(await d().from("questions").select("id,page,number,stage").in("id", aqIds)) as any[] : [];
+    const aqs = aqIds.length ? must(await d().from("questions").select("id,page,number,stage,qtype,prompt,choices,data,question_keys(answer,explanation)").in("id", aqIds)) as any[] : [];
     for (const x of assignments) x.questions = (x.question_ids ?? []).map((id: string) => aqs.find((q) => q.id === id)).filter(Boolean);
     const aiOut = ids.length ? must(await d().from("ai_outputs").select("*").in("feature", ["photo_assist", "essay_assist"]).order("created_at", { ascending: false }).limit(200)) as any[] : [];
     return {
@@ -224,7 +224,10 @@ export const parent: Record<string, H> = {
     if (a?.question_ids?.length && att.kind === "first") {
       const wrongQ = new Set((must(await d().from("attempt_answers").select("question_id").eq("attempt_id", att.id).eq("final_correct", false)) as any[]).map((x) => x.question_id));
       const okRows = (a.question_ids as string[]).filter((qid) => !wrongQ.has(qid)).map((qid) => ({ attempt_id: att.id, question_id: qid, final_correct: true, graded_by: "parent", graded_at: now() }));
-      if (okRows.length) must(await d().from("attempt_answers").insert(okRows));
+      if (okRows.length) {
+        must(await d().from("attempt_answers").insert(okRows));
+        await awardXp("correct_first", att.id, seoulToday(), okRows.length * 2); // 온라인 과제와 같은 기준(처음에 맞힌 문제당 2)
+      }
     }
     must(await d().from("attempts").update({ status: "graded", graded_at: now() }).eq("id", att.id));
     if (b.summary) must(await d().from("grading_notes").insert({ attempt_id: att.id, note: `총 ${b.summary.total ?? "?"}문제 중 ${b.summary.correct ?? "?"}개 정답${b.summary.memo ? ` · ${b.summary.memo}` : ""}` }));

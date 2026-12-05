@@ -97,6 +97,7 @@ export const child: Record<string, H> = {
   async "assignment.submit_online"(b) {
     const a = must(await d().from("assignments").select("id,subject,mode,question_ids").eq("id", req(b.assignment_id, "assignment_id")).single()) as any;
     if (a.mode !== "online") throw new HttpError(400, "온라인 과제가 아니에요");
+    if (a.subject === "math") throw new HttpError(400, "수학은 노트에 푼 풀이를 사진으로 찍어 내요");
     const answers: { question_id: string; answer: unknown; self_solved?: boolean }[] = req(b.answers, "answers");
     const prior = must(await d().from("attempts").select("id").eq("assignment_id", a.id).eq("kind", "first")) as any[];
     if (prior.length) throw new HttpError(409, "이미 제출한 과제예요. 틀린 문제는 오답 노트에서 다시 풀어요.");
@@ -129,6 +130,12 @@ export const child: Record<string, H> = {
     const photos: string[] = req(b.photos, "photos");
     if (!photos.length || photos.length > 12) throw new HttpError(400, "사진은 1~12장까지 올릴 수 있어요");
     const kind = b.wrong_item_id ? "retry" : "first";
+    if (kind === "first") {
+      // 이미 낸 과제: 채점 전이면 빠뜨린 사진을 같은 제출에 더하고, 채점이 끝났으면 막는다
+      const prior = must(await d().from("attempts").select("id,status").eq("assignment_id", a.id).eq("kind", "first").order("created_at", { ascending: false }).limit(1)) as any[];
+      if (prior.length && prior[0].status !== "submitted") throw new HttpError(409, "이미 채점이 끝난 과제예요. 틀린 문제는 오답 노트에서 다시 풀어요.");
+      if (prior.length) { await savePhotos(prior[0].id, photos); return { attempt_id: prior[0].id, added: true }; }
+    }
     const att = must(await d().from("attempts").insert({ assignment_id: a.id, wrong_item_id: b.wrong_item_id ?? null, kind, mode: "paper", status: "submitted", submitted_at: new Date().toISOString() }).select("id").single()) as any;
     await savePhotos(att.id, photos);
     await awardXp("assignment_submit", att.id);
@@ -185,8 +192,9 @@ export const child: Record<string, H> = {
     if (reviewDue) await setWrongStatus(w.id, "reviewing", "child", "누적 복습 시작");
     const kind = reviewDue || w.status === "reviewing" ? "review" : w.status === "remedial_needed" ? "remedial" : "retry";
     const qid = b.question_id && w.status === "remedial_needed" ? b.question_id : (w.retry_question_id ?? w.question_id);
-    const q = must(await d().from("questions").select("id,qtype,review_status").eq("id", qid).single()) as any;
+    const q = must(await d().from("questions").select("id,qtype,subject,review_status").eq("id", qid).single()) as any;
     assertChildCanSee(q);
+    if (q.subject === "math" && !b.photos?.length) throw new HttpError(400, "수학은 노트에 푼 풀이를 사진으로 찍어 내요");
     if (b.photos?.length || q.qtype === "paper") {
       const att = must(await d().from("attempts").insert({ wrong_item_id: w.id, kind, mode: "paper", status: "submitted", submitted_at: new Date().toISOString() }).select("id").single()) as any;
       if (b.photos?.length) await savePhotos(att.id, b.photos);
@@ -343,7 +351,7 @@ export async function savePhotos(attemptId: string, photos: string[]) {
     if (!m) throw new HttpError(400, "사진 형식이 올바르지 않아요");
     const bytes = Uint8Array.from(atob(m[3]), (c) => c.charCodeAt(0));
     if (bytes.length > 6_000_000) throw new HttpError(400, "사진이 너무 커요");
-    const path = `attempts/${attemptId}/${++n}.${m[2] === "jpeg" ? "jpg" : m[2]}`;
+    const path = `attempts/${attemptId}/${Date.now()}-${++n}.${m[2] === "jpeg" ? "jpg" : m[2]}`;
     const up = await d().storage.from("photos").upload(path, bytes, { contentType: m[1], upsert: true });
     if (up.error) throw new HttpError(500, up.error.message);
     must(await d().from("attempt_photos").insert({ attempt_id: attemptId, storage_path: path }));
