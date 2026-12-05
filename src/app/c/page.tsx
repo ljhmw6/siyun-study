@@ -57,7 +57,7 @@ function Today({ t, api, reload, setOpen, setTab, say }: Any) {
         {total > 0 && <div className="mt-5"><div className="mb-1.5 flex justify-between text-sm text-indigo-100"><span>오늘 할 일</span><span className="font-bold text-white">{doneN} / {total}</span></div><div className="h-3 overflow-hidden rounded-full bg-white/25"><div className="h-full rounded-full bg-white transition-all" style={{ width: `${Math.round((doneN / total) * 100)}%` }} /></div>{doneN === total && <p className="mt-2 font-bold">🎉 오늘 할 일을 다 했어요!</p>}</div>}
       </div>
       <div className="flex flex-col lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:grid-rows-[auto_auto_auto_1fr] lg:items-start lg:gap-x-8">
-      <section className="lg:col-start-1 lg:row-start-1">
+      <section className="lg:col-start-1 lg:row-span-4 lg:row-start-1">
       {!hasMood && <MoodCard api={api} reload={reload} />}
       <H>생활 루틴</H>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2">
@@ -70,17 +70,17 @@ function Today({ t, api, reload, setOpen, setTab, say }: Any) {
         ))}
       </div>
       </section>
-      <section className="lg:col-start-2 lg:row-span-4 lg:row-start-1">
+      <section className="lg:col-start-2 lg:row-start-1">
       <H>오늘 공부</H>
       <div className="grid gap-3">
         {study.map((i: Any) => <Item key={i.id} i={i} api={api} reload={reload} setOpen={setOpen} setTab={setTab} />)}
         {!study.length && <Empty icon="📅">오늘 공부 일정이 아직 없어요. 부모님께 일정을 만들어 달라고 해요.</Empty>}
       </div>
       </section>
-      <section className="lg:col-start-1 lg:row-start-2">
+      <section className="lg:col-start-2 lg:row-start-2">
       {t.english.length > 0 && (<>
         <H>영어 <span className="text-base font-medium text-slate-400">했으면 눌러요</span></H>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2">
           {t.english.map((e: Any) => (
             <button key={e.id} onClick={() => toggle("english.toggle", "activity_id", e.id, !e.done)} className={`flex min-h-16 items-center gap-3 rounded-3xl p-4 text-lg shadow-sm ring-1 transition ${e.done ? "bg-emerald-50 ring-emerald-200" : "bg-white ring-slate-100 active:scale-[0.98]"}`}>
               <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-bold ${e.done ? "bg-emerald-500 text-white" : "border-2 border-slate-300"}`}>{e.done ? "✓" : ""}</span><span className="text-xl">🔤</span><b>{e.name}</b>
@@ -89,7 +89,7 @@ function Today({ t, api, reload, setOpen, setTab, say }: Any) {
         </div>
       </>)}
       </section>
-      <section className="lg:col-start-1 lg:row-start-3">
+      <section className="lg:col-start-2 lg:row-start-3">
       <MoodEnd t={t} api={api} reload={reload} say={say} />
       </section>
       </div>
