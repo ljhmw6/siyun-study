@@ -231,13 +231,16 @@ function Work({ item, api, onFinish, onClose, say }: Any) {
   useEffect(() => { if (item.assignment_id) api("assignment.get", { id: item.assignment_id }).then(setA); }, [item, api]);
   // 과제가 있으면 제출한 뒤에만 '다 했어요'를 보여 준다
   const submitted = !item.assignment_id || (a?.attempts ?? []).some((t: Any) => t.status === "submitted" || t.status === "graded");
+  // 수학(사진 제출)은 제출하면 바로 오늘 공부 완료(따로 '다 했어요' 없음)
+  const mathMode = a?.assignment?.subject === "math" && a?.assignment?.mode === "online" && (a?.questions?.length ?? 0) > 0;
+  const finishMath = async () => { await api("item.complete", { id: item.id }); onClose(); };
   return (
     <div>
       <div className="mb-4 flex items-center gap-3"><span className={`flex h-14 w-14 items-center justify-center rounded-2xl text-3xl ${(SUBJECT_TONE[item.subject] ?? { bg: "bg-slate-50" }).bg}`}>{SUBJECT_ICON[item.subject ?? item.kind] ?? "📌"}</span><div><h2 className="text-2xl font-extrabold">{item.title}</h2>{item.detail && <p className="text-lg text-slate-600">{item.detail}</p>}</div></div>
       {item.assignment_id && !a && <Loading />}
-      {a && <Assignment a={a} api={api} say={say} reloadA={() => api("assignment.get", { id: item.assignment_id }).then(setA)} />}
+      {a && <Assignment a={a} api={api} say={say} onMathDone={finishMath} reloadA={() => api("assignment.get", { id: item.assignment_id }).then(setA)} />}
       {!item.assignment_id && <Card>공부할 교재와 범위는 위에 적혀 있어요. 다 했으면 아래 버튼을 눌러요.</Card>}
-      <div className="sticky bottom-20 mt-6 lg:bottom-4 flex items-center gap-2 rounded-3xl bg-white/90 p-2 shadow-lg ring-1 ring-slate-100 backdrop-blur">{submitted ? <Btn size="lg" className="flex-1" onClick={onFinish}>다 했어요 ✓</Btn> : <p className="flex-1 px-3 text-base text-slate-500">{a ? "제출하면 '다 했어요' 버튼이 나와요" : ""}</p>}<Btn kind="sub" size="lg" onClick={onClose}>나중에</Btn></div>
+      <div className="sticky bottom-20 mt-6 lg:bottom-4 flex items-center gap-2 rounded-3xl bg-white/90 p-2 shadow-lg ring-1 ring-slate-100 backdrop-blur">{mathMode ? <p className="flex-1 px-3 text-base text-slate-500">{submitted ? "제출 완료! 부모님이 채점해요" : "모든 문제 사진을 올리고 제출하면 끝나요"}</p> : submitted ? <Btn size="lg" className="flex-1" onClick={onFinish}>다 했어요 ✓</Btn> : <p className="flex-1 px-3 text-base text-slate-500">{a ? "제출하면 '다 했어요' 버튼이 나와요" : ""}</p>}<Btn kind="sub" size="lg" onClick={onClose}>나중에</Btn></div>
     </div>
   );
 }
@@ -282,7 +285,7 @@ function PhotoPicker({ photos, setPhotos }: Any) {
   );
 }
 
-function Assignment({ a, api, say, reloadA }: Any) {
+function Assignment({ a, api, say, reloadA, onMathDone }: Any) {
   const { assignment: as, questions, contents, results, material } = a;
   const submitted = a.attempts.length > 0;
   const [ans, setAns] = useState<Record<string, Any>>({});
@@ -291,7 +294,7 @@ function Assignment({ a, api, say, reloadA }: Any) {
   // 수학은 문제를 화면에서 보고, 노트에 식과 풀이를 써서 사진으로만 낸다(답 입력 없음)
   const photoMode = as.mode === "online" && as.subject === "math";
   const pendingPhotos = submitted && !results.length;
-  if (photoMode && questions.length > 0) return <MathSolve a={a} api={api} say={say} reloadA={reloadA} />;
+  if (photoMode && questions.length > 0) return <MathSolve a={a} api={api} say={say} reloadA={reloadA} onDone={onMathDone} />;
   return (
     <div>
       {photoMode && !submitted && questions.length > 0 && <Card className="mb-3 bg-indigo-50 text-lg">✏️ 노트에 문제 번호를 쓰고, <b>식과 풀이 과정</b>을 모두 적어요. 다 풀면 맨 아래에서 사진을 찍어 내요.</Card>}
@@ -330,7 +333,7 @@ function Assignment({ a, api, say, reloadA }: Any) {
 }
 
 // 수학: 한 번에 한 문제씩 보고, 문제마다 풀이 사진을 바로 올린다. 모든 문제에 사진이 있으면 제출
-function MathSolve({ a, api, say, reloadA }: Any) {
+function MathSolve({ a, api, say, reloadA, onDone }: Any) {
   const { questions, results } = a;
   const att = a.attempts[a.attempts.length - 1];
   const submitted = !!att && att.status !== "in_progress";
@@ -360,7 +363,7 @@ function MathSolve({ a, api, say, reloadA }: Any) {
   }
   async function submit() {
     setBusy(true);
-    try { await api("assignment.photos_submit", { assignment_id: a.assignment.id }); say("제출했어요! 부모님이 채점해요"); reloadA(); } catch (e: Any) { say(e?.message ?? "제출하지 못했어요"); } finally { setBusy(false); }
+    try { await api("assignment.photos_submit", { assignment_id: a.assignment.id }); say("제출했어요! 부모님이 채점해요"); if (onDone) await onDone(); else reloadA(); } catch (e: Any) { say(e?.message ?? "제출하지 못했어요"); } finally { setBusy(false); }
   }
   const btn = "flex min-h-16 flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl text-lg font-bold";
   const go = (n: number) => { setIdx(Math.max(0, Math.min(questions.length - 1, n))); if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" }); };
