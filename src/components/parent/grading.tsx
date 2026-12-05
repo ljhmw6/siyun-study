@@ -24,6 +24,7 @@ function Attempt({ a, photos, api, say, reload }: P & { a: Any; photos: Any[]; r
   const isPaperFirst = a.mode === "paper" && a.kind === "first";
   const [wrong, setWrong] = useState<{ page: string; number: string; note: string }[]>([]);
   const [sum, setSum] = useState({ total: "", correct: "", memo: "" });
+  const [picked, setPicked] = useState<string[]>([]);
   const kindLabel = { first: "처음 풀이", retry: "재풀이", remedial: "보충 문제", review: "누적 복습" }[a.kind as string];
   return (
     <Card className="mt-3">
@@ -32,11 +33,15 @@ function Attempt({ a, photos, api, say, reload }: P & { a: Any; photos: Any[]; r
       {photos.length > 0 && <div className="mt-2 flex flex-wrap gap-2">{photos.map((p, i) => p.url && <a key={i} href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt="풀이 사진" className="h-48 rounded-lg ring-1 ring-slate-300" /></a>)}</div>}
       {isPaperFirst ? (
         <div className="mt-3">
-          <p className="mb-1 font-semibold">틀린 문제만 적어요 (맞은 건 안 적어도 돼요)</p>
+          {a.assignment?.questions?.length > 0 && <>
+            <p className="mb-1 font-semibold">틀린 문제를 눌러요 (나머지는 맞음으로 기록돼요)</p>
+            <div className="mb-3 flex flex-wrap gap-2">{a.assignment.questions.map((qq: Any) => { const on = picked.includes(qq.id); return <button key={qq.id} onClick={() => setPicked(on ? picked.filter((x) => x !== qq.id) : [...picked, qq.id])} className={`rounded-lg px-3 py-2 text-base ring-1 ${on ? "bg-rose-500 text-white ring-rose-500" : "bg-white ring-slate-300"}`}>p.{qq.page} {qq.number}</button>; })}</div>
+          </>}
+          <p className="mb-1 font-semibold">{a.assignment?.questions?.length ? "목록에 없는 문제를 틀렸으면 적어요" : "틀린 문제만 적어요 (맞은 건 안 적어도 돼요)"}</p>
           {wrong.map((w, i) => <div key={i} className="mb-2 flex gap-2"><input className={inputCls + " w-24"} placeholder="쪽" value={w.page} onChange={(e) => setWrong(wrong.map((x, j) => j === i ? { ...x, page: e.target.value } : x))} /><input className={inputCls + " w-28"} placeholder="번호" value={w.number} onChange={(e) => setWrong(wrong.map((x, j) => j === i ? { ...x, number: e.target.value } : x))} /><input className={inputCls} placeholder="메모(나만 봐요)" value={w.note} onChange={(e) => setWrong(wrong.map((x, j) => j === i ? { ...x, note: e.target.value } : x))} /><Btn kind="ghost" onClick={() => setWrong(wrong.filter((_, j) => j !== i))}>×</Btn></div>)}
           <Btn kind="sub" onClick={() => setWrong([...wrong, { page: "", number: "", note: "" }])}>＋ 틀린 문제 추가</Btn>
           <div className="mt-3 flex gap-2"><input className={inputCls + " w-28"} placeholder="총 문제 수" value={sum.total} onChange={(e) => setSum({ ...sum, total: e.target.value })} /><input className={inputCls + " w-28"} placeholder="맞은 수" value={sum.correct} onChange={(e) => setSum({ ...sum, correct: e.target.value })} /><input className={inputCls} placeholder="총평 메모" value={sum.memo} onChange={(e) => setSum({ ...sum, memo: e.target.value })} /></div>
-          <div className="mt-3"><Btn onClick={async () => { const r = await api("grading.paper", { attempt_id: a.id, subject: a.assignment?.subject, wrong: wrong.filter((w) => w.number).map((w) => ({ page: w.page ? Number(w.page) : undefined, number: w.number, note: w.note || undefined })), summary: sum }); say(`채점 완료, 오답 ${r.wrong_items.length}개를 시윤이에게 보여요`); reload(); }}>채점 완료</Btn></div>
+          <div className="mt-3"><Btn onClick={async () => { const r = await api("grading.paper", { attempt_id: a.id, subject: a.assignment?.subject, wrong: [...picked.map((id) => ({ question_id: id })), ...wrong.filter((w) => w.number).map((w) => ({ page: w.page ? Number(w.page) : undefined, number: w.number, note: w.note || undefined }))], summary: sum }); say(`채점 완료, 오답 ${r.wrong_items.length}개를 시윤이에게 보여요`); reload(); }}>채점 완료</Btn></div>
         </div>
       ) : (
         <div className="mt-3 grid gap-3">{a.answers.filter((x: Any) => x.final_correct === null).map((x: Any) => <Answer key={x.id} x={x} a={a} api={api} say={say} reload={reload} />)}</div>

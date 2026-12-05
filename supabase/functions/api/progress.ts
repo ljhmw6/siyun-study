@@ -8,16 +8,65 @@ async function rules() {
   return { advance_accuracy: 80, hold_accuracy: 60, min_answers: 8, overdue_days: 2, repeat_wrong_concept: 3, postpone_days: 2, ...(r?.value ?? {}) };
 }
 
+// 이미 시작한 진도 계획의 단원들(계획 순서대로). 늦어진 단원도 이어서 하도록 시작일만 본다
+async function planUnitIds(subject: string, date: string) {
+  const plans = must(await d().from("progress_plans").select("unit_ids,seq").eq("subject", subject).lte("start_date", date).order("seq")) as any[];
+  return [...new Set(plans.flatMap((p) => p.unit_ids as string[]))];
+}
+async function doneUnits(ids: string[]) {
+  if (!ids.length) return new Set<string>();
+  const prog = must(await d().from("unit_progress").select("unit_id,status").in("unit_id", ids).eq("stage", "unit")) as any[];
+  return new Set(prog.filter((p) => p.status === "done" || p.status === "skipped").map((p) => p.unit_id));
+}
+
 // 진도 계획 안에서 아직 끝나지 않은 첫 단원
 export async function currentUnit(subject: string, date: string) {
-  const plans = must(await d().from("progress_plans").select("*").eq("subject", subject).lte("start_date", date).gte("end_date", date).order("seq")) as any[];
-  const unitIds: string[] = plans.flatMap((p) => p.unit_ids);
-  if (!unitIds.length) return null;
-  const prog = must(await d().from("unit_progress").select("unit_id,status").in("unit_id", unitIds).eq("stage", "unit")) as any[];
-  const doneSet = new Set(prog.filter((p) => p.status === "done" || p.status === "skipped").map((p) => p.unit_id));
-  const next = unitIds.find((id) => !doneSet.has(id));
+  const unitIds = await planUnitIds(subject, date);
+  const done = await doneUnits(unitIds);
+  const next = unitIds.find((id) => !done.has(id));
   if (!next) return null;
   return must(await d().from("units").select("id,subject,title,code,grade,semester,material_id,page_from,page_to").eq("id", next).single()) as any;
+}
+
+// 과제에 이미 들어간 문제(같은 문제를 두 번 배정하지 않기 위해)
+async function usedQuestions(subject: string) {
+  const rows = must(await d().from("assignments").select("question_ids").eq("subject", subject)) as any[];
+  return new Set(rows.flatMap((r) => r.question_ids as string[]));
+}
+
+// 하루치 문제 고르기: 단원 순서대로, 아직 배정 안 된 승인 문제(종이 문제는 핵심 문제만)를 per_day개
+async function nextBatch(subject: string, date: string, perDay: number, used: Set<string>) {
+  const unitIds = await planUnitIds(subject, date);
+  const done = await doneUnits(unitIds);
+  for (const uid of unitIds) {
+    if (done.has(uid)) continue;
+    const qs = must(await d().from("questions").select("id,qtype,core,page,number,seq,material_id").eq("unit_id", uid).eq("review_status", "approved").is("similar_of", null).order("seq", { nullsFirst: false }).order("page").order("created_at")) as any[];
+    const pool = qs.filter((q) => q.qtype !== "paper" || q.core);
+    const unit = must(await d().from("units").select("id,title,material_id,page_from,page_to").eq("id", uid).single()) as any;
+    if (!pool.length) return { unit, questions: [] as any[], missing: true };
+    const left = pool.filter((q) => !used.has(q.id));
+    if (!left.length) continue; // 이 단원 문제는 다 배정됨 → 다음 단원
+    return { unit, questions: left.slice(0, perDay), missing: false };
+  }
+  return null;
+}
+
+function pageSummary(qs: any[]) {
+  const byPage = new Map<number, string[]>();
+  for (const q of qs) { const k = q.page ?? 0; byPage.set(k, [...(byPage.get(k) ?? []), q.number]); }
+  return [...byPage.entries()].map(([p, ns]) => `p.${p} ${ns.join("·")}`).join(" / ");
+}
+
+// 규칙으로 만든 계획 상태 일정과 그 자동 과제를 지운다(제출이 있는 과제는 남김)
+async function clearRuleItems(date: string) {
+  const items = must(await d().from("schedule_items").select("id,assignment_id").eq("date", date).eq("source", "rule").eq("status", "planned")) as any[];
+  if (!items.length) return;
+  must(await d().from("schedule_items").delete().in("id", items.map((i) => i.id)));
+  const aids = items.map((i) => i.assignment_id).filter(Boolean);
+  if (!aids.length) return;
+  const tried = new Set((must(await d().from("attempts").select("assignment_id").in("assignment_id", aids)) as any[]).map((a) => a.assignment_id));
+  const del = aids.filter((id) => !tried.has(id));
+  if (del.length) must(await d().from("assignments").delete().in("id", del).eq("auto", true));
 }
 
 // from~to 날짜에 규칙으로 일정 만들기. 규칙으로 만든 '계획' 상태 항목만 다시 만든다(부모가 넣은 항목, 진행된 항목은 유지)
@@ -26,10 +75,11 @@ export async function generateSchedule(from: string, to: string) {
   const settings = must(await d().from("subject_settings").select("*").eq("active", true)) as any[];
   const subjects = must(await d().from("subjects").select("code,name,mode,seq").order("seq")) as any[];
   const eng = must(await d().from("english_activities").select("*").eq("active", true).order("seq")) as any[];
+  for (let date = from; date <= to; date = addDays(date, 1)) await clearRuleItems(date);
+  const used: Record<string, Set<string>> = {};
   let created = 0;
   for (let date = from; date <= to; date = addDays(date, 1)) {
     const wd = weekday(date);
-    must(await d().from("schedule_items").delete().eq("date", date).eq("source", "rule").eq("status", "planned"));
     const keep = must(await d().from("schedule_items").select("kind,subject,english_activity_id").eq("date", date)) as any[];
     const rows: any[] = [];
     let seq = 10;
@@ -41,9 +91,19 @@ export async function generateSchedule(from: string, to: string) {
         rows.push({ date, kind: "arith", subject: "arith", title: "기초연산 훈련", detail: st.amount ?? null, minutes: st.minutes ?? 10, seq: seq++, source: "rule" });
         continue;
       }
-      const u = await currentUnit(s.code, date);
-      const detail = u ? `${u.title}${u.page_from ? ` (p.${u.page_from}${u.page_to ? `~${u.page_to}` : ""})` : ""}${st.amount ? ` · ${st.amount}` : ""}` : (st.amount ?? "진도 계획을 먼저 정해 주세요");
-      rows.push({ date, kind: "study", subject: s.code, title: `${s.name} 공부`, detail, minutes: st.minutes ?? null, unit_id: u?.id ?? null, seq: seq++, source: "rule" });
+      used[s.code] ??= await usedQuestions(s.code);
+      const perDay = Math.max(1, Number(st.config?.per_day ?? 6));
+      const b = await nextBatch(s.code, date, perDay, used[s.code]);
+      if (!b) { rows.push({ date, kind: "study", subject: s.code, title: `${s.name} 공부`, detail: "진도 계획을 먼저 정해 주세요", minutes: st.minutes ?? null, seq: seq++, source: "rule" }); continue; }
+      if (b.missing) {
+        rows.push({ date, kind: "study", subject: s.code, title: `${s.name} 공부`, detail: `${b.unit.title} · 문제 준비 중${b.unit.page_from ? ` (p.${b.unit.page_from}~${b.unit.page_to ?? ""})` : ""}`, minutes: st.minutes ?? null, unit_id: b.unit.id, seq: seq++, source: "rule" });
+        continue;
+      }
+      const paper = b.questions.every((q: any) => q.qtype === "paper");
+      const detail = paper ? pageSummary(b.questions) : `${b.questions.length}문제`;
+      const a = must(await d().from("assignments").insert({ subject: s.code, unit_id: b.unit.id, title: `${s.name} · ${b.unit.title}`, mode: paper ? "paper" : "online", question_ids: b.questions.map((q: any) => q.id), material_id: b.questions[0].material_id ?? b.unit.material_id ?? null, pages: paper ? detail : null, due_date: date, auto: true }).select("id").single()) as any;
+      for (const q of b.questions) used[s.code].add(q.id);
+      rows.push({ date, kind: "study", subject: s.code, title: `${s.name} · ${b.unit.title}`, detail, minutes: st.minutes ?? null, unit_id: b.unit.id, assignment_id: a.id, seq: seq++, source: "rule" });
     }
     for (const a of eng) {
       if (!a.days.includes(wd) || keep.some((k) => k.english_activity_id === a.id)) continue;
@@ -120,16 +180,30 @@ export async function applyProposal(id: string, action: "approve" | "reject", pa
     const days = Number(prm.days ?? 2);
     for (let i = 1; i <= days; i++) {
       const date = addDays(today, i);
-      must(await d().from("schedule_items").update({ title: "보충 학습", detail: `${p.metrics?.unit ?? ""} 보충 · 오답과 같은 개념 다시 보기` }).eq("date", date).eq("subject", p.subject).eq("kind", "study").eq("status", "planned"));
+      const its = must(await d().from("schedule_items").select("id,assignment_id").eq("date", date).eq("subject", p.subject).eq("kind", "study").eq("status", "planned")) as any[];
+      for (const it of its) {
+        must(await d().from("schedule_items").update({ title: "보충 학습", detail: `${p.metrics?.unit ?? ""} 보충 · 오답과 같은 개념 다시 보기`, assignment_id: null }).eq("id", it.id));
+        if (it.assignment_id) must(await d().from("assignments").delete().eq("id", it.assignment_id).eq("auto", true));
+      }
     }
+    // 보충 뒤 일정은 남은 문제로 다시 채운다
+    await generateSchedule(addDays(today, days + 1), addDays(today, 14));
   } else if (p.kind === "postpone" || p.kind === "reduce") {
     const days = Number(prm.days ?? 2);
-    const items = must(await d().from("schedule_items").select("id,date").eq("subject", p.subject).eq("kind", "study").in("status", ["planned"]).gte("date", today)) as any[];
-    for (const it of items) must(await d().from("schedule_items").update({ date: addDays(it.date, days) }).eq("id", it.id));
-    const overdue = must(await d().from("schedule_items").select("id").eq("subject", p.subject).eq("kind", "study").in("status", ["planned", "in_progress"]).lt("date", today)) as any[];
-    for (const it of overdue) must(await d().from("schedule_items").update({ status: "skipped" }).eq("id", it.id));
-    const plans = must(await d().from("progress_plans").select("id,end_date").eq("subject", p.subject).gte("end_date", today)) as any[];
-    for (const pl of plans) must(await d().from("progress_plans").update({ end_date: addDays(pl.end_date, days) }).eq("id", pl.id));
+    // 밀린 공부는 '건너뜀'으로 닫고, 손대지 않은 자동 과제는 풀어서 문제를 다시 배정할 수 있게 한다
+    const overdue = must(await d().from("schedule_items").select("id,assignment_id").eq("subject", p.subject).eq("kind", "study").in("status", ["planned", "in_progress"]).lt("date", today)) as any[];
+    for (const it of overdue) {
+      must(await d().from("schedule_items").update({ status: "skipped", assignment_id: null }).eq("id", it.id));
+      if (it.assignment_id) {
+        const tried = must(await d().from("attempts").select("id").eq("assignment_id", it.assignment_id).limit(1)) as any[];
+        if (!tried.length) must(await d().from("assignments").delete().eq("id", it.assignment_id).eq("auto", true));
+      }
+    }
+    // 진행 중인 계획은 끝나는 날만, 아직 시작 전인 계획은 시작일도 함께 미뤄 기간이 겹치지 않게 한다
+    const plans = must(await d().from("progress_plans").select("id,start_date,end_date").eq("subject", p.subject).gte("end_date", today)) as any[];
+    for (const pl of plans) must(await d().from("progress_plans").update({ start_date: pl.start_date > today ? addDays(pl.start_date, days) : pl.start_date, end_date: addDays(pl.end_date, days) }).eq("id", pl.id));
+    // 오늘부터 남은 문제로 일정을 다시 채운다(밀린 만큼 뒤로 밀림)
+    await generateSchedule(today, addDays(today, 14));
   }
   must(await d().from("progress_proposals").update({ status: params ? "edited" : "approved", params: prm, parent_note: note ?? null, decided_at: new Date().toISOString() }).eq("id", id));
   return { ok: true };

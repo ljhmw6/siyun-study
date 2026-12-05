@@ -152,6 +152,10 @@ export const parent: Record<string, H> = {
     const qs = qids.length ? must(await d().from("questions").select("*, question_keys(*)").in("id", qids)) as any[] : [];
     const asg = [...new Set(atts.map((a) => a.assignment_id).filter(Boolean))];
     const assignments = asg.length ? must(await d().from("assignments").select("*").in("id", asg)) as any[] : [];
+    // 종이 과제는 배정된 핵심 문제 목록을 함께 보내 부모가 틀린 번호를 눌러 고를 수 있게 한다
+    const aqIds = [...new Set(assignments.flatMap((x) => x.question_ids ?? []))];
+    const aqs = aqIds.length ? must(await d().from("questions").select("id,page,number,stage").in("id", aqIds)) as any[] : [];
+    for (const x of assignments) x.questions = (x.question_ids ?? []).map((id: string) => aqs.find((q) => q.id === id)).filter(Boolean);
     const aiOut = ids.length ? must(await d().from("ai_outputs").select("*").in("feature", ["photo_assist", "essay_assist"]).order("created_at", { ascending: false }).limit(200)) as any[] : [];
     return {
       attempts: atts.map((a) => ({
@@ -192,19 +196,34 @@ export const parent: Record<string, H> = {
   // 종이 문제 첫 제출 채점: 틀린 번호만 입력하면 교재 문제로 등록하고 오답을 연다
   async "grading.paper"(b) {
     const att = must(await d().from("attempts").select("*").eq("id", req(b.attempt_id, "attempt_id")).single()) as any;
+    if (att.status === "graded") throw new HttpError(409, "이미 채점한 제출이에요");
     const a = att.assignment_id ? must(await d().from("assignments").select("*").eq("id", att.assignment_id).single()) as any : null;
-    const wrong: { page?: number; number: string; note?: string }[] = b.wrong ?? [];
+    const wrong: { question_id?: string; page?: number; number?: string; note?: string }[] = b.wrong ?? [];
     const created: string[] = [];
     for (const w of wrong) {
-      let q = must(await d().from("questions").select("id").eq("material_id", a?.material_id ?? null).eq("page", w.page ?? null).eq("number", String(w.number)).maybeSingle()) as any;
+      let q: any = null;
+      if (w.question_id) q = must(await d().from("questions").select("id").eq("id", w.question_id).maybeSingle());
+      else {
+        if (!w.number) continue;
+        let f = d().from("questions").select("id").eq("number", String(w.number));
+        f = a?.material_id ? f.eq("material_id", a.material_id) : f.is("material_id", null);
+        f = w.page ? f.eq("page", w.page) : f.is("page", null);
+        q = must(await f.limit(1).maybeSingle());
+      }
       if (!q) {
-        q = must(await d().from("questions").insert({ subject: a?.subject ?? req(b.subject, "subject"), unit_id: a?.unit_id ?? null, stage: a?.stage ?? "basic", qtype: "paper", prompt: `${w.page ? `p.${w.page} ` : ""}${w.number}번`, origin: "textbook", material_id: a?.material_id ?? null, page: w.page ?? null, number: String(w.number), review_status: "approved" }).select("id").single());
+        q = must(await d().from("questions").insert({ subject: a?.subject ?? req(b.subject, "subject"), unit_id: a?.unit_id ?? null, stage: a?.stage ?? "basic", qtype: "paper", prompt: `${w.page ? `p.${w.page} ` : ""}${w.number ?? "?"}번`, origin: "textbook", material_id: a?.material_id ?? null, page: w.page ?? null, number: String(w.number), review_status: "approved" }).select("id").single());
         must(await d().from("question_keys").insert({ question_id: q.id, auto_gradable: false }));
       }
       const aa = must(await d().from("attempt_answers").insert({ attempt_id: att.id, question_id: q.id, final_correct: false, graded_by: "parent", graded_at: now() }).select("id").single()) as any;
       const wid = await openWrong(q.id, a?.subject ?? b.subject, aa.id, "wrong_confirmed");
       if (w.note) must(await d().from("grading_notes").insert({ attempt_id: att.id, attempt_answer_id: aa.id, note: w.note }));
       created.push(wid);
+    }
+    // 과제에 들어 있던 나머지 문제는 정답으로 기록(정답률·진도 판단에 쓰임)
+    if (a?.question_ids?.length && att.kind === "first") {
+      const wrongQ = new Set((must(await d().from("attempt_answers").select("question_id").eq("attempt_id", att.id).eq("final_correct", false)) as any[]).map((x) => x.question_id));
+      const okRows = (a.question_ids as string[]).filter((qid) => !wrongQ.has(qid)).map((qid) => ({ attempt_id: att.id, question_id: qid, final_correct: true, graded_by: "parent", graded_at: now() }));
+      if (okRows.length) must(await d().from("attempt_answers").insert(okRows));
     }
     must(await d().from("attempts").update({ status: "graded", graded_at: now() }).eq("id", att.id));
     if (b.summary) must(await d().from("grading_notes").insert({ attempt_id: att.id, note: `총 ${b.summary.total ?? "?"}문제 중 ${b.summary.correct ?? "?"}개 정답${b.summary.memo ? ` · ${b.summary.memo}` : ""}` }));
