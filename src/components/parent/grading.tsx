@@ -72,7 +72,7 @@ function Attempt({ a, photos, api, say, reload }: P & { a: Any; photos: Any[]; r
         <div className="mt-3 grid gap-3">{a.answers.filter((x: Any) => x.final_correct === null).map((x: Any) => <Answer key={x.id} x={x} a={a} api={api} say={say} reload={reload} />)}</div>
       )}
       <div className="mt-3 flex gap-2 border-t pt-3"><span className="self-center text-slate-500">AI 도움:</span><Btn kind="ghost" onClick={async () => { await api("ai.request", { feature: a.mode === "paper" ? "photo_assist" : "essay_assist", target: a.mode === "paper" ? { attempt_id: a.id } : { attempt_answer_id: (a.answers.find((x: Any) => x.final_correct === null) ?? a.answers[0])?.id, attempt_id: a.id } }); say("요청을 올렸어요. Claude Code가 처리하면 아래에 나타나요"); reload(); }}>{a.mode === "paper" ? "사진 판독 요청" : "서술형 의견 요청"}</Btn></div>
-      {a.ai.map((o: Any) => <AiBox key={o.id} o={o} api={api} say={say} reload={reload} />)}
+      {a.ai.filter((o: Any) => o.status === "pending").map((o: Any) => <AiBox key={o.id} o={o} api={api} say={say} reload={reload} />)}
     </Card>
   );
 }
