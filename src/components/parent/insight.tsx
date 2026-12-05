@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { Btn, Card, H, Pill } from "../ui";
+import { Btn, Card, H, Pill, Segmented, Loading } from "../ui";
 import { CAUSE_LABEL, STATUS_LABEL } from "@/lib/api";
 
 type Any = any;
@@ -12,11 +12,11 @@ export function Insight({ api }: P) {
   const [s, setS] = useState<Any>(null), [c, setC] = useState<Any>(null), [r, setR] = useState<Any>(null), [ef, setEf] = useState<Any[]>([]);
   const load = useCallback(async () => { setS(await api("stats")); setC(await api("compare")); setR(await api("reflect.view")); setEf(await api("ef.list")); }, [api]);
   useEffect(() => { load(); }, [load]);
-  if (!s) return <p>불러오는 중…</p>;
+  if (!s) return <Loading />;
   const bar = (v: number | null) => <div className="h-3 w-40 rounded bg-slate-200"><div className="h-3 rounded bg-indigo-500" style={{ width: `${v ?? 0}%` }} /></div>;
   return (
     <>
-      <div className="mb-3 flex flex-wrap gap-2">{[["stats", "학습·오답 통계"], ["ef", "실행기능"], ["meta", "성찰·자기평가 비교"]].map(([k, l]) => <Btn key={k} kind={sub === k ? "main" : "sub"} onClick={() => setSub(k)}>{l}</Btn>)}</div>
+      <Segmented items={[["stats", "학습·오답 통계"], ["ef", "실행기능"], ["meta", "성찰·자기평가 비교"]] as [string, string][]} active={sub} onChange={setSub} />
       <p className="mb-2 text-sm text-slate-500">{s.from} ~ {s.to} · 시윤이의 능력을 점수로 매기는 용도가 아니라 지켜보는 용도예요.</p>
       {sub === "stats" && (<>
         <H>과목별</H>

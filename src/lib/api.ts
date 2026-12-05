@@ -42,3 +42,16 @@ export const STATUS_LABEL: Record<string, string> = {
   grading: "채점 대기", wrong_confirmed: "오답 확인", retry_waiting: "재풀이 대기", retry_submitted: "재풀이 제출",
   remedial_needed: "보충 학습 필요", resolved: "해결 확인", reviewing: "누적 복습", retained: "복습 통과",
 };
+export const SUBJECT_ICON: Record<string, string> = { math: "🔢", arith: "➗", science: "🔬", social: "🌏", vocab: "📝", english: "🔤", wrong_review: "🔁", reflection: "💭", checkin: "✅", prep: "🎒" };
+// 과목별 색(아이 화면 카드 왼쪽 띠·아이콘 배경)
+export const SUBJECT_TONE: Record<string, { bar: string; bg: string; text: string }> = {
+  math: { bar: "bg-indigo-500", bg: "bg-indigo-50", text: "text-indigo-700" },
+  arith: { bar: "bg-violet-500", bg: "bg-violet-50", text: "text-violet-700" },
+  science: { bar: "bg-emerald-500", bg: "bg-emerald-50", text: "text-emerald-700" },
+  social: { bar: "bg-amber-500", bg: "bg-amber-50", text: "text-amber-700" },
+  vocab: { bar: "bg-sky-500", bg: "bg-sky-50", text: "text-sky-700" },
+  english: { bar: "bg-rose-400", bg: "bg-rose-50", text: "text-rose-700" },
+};
+export const ITEM_STATUS: Record<string, string> = { planned: "예정", in_progress: "하는 중", done: "끝", skipped: "건너뜀" };
+export const STAGE_LABEL: Record<string, string> = { diagnostic: "진단", prereq: "선수", concept_check: "개념 확인", basic: "기본", applied: "응용", advanced: "심화", top: "최상위", descriptive: "서술형", unit_eval: "단원 평가", review: "복습", remedial: "보충", similar: "유사" };
+export const QTYPE_LABEL: Record<string, string> = { mc: "객관식", short: "단답", choice: "고르기", sentence: "문장", essay: "서술", data: "자료 해석", steps: "단계", classify: "분류", paper: "교재(종이)" };

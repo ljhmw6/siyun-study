@@ -1,8 +1,8 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { Btn, Card, Field, H, inputCls, Pill } from "../ui";
+import { Btn, Card, Field, H, inputCls, Pill, Segmented, overlayCls, sheetCls, Empty, fmtDate } from "../ui";
 import { Crud } from "../crud";
-import { SUBJECT_LABEL } from "@/lib/api";
+import { ITEM_STATUS, SUBJECT_ICON, SUBJECT_LABEL } from "@/lib/api";
 
 type Any = any;
 type P = { api: (op: string, a?: Any) => Promise<Any>; say: (m: string) => void };
@@ -12,7 +12,7 @@ export function Plan({ api, say }: P) {
   const [sub, setSub] = useState("sched");
   return (
     <>
-      <div className="mb-3 flex flex-wrap gap-2">{[["sched", "일정"], ["prog", "진도 계획"], ["rules", "자동 제안 기준"], ["set", "과목별 빈도·양"]].map(([k, l]) => <Btn key={k} kind={sub === k ? "main" : "sub"} onClick={() => setSub(k)}>{l}</Btn>)}</div>
+      <Segmented items={[["sched", "일정"], ["prog", "진도 계획"], ["rules", "자동 제안 기준"], ["set", "과목별 빈도·양"]] as [string, string][]} active={sub} onChange={setSub} />
       {sub === "sched" && <Schedule api={api} say={say} />}
       {sub === "prog" && <Progress api={api} say={say} />}
       {sub === "rules" && <Rules api={api} say={say} />}
@@ -32,11 +32,11 @@ function Schedule({ api, say }: P) {
   const days = [...new Set(items.map((i) => i.date))];
   return (
     <>
-      <div className="mb-2 flex flex-wrap items-center gap-2"><input type="date" className={inputCls + " max-w-xs"} value={from} onChange={(e) => setFrom(e.target.value)} /><span>~ {to}</span>
+      <div className="mb-2 flex flex-wrap items-center gap-2"><input type="date" className={inputCls + " max-w-xs"} value={from} onChange={(e) => setFrom(e.target.value)} /><span className="text-slate-500">~ {fmtDate(to)}</span>
         <Btn kind="sub" onClick={async () => { const r = await api("schedule.generate", { from, to }); say(`규칙으로 ${r.created}개 만들었어요(직접 넣은 건 그대로)`); load(); }}>이 주 일정 만들기</Btn><Btn kind="sub" onClick={() => setAdd({ date: from, kind: "study", subject: "math", title: "", seq: 50, source: "parent" })}>＋ 직접 추가</Btn></div>
       <p className="mb-2 text-sm text-slate-500">규칙으로 만든 일정은 과목별 빈도·양 설정과 진도 계획을 따라요. 시윤이는 여기 있는 것만 봐요.</p>
-      {days.map((d) => <div key={d}><H>{d}</H>{items.filter((i) => i.date === d).map((i) => <Card key={i.id} className="mb-1 flex items-center gap-2"><span className="flex-1"><b>{i.title}</b> <span className="text-slate-500">{i.detail}</span></span><Pill tone={i.source === "parent" ? "indigo" : "slate"}>{i.source === "parent" ? "직접" : "규칙"}</Pill><Pill tone={i.status === "done" ? "green" : "slate"}>{i.status}</Pill><Btn kind="ghost" onClick={() => setAdd(i)}>수정</Btn><Btn kind="ghost" onClick={async () => { await api("crud.delete", { table: "schedule_items", id: i.id }); load(); }}>삭제</Btn></Card>)}</div>)}
-      {!items.length && <Card>이 기간에 일정이 없어요. 진도 계획을 만든 뒤 "이 주 일정 만들기"를 눌러요.</Card>}
+      {days.map((d) => <div key={d}><H>{fmtDate(d)}</H><div className="grid gap-2">{items.filter((i) => i.date === d).map((i) => <Card key={i.id} className="flex flex-wrap items-center gap-2 p-4"><span className="text-xl">{SUBJECT_ICON[i.subject ?? i.kind] ?? "📌"}</span><span className="min-w-0 flex-1"><b>{i.title}</b>{i.detail && <span className="block text-sm text-slate-500">{i.detail}</span>}</span><Pill tone={i.source === "parent" ? "indigo" : "slate"}>{i.source === "parent" ? "직접" : "규칙"}</Pill><Pill tone={i.status === "done" ? "green" : "slate"}>{ITEM_STATUS[i.status] ?? i.status}</Pill><Btn kind="ghost" onClick={() => setAdd(i)}>수정</Btn><Btn kind="ghost" onClick={async () => { await api("crud.delete", { table: "schedule_items", id: i.id }); load(); }}>삭제</Btn></Card>)}</div></div>)}
+      {!items.length && <Empty icon="🗓️">이 기간에 일정이 없어요. 진도 계획을 만든 뒤 &quot;이 주 일정 만들기&quot;를 눌러요.</Empty>}
       {add && <Edit title="일정" row={add} setRow={setAdd} fields={[["date", "날짜", "date"], ["kind", "종류(study/english/checkin/reflection/wrong_review/arith/prep)"], ["subject", "과목 코드"], ["title", "제목"], ["detail", "내용"], ["minutes", "분", "number"], ["start_time", "시작 시간", "time"], ["assignment_id", "과제 ID(있으면)"], ["seq", "순서", "number"]]} onSave={async (r: Any) => { await api("crud.save", { table: "schedule_items", row: { ...r, source: r.source ?? "parent" } }); setAdd(null); load(); }} />}
     </>
   );
@@ -45,7 +45,7 @@ function Schedule({ api, say }: P) {
 export function Edit({ title, row, setRow, fields, onSave }: Any) {
   const [err, setErr] = useState<string | null>(null);
   return (
-    <div className="fixed inset-0 z-40 overflow-y-auto bg-black/40 p-4"><div className="mx-auto max-w-xl rounded-2xl bg-white p-4">
+    <div className={overlayCls}><div className={sheetCls + " max-w-xl"}>
       <h3 className="mb-3 text-lg font-bold">{title}</h3>
       {fields.map(([k, label, type]: string[]) => <Field key={k} label={label}><input className={inputCls} type={type ?? "text"} value={row[k] ?? ""} onChange={(e) => setRow({ ...row, [k]: type === "number" ? (e.target.value === "" ? null : Number(e.target.value)) : e.target.value || null })} /></Field>)}
       {err && <p className="text-rose-700">{err}</p>}

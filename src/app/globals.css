@@ -1,4 +1,10 @@
 @import "tailwindcss";
-html { font-size: 17px; }
-body { background: #f1f5f9; color: #0f172a; font-family: system-ui, "Noto Sans KR", "Apple SD Gothic Neo", sans-serif; }
+html { font-size: 17px; -webkit-tap-highlight-color: transparent; }
+body {
+  background: linear-gradient(180deg, #eef2ff 0%, #f8fafc 260px, #f8fafc 100%);
+  color: #0f172a;
+  font-family: "Pretendard Variable", Pretendard, system-ui, "Noto Sans KR", "Apple SD Gothic Neo", sans-serif;
+  word-break: keep-all;
+}
 input, textarea, select, button { font: inherit; }
+button { touch-action: manipulation; }

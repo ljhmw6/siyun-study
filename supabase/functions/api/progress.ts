@@ -70,11 +70,31 @@ async function clearRuleItems(date: string) {
 }
 
 // from~to 날짜에 규칙으로 일정 만들기. 규칙으로 만든 '계획' 상태 항목만 다시 만든다(부모가 넣은 항목, 진행된 항목은 유지)
+// 동시에 두 번 실행되면(버튼 연타 등) 같은 날 일정이 두 벌 생기므로 잠금을 건다.
+const LOCK = "schedule_lock";
+async function takeLock(): Promise<void> {
+  const ins = await d().from("app_settings").insert({ key: LOCK, value: { at: new Date().toISOString() } });
+  if (!ins.error) return;
+  const cur = must(await d().from("app_settings").select("updated_at").eq("key", LOCK).maybeSingle()) as any;
+  if (cur && Date.now() - new Date(cur.updated_at).getTime() < 120_000) throw new HttpError(409, "일정을 만드는 중이에요. 잠시 뒤에 다시 확인해 주세요");
+  // 2분 넘게 남은 잠금은 비정상 종료로 보고 넘겨받는다(동시에 넘겨받기는 updated_at 비교로 한 명만)
+  const q = d().from("app_settings").update({ value: { at: new Date().toISOString() }, updated_at: new Date().toISOString() }).eq("key", LOCK);
+  const got = must(await (cur ? q.eq("updated_at", cur.updated_at) : q).select("key")) as any[];
+  if (!got.length) throw new HttpError(409, "일정을 만드는 중이에요. 잠시 뒤에 다시 확인해 주세요");
+}
 export async function generateSchedule(from: string, to: string) {
   if (to < from) throw new HttpError(400, "날짜 범위가 올바르지 않아요");
+  await takeLock();
+  try { return await buildSchedule(from, to); }
+  finally { await d().from("app_settings").delete().eq("key", LOCK); }
+}
+async function buildSchedule(from: string, to: string) {
   const settings = must(await d().from("subject_settings").select("*").eq("active", true)) as any[];
   const subjects = must(await d().from("subjects").select("code,name,mode,seq").order("seq")) as any[];
   const eng = must(await d().from("english_activities").select("*").eq("active", true).order("seq")) as any[];
+  const allPlans = must(await d().from("progress_plans").select("subject,start_date")) as any[];
+  // 계획이 있는데 아직 시작 전인 날은 그 과목 칸을 만들지 않는다
+  const notStarted = (subject: string, date: string) => { const ps = allPlans.filter((p) => p.subject === subject); return ps.length > 0 && ps.every((p) => p.start_date > date); };
   for (let date = from; date <= to; date = addDays(date, 1)) await clearRuleItems(date);
   const used: Record<string, Set<string>> = {};
   let created = 0;
@@ -91,6 +111,7 @@ export async function generateSchedule(from: string, to: string) {
         rows.push({ date, kind: "arith", subject: "arith", title: "기초연산 훈련", detail: st.amount ?? null, minutes: st.minutes ?? 10, seq: seq++, source: "rule" });
         continue;
       }
+      if (notStarted(s.code, date)) continue;
       used[s.code] ??= await usedQuestions(s.code);
       // 날짜별 분량: per_day_by_date 중 from <= 오늘인 마지막 항목, 없으면 per_day
       let n = Number(st.config?.per_day ?? 6);

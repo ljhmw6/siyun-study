@@ -18,7 +18,7 @@ export function AiPanel({ api, say }: P) {
   const pending = reqs.filter((r) => r.status === "pending");
   return (
     <>
-      <h1 className="text-2xl font-bold">AI 도움</h1>
+      <h1 className="mb-1 text-2xl font-extrabold tracking-tight text-slate-900">AI 도움</h1>
       <Card className="mt-2 text-slate-700">AI는 4가지(사진 채점 보조, 서술형 채점 보조, 유사 문제, 주간 보고서)에만 써요. 버튼을 누르면 요청이 쌓이고, Claude Code에서 "AI 요청 처리해줘"라고 하면 처리해서 결과가 여기에 나타나요. 결과는 확인하기 전에는 반영되지 않아요.</Card>
       <H>주간 보고서 요청</H>
       <div className="flex gap-2"><input type="date" className={inputCls + " max-w-xs"} value={week} onChange={(e) => setWeek(e.target.value)} /><Btn onClick={async () => { await api("ai.request", { feature: "weekly_report", target: { week_start: week } }); say("요청을 올렸어요"); load(); }}>이 주 보고서 요청</Btn></div>

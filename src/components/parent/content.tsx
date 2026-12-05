@@ -1,8 +1,8 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { Btn, Card, Field, H, inputCls, Pill } from "../ui";
+import { Btn, Card, Field, H, inputCls, Pill, Segmented, overlayCls, sheetCls, Empty } from "../ui";
 import { Crud } from "../crud";
-import { SUBJECT_LABEL } from "@/lib/api";
+import { QTYPE_LABEL, STAGE_LABEL, SUBJECT_LABEL } from "@/lib/api";
 
 type Any = any;
 type P = { api: (op: string, a?: Any) => Promise<Any>; say: (m: string) => void };
@@ -15,7 +15,7 @@ export function Content({ api, say }: P) {
   const tabs: [string, string][] = [["q", "문제 검토·추가"], ["a", "과제 만들기"], ["u", "단원"], ["c", "설명 콘텐츠"], ["m", "교재"], ["an", "학습지 분석"]];
   return (
     <>
-      <div className="mb-3 flex flex-wrap gap-2">{tabs.map(([k, l]) => <Btn key={k} kind={sub === k ? "main" : "sub"} onClick={() => setSub(k)}>{l}</Btn>)}</div>
+      <Segmented items={tabs as [string, string][]} active={sub} onChange={setSub} />
       {sub === "q" && <Questions api={api} say={say} />}
       {sub === "a" && <Assignments api={api} say={say} />}
       {sub === "u" && <Crud api={api} table="units" title="단원" order="seq" cols={[{ k: "subject", label: "과목", type: "select", options: SUBJ }, { k: "grade", label: "학년", type: "number" }, { k: "semester", label: "학기", type: "number" }, { k: "seq", label: "순서", type: "number" }, { k: "title", label: "단원명" }, { k: "code", label: "코드" }, { k: "area", label: "영역" }, { k: "material_id", label: "교재 ID", show: false }, { k: "page_from", label: "시작쪽", type: "number" }, { k: "page_to", label: "끝쪽", type: "number" }, { k: "source", label: "출처", type: "select", options: ["textbook", "curriculum", "kjso", "claude", "parent"], show: false }, { k: "is_enrichment", label: "심화(필수 아님)", type: "bool" }, { k: "status", label: "상태", type: "select", options: ["draft", "confirmed"] }]} defaults={{ subject: "math", source: "textbook", status: "draft", seq: 0 }} />}
@@ -37,11 +37,12 @@ function Questions({ api, say }: P) {
     <>
       <div className="mb-2 flex flex-wrap gap-2"><select className={inputCls + " max-w-40"} value={rs} onChange={(e) => setRs(e.target.value)}><option value="draft">검토 대기</option><option value="approved">승인됨</option><option value="rejected">반려</option></select><select className={inputCls + " max-w-40"} value={subject} onChange={(e) => setSubject(e.target.value)}><option value="">모든 과목</option>{SUBJ.map((s) => <option key={s} value={s}>{SUBJECT_LABEL[s]}</option>)}</select><Btn kind="sub" onClick={() => setEdit({ question: { subject: "science", stage: "basic", qtype: "mc", origin: "claude", review_status: "draft", difficulty: 2 }, key: { auto_gradable: true, answer: {} } })}>＋ 문제 추가</Btn></div>
       <p className="mb-2 text-sm text-slate-500">승인한 문제만 시윤이에게 보여요. AI·Claude가 만든 문제는 정답을 확인하고 승인해요.</p>
+      {rs === "draft" && list.length > 1 && <div className="mb-3"><Btn kind="soft" onClick={async () => { if (!confirm(`지금 보이는 ${list.length}문제를 모두 승인할까요? 정답을 확인한 뒤에 눌러 주세요.`)) return; await api("questions.review", { ids: list.map((q) => q.id), status: "approved" }); say(`${list.length}문제를 승인했어요`); load(); }}>보이는 {list.length}문제 모두 승인</Btn></div>}
       {list.map((q) => { const k = Array.isArray(q.question_keys) ? q.question_keys[0] : q.question_keys; return (
         <Card key={q.id} className="mb-2">
-          <div className="flex items-center gap-2"><Pill>{SUBJECT_LABEL[q.subject]}</Pill><Pill tone="indigo">{q.stage}</Pill><Pill>{q.qtype}</Pill><Pill tone={q.origin === "ai" || q.origin === "claude" ? "amber" : "slate"}>{{ textbook: "교재", ai: "AI 생성", claude: "Claude 작성", parent: "직접" }[q.origin as string]}</Pill>{q.flagged && <Pill tone="rose">신고됨 {q.flag_note}</Pill>}</div>
+          <div className="flex flex-wrap items-center gap-2"><Pill>{SUBJECT_LABEL[q.subject]}</Pill><Pill tone="indigo">{STAGE_LABEL[q.stage] ?? q.stage}</Pill><Pill>{QTYPE_LABEL[q.qtype] ?? q.qtype}</Pill><Pill tone={q.origin === "ai" || q.origin === "claude" ? "amber" : "slate"}>{{ textbook: "교재", ai: "AI 생성", claude: "Claude 작성", parent: "직접" }[q.origin as string]}</Pill>{q.flagged && <Pill tone="rose">신고됨 {q.flag_note}</Pill>}</div>
           <p className="mt-1 whitespace-pre-wrap font-semibold">{q.prompt ?? `${q.page ?? ""}쪽 ${q.number ?? ""}번`}</p>
-          {q.choices && <p className="text-slate-600">보기: {JSON.stringify(q.choices)}</p>}
+          {q.choices && <ol className="mt-1 grid gap-1 text-slate-600">{((q.choices?.options ?? q.choices) as Any[]).map((c: Any, i: number) => <li key={i} className="rounded-xl bg-slate-50 px-3 py-1">{i + 1}. {typeof c === "string" ? c : JSON.stringify(c)}</li>)}</ol>}
           <p className="text-emerald-700">정답: {JSON.stringify(k?.answer)}</p>{k?.explanation && <p className="text-slate-600">해설: {k.explanation}</p>}
           <div className="mt-2 flex gap-2">
             {rs !== "approved" && <Btn onClick={async () => { await api("questions.review", { ids: [q.id], status: "approved" }); load(); }}>승인</Btn>}
@@ -49,7 +50,7 @@ function Questions({ api, say }: P) {
             <Btn kind="ghost" onClick={() => setEdit({ question: { ...q, question_keys: undefined }, key: k ?? { auto_gradable: true, answer: {} } })}>수정</Btn>
           </div>
         </Card>); })}
-      {!list.length && <Card>없어요.</Card>}
+      {!list.length && <Empty icon="📭">해당하는 문제가 없어요.</Empty>}
       {edit && <QEdit e={edit} setE={setEdit} api={api} say={say} done={() => { setEdit(null); load(); }} />}
     </>
   );
@@ -63,7 +64,7 @@ function QEdit({ e, setE, api, say, done }: Any) {
   const sq = (p: Any) => setE({ ...e, question: { ...q, ...p } });
   const sk = (p: Any) => setE({ ...e, key: { ...k, ...p } });
   return (
-    <div className="fixed inset-0 z-40 overflow-y-auto bg-black/40 p-4"><div className="mx-auto max-w-2xl rounded-2xl bg-white p-4">
+    <div className={overlayCls}><div className={sheetCls + " max-w-2xl"}>
       <h3 className="mb-2 text-lg font-bold">문제와 정답</h3>
       <div className="grid grid-cols-2 gap-2">
         <Field label="과목"><select className={inputCls} value={q.subject} onChange={(x) => sq({ subject: x.target.value })}>{SUBJ.map((s) => <option key={s} value={s}>{SUBJECT_LABEL[s]}</option>)}</select></Field>

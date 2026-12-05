@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { Btn, Card, H, inputCls, Pill } from "../ui";
+import { Btn, Card, H, inputCls, Pill, Loading } from "../ui";
 import { SUBJECT_LABEL } from "@/lib/api";
 
 type Any = any;
@@ -10,10 +10,10 @@ export function Grading({ api, say }: P) {
   const [q, setQ] = useState<Any>(null);
   const load = useCallback(() => api("grading.queue").then(setQ).catch((e) => say(e.message)), [api, say]);
   useEffect(() => { load(); }, [load]);
-  if (!q) return <p>불러오는 중…</p>;
+  if (!q) return <Loading />;
   return (
     <>
-      <h1 className="text-2xl font-bold">채점</h1>
+      <h1 className="mb-1 text-2xl font-extrabold tracking-tight text-slate-900">채점</h1>
       {!q.attempts.length && <Card className="mt-3">채점할 제출물이 없어요.</Card>}
       {q.attempts.map((a: Any) => <Attempt key={a.id} a={a} photos={q.photos.filter((p: Any) => p.attempt_id === a.id)} api={api} say={say} reload={load} />)}
     </>

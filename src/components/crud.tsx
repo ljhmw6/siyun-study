@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { Btn, Card, Field, inputCls } from "./ui";
+import { Btn, Card, Field, inputCls, overlayCls, sheetCls } from "./ui";
 
 type Any = any;
 export type Col = { k: string; label: string; type?: "text" | "number" | "bool" | "time" | "date" | "days" | "json" | "textarea" | "select"; options?: string[]; show?: boolean };
@@ -35,8 +35,8 @@ export function Crud({ api, table, cols, title, order = "created_at", defaults =
         {!rows.length && <p className="text-slate-400">아직 없어요</p>}
       </div>
       {edit && (
-        <div className="fixed inset-0 z-40 overflow-y-auto bg-black/40 p-4">
-          <div className="mx-auto max-w-xl rounded-2xl bg-white p-4">
+        <div className={overlayCls}>
+          <div className={sheetCls + " max-w-xl"}>
             <h3 className="mb-3 text-lg font-bold">{title}</h3>
             {cols.map((c) => (
               <Field key={c.k} label={c.label}>

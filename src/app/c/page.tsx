@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { call, CAUSE_LABEL, loadKey, shrinkPhoto, STATUS_LABEL, SUBJECT_LABEL } from "@/lib/api";
-import { Btn, Card, Field, H, inputCls, Pill, Tabs, Toast, useAsync } from "@/components/ui";
+import { call, CAUSE_LABEL, loadKey, shrinkPhoto, STATUS_LABEL, SUBJECT_ICON, SUBJECT_LABEL, SUBJECT_TONE } from "@/lib/api";
+import { BottomNav, Btn, Card, Empty, Field, H, inputCls, Loading, Pill, Progress, Toast, useAsync, type Tab } from "@/components/ui";
 
 type Any = any;
 
@@ -20,53 +20,64 @@ export default function Child() {
   if (key === undefined) return null;
   if (!key) return <main className="p-8 text-center text-lg">시윤이 전용 주소로 들어와 주세요.</main>;
 
-  const tabs: [string, string][] = [["today", "오늘"], ["wrong", "오답"], ["reflect", "돌아보기"], ["rewards", "보상"]];
+  const tabs: Tab[] = [["today", "오늘", "🏠"], ["wrong", "오답", "🔁"], ["reflect", "돌아보기", "💭"], ["rewards", "보상", "🎁"]];
   return (
-    <div className="mx-auto max-w-3xl pb-24">
-      <Tabs tabs={tabs} active={tab} onChange={(k) => { setTab(k); setOpen(null); }} />
-      <div className="p-3">
+    <div className="min-h-screen pb-32">
+      <div className="mx-auto max-w-3xl px-4 pt-5">
         {tab === "today" && (open ? <Open open={open} api={api} onClose={() => { setOpen(null); reload(); }} say={setMsg} /> : <Today t={today} api={api} reload={reload} setOpen={setOpen} setTab={setTab} say={setMsg} />)}
         {tab === "wrong" && <Wrong api={api} say={setMsg} reload={reload} />}
         {tab === "reflect" && <Reflect api={api} say={setMsg} />}
         {tab === "rewards" && <Rewards api={api} say={setMsg} />}
       </div>
+      <BottomNav tabs={tabs} active={tab} onChange={(k) => { setTab(k); setOpen(null); }} />
       <Toast msg={msg} onDone={() => setMsg(null)} />
-      {busy && <div className="fixed right-3 top-3 rounded-full bg-indigo-600 px-3 py-1 text-sm text-white">잠깐만요…</div>}
+      {busy && <div className="fixed right-4 top-4 z-30 flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-sm font-semibold text-indigo-700 shadow-md ring-1 ring-indigo-100"><span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-indigo-600 border-t-transparent" />잠깐만요</div>}
     </div>
   );
 }
 
 // ---------- 오늘 ----------
 function Today({ t, api, reload, setOpen, setTab, say }: Any) {
-  if (!t) return <p className="p-6 text-center text-slate-500">불러오는 중…</p>;
+  if (!t) return <Loading />;
   const hasMood = t.mood.some((m: Any) => m.moment === "before_study");
   const dayStr = new Date(t.date + "T00:00:00").toLocaleDateString("ko-KR", { month: "long", day: "numeric", weekday: "long" });
   async function toggle(op: string, field: string, id: string, done: boolean) { await api(op, { [field]: id, done }); reload(); }
+  const study = t.items.filter((i: Any) => i.kind !== "english");
+  const total = study.length + t.routines.length + t.english.length;
+  const doneN = study.filter((i: Any) => i.status === "done").length + t.routines.filter((r: Any) => r.done).length + t.english.filter((e: Any) => e.done).length;
+  const hour = new Date().getHours();
+  const hello = hour < 12 ? "좋은 아침이에요" : hour < 18 ? "오늘도 힘내요" : "오늘 하루 수고했어요";
   return (
     <>
-      <div className="flex items-end justify-between"><h1 className="text-2xl font-bold">{dayStr}</h1><Pill tone="indigo">경험치 {t.xp.balance}</Pill></div>
+      <div className="overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-600 to-violet-600 p-6 text-white shadow-lg shadow-indigo-200">
+        <div className="flex items-start justify-between gap-3">
+          <div><p className="text-indigo-100">{dayStr}</p><h1 className="mt-1 text-3xl font-extrabold">시윤아, {hello} 👋</h1></div>
+          <div className="rounded-2xl bg-white/15 px-4 py-2 text-center backdrop-blur"><p className="text-xs text-indigo-100">경험치</p><p className="text-2xl font-extrabold">⭐ {t.xp.balance}</p></div>
+        </div>
+        {total > 0 && <div className="mt-5"><div className="mb-1.5 flex justify-between text-sm text-indigo-100"><span>오늘 할 일</span><span className="font-bold text-white">{doneN} / {total}</span></div><div className="h-3 overflow-hidden rounded-full bg-white/25"><div className="h-full rounded-full bg-white transition-all" style={{ width: `${Math.round((doneN / total) * 100)}%` }} /></div>{doneN === total && <p className="mt-2 font-bold">🎉 오늘 할 일을 다 했어요!</p>}</div>}
+      </div>
       {!hasMood && <MoodCard api={api} reload={reload} />}
       <H>생활 루틴</H>
-      <div className="grid gap-2">
+      <div className="grid gap-3 sm:grid-cols-2">
         {t.routines.map((r: Any) => (
-          <button key={r.id} onClick={() => toggle("routine.toggle", "routine_id", r.id, !r.done)} className={`flex min-h-16 items-center gap-3 rounded-2xl p-3 text-left text-lg ring-1 ${r.done ? "bg-emerald-50 ring-emerald-300" : "bg-white ring-slate-200"}`}>
-            <span className={`flex h-9 w-9 items-center justify-center rounded-full text-xl ${r.done ? "bg-emerald-500 text-white" : "border-2 border-slate-300"}`}>{r.done ? "✓" : ""}</span>
+          <button key={r.id} onClick={() => toggle("routine.toggle", "routine_id", r.id, !r.done)} className={`flex min-h-20 items-center gap-3 rounded-3xl p-4 text-left text-lg shadow-sm ring-1 transition ${r.done ? "bg-emerald-50 ring-emerald-200" : "bg-white ring-slate-100 active:scale-[0.98]"}`}>
+            <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xl font-bold ${r.done ? "bg-emerald-500 text-white" : "border-2 border-slate-300"}`}>{r.done ? "✓" : ""}</span>
             <span className="flex-1"><b>{r.name}</b>{r.scheduled_time && <span className="ml-2 text-slate-500">{r.scheduled_time.slice(0, 5)}</span>}{r.done_criteria && <span className="block text-base text-slate-500">{r.done_criteria}</span>}</span>
             {r.confirmed && <Pill tone="green">확인됨</Pill>}
           </button>
         ))}
       </div>
       <H>오늘 공부</H>
-      <div className="grid gap-2">
-        {t.items.filter((i: Any) => i.kind !== "english").map((i: Any) => <Item key={i.id} i={i} api={api} reload={reload} setOpen={setOpen} setTab={setTab} />)}
-        {!t.items.length && <Card>오늘 일정이 아직 없어요. 부모님께 일정을 만들어 달라고 해요.</Card>}
+      <div className="grid gap-3">
+        {study.map((i: Any) => <Item key={i.id} i={i} api={api} reload={reload} setOpen={setOpen} setTab={setTab} />)}
+        {!study.length && <Empty icon="📅">오늘 공부 일정이 아직 없어요. 부모님께 일정을 만들어 달라고 해요.</Empty>}
       </div>
       {t.english.length > 0 && (<>
-        <H>영어 (했는지만 체크해요)</H>
-        <div className="grid gap-2">
+        <H>영어 <span className="text-base font-medium text-slate-400">했으면 눌러요</span></H>
+        <div className="grid gap-3 sm:grid-cols-2">
           {t.english.map((e: Any) => (
-            <button key={e.id} onClick={() => toggle("english.toggle", "activity_id", e.id, !e.done)} className={`flex min-h-14 items-center gap-3 rounded-2xl p-3 text-lg ring-1 ${e.done ? "bg-emerald-50 ring-emerald-300" : "bg-white ring-slate-200"}`}>
-              <span className={`flex h-8 w-8 items-center justify-center rounded-full ${e.done ? "bg-emerald-500 text-white" : "border-2 border-slate-300"}`}>{e.done ? "✓" : ""}</span><b>{e.name}</b>
+            <button key={e.id} onClick={() => toggle("english.toggle", "activity_id", e.id, !e.done)} className={`flex min-h-16 items-center gap-3 rounded-3xl p-4 text-lg shadow-sm ring-1 transition ${e.done ? "bg-emerald-50 ring-emerald-200" : "bg-white ring-slate-100 active:scale-[0.98]"}`}>
+              <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-bold ${e.done ? "bg-emerald-500 text-white" : "border-2 border-slate-300"}`}>{e.done ? "✓" : ""}</span><span className="text-xl">🔤</span><b>{e.name}</b>
             </button>
           ))}
         </div>
@@ -80,11 +91,12 @@ function MoodCard({ api, reload }: Any) {
   const [mood, setMood] = useState(0), [energy, setEnergy] = useState(0);
   const faces = ["😢", "🙁", "😐", "🙂", "😄"];
   return (
-    <Card className="mt-3">
-      <p className="mb-2 text-lg font-semibold">지금 기분은 어때요? (고르기 싫으면 넘어가도 돼요)</p>
-      <div className="flex gap-2">{faces.map((f, i) => <button key={i} onClick={() => setMood(i + 1)} className={`h-14 flex-1 rounded-xl text-3xl ${mood === i + 1 ? "bg-indigo-100 ring-2 ring-indigo-500" : "bg-slate-100"}`}>{f}</button>)}</div>
-      <p className="mb-2 mt-3 text-lg font-semibold">힘은 얼마나 남았어요?</p>
-      <div className="flex gap-2">{["바닥", "조금", "보통", "넉넉", "가득"].map((f, i) => <button key={i} onClick={() => setEnergy(i + 1)} className={`h-12 flex-1 rounded-xl ${energy === i + 1 ? "bg-indigo-100 ring-2 ring-indigo-500" : "bg-slate-100"}`}>{f}</button>)}</div>
+    <Card className="mt-4">
+      <p className="text-lg font-bold">지금 기분은 어때요?</p>
+      <p className="mb-3 text-sm text-slate-500">고르기 싫으면 넘어가도 돼요</p>
+      <div className="flex gap-2">{faces.map((f, i) => <button key={i} onClick={() => setMood(i + 1)} className={`h-16 flex-1 rounded-2xl text-4xl transition ${mood === i + 1 ? "scale-105 bg-indigo-100 ring-2 ring-indigo-500" : "bg-slate-50 hover:bg-slate-100"}`}>{f}</button>)}</div>
+      <p className="mb-2 mt-4 text-lg font-bold">힘은 얼마나 남았어요?</p>
+      <div className="flex gap-2">{["바닥", "조금", "보통", "넉넉", "가득"].map((f, i) => <button key={i} onClick={() => setEnergy(i + 1)} className={`h-12 flex-1 rounded-2xl font-semibold ${energy === i + 1 ? "bg-indigo-100 text-indigo-700 ring-2 ring-indigo-500" : "bg-slate-50 text-slate-600"}`}>{f}</button>)}</div>
       <div className="mt-3 flex gap-2"><Btn disabled={!mood && !energy} onClick={async () => { await api("mood.save", { moment: "before_study", mood: mood || null, energy: energy || null }); reload(); }}>저장</Btn><Btn kind="ghost" onClick={async () => { await api("mood.save", { moment: "before_study" }); reload(); }}>오늘은 넘길래요</Btn></div>
     </Card>
   );
@@ -112,11 +124,18 @@ function Item({ i, api, reload, setOpen, setTab }: Any) {
     if (i.kind === "study") return setOpen({ type: "before", item: i });
     reload();
   }
+  const tone = SUBJECT_TONE[i.subject] ?? { bar: "bg-slate-400", bg: "bg-slate-50", text: "text-slate-600" };
   return (
-    <Card className={done ? "bg-emerald-50" : ""}>
-      <div className="flex items-center gap-3">
-        <div className="flex-1"><p className="text-lg font-bold">{i.title}{i.subject && <Pill>{SUBJECT_LABEL[i.subject]}</Pill>}</p>{i.detail && <p className="text-slate-600">{i.detail}</p>}{i.minutes && <p className="text-sm text-slate-500">약 {i.minutes}분</p>}</div>
-        {done ? <Pill tone="green">끝!</Pill> : <Btn onClick={start}>{i.status === "in_progress" ? "이어서" : "시작"}</Btn>}
+    <Card className={`relative overflow-hidden p-4 pl-6 ${done ? "bg-emerald-50/70" : ""}`}>
+      <span className={`absolute inset-y-0 left-0 w-1.5 ${done ? "bg-emerald-400" : tone.bar}`} />
+      <div className="flex flex-wrap items-center gap-4">
+        <span className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-3xl ${tone.bg}`}>{SUBJECT_ICON[i.subject ?? i.kind] ?? "📌"}</span>
+        <div className="min-w-0 flex-1">
+          <p className={`text-lg font-bold ${done ? "text-slate-500 line-through decoration-2" : ""}`}>{i.title}</p>
+          {i.detail && <p className="text-slate-600">{i.detail}</p>}
+          <div className="mt-1 flex flex-wrap gap-1.5">{i.subject && <Pill tone="none" className={`${tone.bg} ${tone.text}`}>{SUBJECT_LABEL[i.subject]}</Pill>}{i.minutes && <Pill>⏱ 약 {i.minutes}분</Pill>}{i.status === "in_progress" && <Pill tone="amber">하는 중</Pill>}</div>
+        </div>
+        {done ? <span className="rounded-full bg-emerald-500 px-4 py-2 text-lg font-bold text-white">끝! ✓</span> : <Btn size="lg" onClick={start}>{i.status === "in_progress" ? "이어서 ▶" : "시작 ▶"}</Btn>}
         {!done && i.kind !== "study" && i.kind !== "arith" && i.kind !== "wrong_review" && i.kind !== "reflection" && <Btn kind="sub" onClick={async () => { await api("item.complete", { id: i.id }); reload(); }}>했어요</Btn>}
       </div>
     </Card>
@@ -150,13 +169,14 @@ function Checkin({ phase, item, api, onDone }: Any) {
   const title = phase === "before" ? "시작하기 전에" : "끝내고 나서";
   return (
     <div>
-      <h2 className="mb-1 text-2xl font-bold">{title}</h2>
-      <p className="mb-3 text-slate-600">{item.title} · 짧게만 답해요. 건너뛰어도 괜찮아요.</p>
+      <p className="text-sm font-semibold text-indigo-600">{item.title}</p>
+      <h2 className="mb-1 text-3xl font-extrabold">{phase === "before" ? "🚀 " : "🏁 "}{title}</h2>
+      <p className="mb-4 text-slate-500">짧게만 답해요. 건너뛰어도 괜찮아요.</p>
       {prompts.map((p) => (
         <Card key={p.code} className="mb-3">
           <p className="mb-2 text-lg font-semibold">{p.text}</p>
-          {p.kind === "scale" && <div className="flex gap-2">{Array.from({ length: p.options.max }, (_, i) => i + 1).map((v) => <button key={v} onClick={() => setAns({ ...ans, [p.code]: v })} className={`min-h-14 flex-1 rounded-xl px-1 text-base ${ans[p.code] === v ? "bg-indigo-600 text-white" : "bg-slate-100"}`}>{p.options.labels?.[v - 1] ?? v}</button>)}</div>}
-          {p.kind === "choice" && <div className="flex flex-wrap gap-2">{p.options.choices.map((c: string) => <button key={c} onClick={() => setAns({ ...ans, [p.code]: c })} className={`min-h-12 rounded-xl px-4 ${ans[p.code] === c ? "bg-indigo-600 text-white" : "bg-slate-100"}`}>{c}</button>)}</div>}
+          {p.kind === "scale" && <div className="flex gap-2">{Array.from({ length: p.options.max }, (_, i) => i + 1).map((v) => <button key={v} onClick={() => setAns({ ...ans, [p.code]: v })} className={`min-h-14 flex-1 rounded-2xl px-1 text-base font-semibold transition ${ans[p.code] === v ? "bg-indigo-600 text-white shadow" : "bg-slate-50 text-slate-600 hover:bg-slate-100"}`}>{p.options.labels?.[v - 1] ?? v}</button>)}</div>}
+          {p.kind === "choice" && <div className="flex flex-wrap gap-2">{p.options.choices.map((c: string) => <button key={c} onClick={() => setAns({ ...ans, [p.code]: c })} className={`min-h-12 rounded-2xl px-4 font-semibold ${ans[p.code] === c ? "bg-indigo-600 text-white shadow" : "bg-slate-50 text-slate-600 hover:bg-slate-100"}`}>{c}</button>)}</div>}
           {p.kind === "text" && <input className={inputCls} value={ans[p.code] ?? ""} onChange={(e) => setAns({ ...ans, [p.code]: e.target.value })} placeholder="짧게 써 봐요" />}
         </Card>
       ))}
@@ -173,12 +193,11 @@ function Work({ item, api, onFinish, onClose, say }: Any) {
   useEffect(() => { if (item.assignment_id) api("assignment.get", { id: item.assignment_id }).then(setA); }, [item, api]);
   return (
     <div>
-      <h2 className="text-2xl font-bold">{item.title}</h2>
-      {item.detail && <p className="mb-3 text-lg text-slate-600">{item.detail}</p>}
-      {item.assignment_id && !a && <p>불러오는 중…</p>}
+      <div className="mb-4 flex items-center gap-3"><span className={`flex h-14 w-14 items-center justify-center rounded-2xl text-3xl ${(SUBJECT_TONE[item.subject] ?? { bg: "bg-slate-50" }).bg}`}>{SUBJECT_ICON[item.subject ?? item.kind] ?? "📌"}</span><div><h2 className="text-2xl font-extrabold">{item.title}</h2>{item.detail && <p className="text-lg text-slate-600">{item.detail}</p>}</div></div>
+      {item.assignment_id && !a && <Loading />}
       {a && <Assignment a={a} api={api} say={say} reloadA={() => api("assignment.get", { id: item.assignment_id }).then(setA)} />}
       {!item.assignment_id && <Card>공부할 교재와 범위는 위에 적혀 있어요. 다 했으면 아래 버튼을 눌러요.</Card>}
-      <div className="mt-4 flex gap-2"><Btn onClick={onFinish}>다 했어요</Btn><Btn kind="sub" onClick={onClose}>나중에 이어서</Btn></div>
+      <div className="sticky bottom-20 mt-6 flex gap-2 rounded-3xl bg-white/90 p-2 shadow-lg ring-1 ring-slate-100 backdrop-blur"><Btn size="lg" className="flex-1" onClick={onFinish}>다 했어요 ✓</Btn><Btn kind="sub" size="lg" onClick={onClose}>나중에</Btn></div>
     </div>
   );
 }
@@ -198,7 +217,7 @@ function Assignment({ a, api, say, reloadA }: Any) {
         const r = results.find((x: Any) => x.question_id === q.id);
         return (
           <Card key={q.id} className="mb-3">
-            <p className="mb-2 text-lg font-semibold">{idx + 1}. {q.prompt}</p>
+            <p className="mb-3 text-lg font-semibold leading-relaxed"><span className="mr-2 inline-flex h-8 w-8 items-center justify-center rounded-full bg-indigo-600 text-base text-white">{idx + 1}</span>{q.prompt}</p>
             {q.data?.text && <p className="mb-2 whitespace-pre-wrap rounded-lg bg-slate-50 p-3">{q.data.text}</p>}
             {q.data?.table && <table className="mb-2 w-full border text-center">{q.data.table.map((row: string[], ri: number) => <tr key={ri}>{row.map((c, ci) => <td key={ci} className="border p-1">{c}</td>)}</tr>)}</table>}
             <QInput q={q} v={ans[q.id]} set={(v: Any) => setAns({ ...ans, [q.id]: v })} locked={submitted} />
@@ -228,7 +247,7 @@ function QInput({ q, v, set, locked }: Any) {
     const multi = q.data?.multi;
     return <div className="grid gap-2">{choices.map((c: string, i: number) => {
       const on = multi ? (v ?? []).includes(i) : v === i;
-      return <button key={i} disabled={locked} onClick={() => set(multi ? (on ? v.filter((x: number) => x !== i) : [...(v ?? []), i]) : i)} className={`min-h-12 rounded-xl px-4 text-left text-lg ${on ? "bg-indigo-600 text-white" : "bg-slate-100"}`}>{i + 1}. {c}</button>;
+      return <button key={i} disabled={locked} onClick={() => set(multi ? (on ? v.filter((x: number) => x !== i) : [...(v ?? []), i]) : i)} className={`min-h-14 rounded-2xl px-4 text-left text-lg transition ${on ? "bg-indigo-600 text-white shadow" : "bg-slate-50 ring-1 ring-slate-200 hover:bg-slate-100"}`}><b className="mr-2">{"①②③④⑤⑥⑦⑧"[i] ?? i + 1}</b>{c}</button>;
     })}</div>;
   }
   if (q.qtype === "classify") {
@@ -252,8 +271,8 @@ function Arith({ api, onClose }: Any) {
   const [t0] = useState(Date.now());
   const [res, setRes] = useState<Any>(null);
   useEffect(() => { api("arith.start").then((x: Any) => { setS(x); const done = new Set(x.answers.filter((a: Any) => a.correct).map((a: Any) => a.i)); let k = 0; while (done.has(k)) k++; setI(k); }); }, [api]);
-  if (!s) return <p>불러오는 중…</p>;
-  if (res) return <Card><h2 className="text-2xl font-bold">연습 끝!</h2><p className="my-2 text-xl">{res.total}문제 중 {res.correct}개 맞혔고, 한 번에 맞힌 건 {res.first_try_correct}개예요.</p><Btn onClick={() => onClose(true)}>오늘 화면으로</Btn></Card>;
+  if (!s) return <Loading />;
+  if (res) return <Card className="mx-auto max-w-md py-10 text-center"><p className="text-6xl">🎉</p><h2 className="mt-3 text-3xl font-extrabold">연습 끝!</h2><p className="my-3 text-xl text-slate-600">{res.total}문제 중 <b className="text-indigo-600">{res.correct}개</b> 맞혔고,<br />한 번에 맞힌 건 <b className="text-indigo-600">{res.first_try_correct}개</b>예요.</p><Btn size="lg" onClick={() => onClose(true)}>오늘 화면으로</Btn></Card>;
   async function submit() {
     const r = await api("arith.answer", { session_id: s.id, index: i, answer: val });
     if (r.correct) {
@@ -265,14 +284,26 @@ function Arith({ api, onClose }: Any) {
       }, 500);
     } else setFb("다시 한 번 계산해 봐요");
   }
+  // 태블릿에서 키보드가 화면을 가리지 않게 숫자판을 직접 보여 준다(키보드 입력도 됨)
+  const press = (k: string) => {
+    if (k === "⌫") return setVal((v) => v.slice(0, -1));
+    if (k === "±") return setVal((v) => (v.startsWith("-") ? v.slice(1) : "-" + v));
+    setVal((v) => (v.replace("-", "").length >= 8 ? v : v + k));
+  };
+  const keys = ["7", "8", "9", "4", "5", "6", "1", "2", "3", "±", "0", "⌫"];
   return (
-    <div className="text-center">
-      <p className="text-slate-500">{i + 1} / {s.total}</p>
-      <p className="my-6 text-5xl font-bold tracking-wide">{s.problems[i]} = ?</p>
-      <input inputMode="text" autoFocus className={inputCls + " mx-auto max-w-xs text-center text-3xl"} value={val} onChange={(e) => setVal(e.target.value)} onKeyDown={(e) => e.key === "Enter" && val && submit()} />
-      <div className="mt-3 flex justify-center gap-2"><Btn kind="sub" onClick={() => setVal((v) => (v.startsWith("-") ? v.slice(1) : "-" + v))}>＋/－ 바꾸기</Btn><Btn disabled={!val} onClick={submit}>확인</Btn></div>
-      {fb && <p className="mt-4 text-2xl">{fb}</p>}
-      <div className="mt-8"><Btn kind="ghost" onClick={() => onClose(false)}>나중에 이어서</Btn></div>
+    <div className="mx-auto max-w-md text-center">
+      <div className="mb-2 flex items-center justify-between"><Btn kind="ghost" size="sm" onClick={() => onClose(false)}>← 나중에 이어서</Btn><Pill tone="indigo">{i + 1} / {s.total}</Pill></div>
+      <Progress value={i} max={s.total} />
+      <Card className="mt-4 py-8">
+        <p className="text-5xl font-extrabold tracking-wide text-slate-900">{s.problems[i]} =</p>
+        <input inputMode="none" className="mx-auto mt-5 block h-16 w-56 rounded-2xl border-2 border-indigo-200 bg-indigo-50/50 text-center text-4xl font-bold text-indigo-700 outline-none focus:border-indigo-500" value={val} onChange={(e) => setVal(e.target.value.replace(/[^0-9-]/g, ""))} onKeyDown={(e) => e.key === "Enter" && val && submit()} placeholder="?" />
+        <p className={`mt-3 h-8 text-2xl font-bold ${fb === "⭕" ? "text-emerald-600" : "text-rose-500"}`}>{fb}</p>
+      </Card>
+      <div className="mt-4 grid grid-cols-3 gap-2">
+        {keys.map((k) => <button key={k} onClick={() => press(k)} className={`h-16 rounded-2xl text-2xl font-bold shadow-sm ring-1 ring-slate-200 active:scale-95 ${k === "±" || k === "⌫" ? "bg-slate-100 text-slate-600" : "bg-white text-slate-800"}`}>{k === "±" ? "＋/－" : k}</button>)}
+      </div>
+      <Btn size="lg" className="mt-3 w-full" disabled={!val || val === "-"} onClick={submit}>확인</Btn>
     </div>
   );
 }
@@ -282,14 +313,14 @@ function Wrong({ api, say, reload }: Any) {
   const [list, setList] = useState<Any[] | null>(null);
   const load = useCallback(() => api("wrong.list").then(setList), [api]);
   useEffect(() => { load(); }, [load]);
-  if (!list) return <p className="p-6 text-center">불러오는 중…</p>;
+  if (!list) return <Loading />;
   const todo = list.filter((w) => ["wrong_confirmed", "retry_waiting", "remedial_needed", "reviewing"].includes(w.status) || w.reviewDue);
   const waiting = list.filter((w) => w.status === "retry_submitted");
   return (
     <>
-      <h1 className="text-2xl font-bold">틀린 문제 다시 보기</h1>
-      <p className="mb-3 text-slate-600">틀린 건 괜찮아요. 왜 틀렸는지 알고 고치면 실력이 커져요.</p>
-      {!todo.length && !waiting.length && <Card>지금 다시 볼 문제가 없어요. 🎉</Card>}
+      <h1 className="text-3xl font-extrabold">🔁 틀린 문제 다시 보기</h1>
+      <p className="mb-4 mt-1 text-slate-500">틀린 건 괜찮아요. 왜 틀렸는지 알고 고치면 실력이 커져요.</p>
+      {!todo.length && !waiting.length && <Empty icon="🎉">지금 다시 볼 문제가 없어요.</Empty>}
       {todo.map((w) => <WrongCard key={w.id} w={w} api={api} say={say} reload={() => { load(); reload(); }} />)}
       {waiting.length > 0 && <><H>부모님이 확인하는 중</H>{waiting.map((w) => <Card key={w.id} className="mb-2">{w.question?.prompt ?? "문제"} <Pill tone="amber">확인 중</Pill></Card>)}</>}
     </>
@@ -360,7 +391,8 @@ function Reflect({ api, say }: Any) {
   useEffect(() => { load(); }, [load]);
   return (
     <>
-      <div className="mb-3 flex gap-2"><Btn kind={period === "weekly" ? "main" : "sub"} onClick={() => setPeriod("weekly")}>이번 주</Btn><Btn kind={period === "monthly" ? "main" : "sub"} onClick={() => setPeriod("monthly")}>이번 달</Btn></div>
+      <h1 className="mb-3 text-3xl font-extrabold">💭 돌아보기</h1>
+      <div className="mb-4 inline-flex gap-1 rounded-2xl bg-slate-200/60 p-1">{(["weekly", "monthly"] as const).map((k) => <button key={k} onClick={() => setPeriod(k)} className={`min-h-11 rounded-xl px-5 font-semibold ${period === k ? "bg-white text-indigo-700 shadow-sm" : "text-slate-600"}`}>{k === "weekly" ? "이번 주" : "이번 달"}</button>)}</div>
       {cur && <p className="mb-2 text-slate-600">{cur.reflection ? "써 둔 걸 고칠 수 있어요. 고치기 전 글은 남아 있어요." : "생각나는 것만 짧게 써도 돼요."}</p>}
       {prompts.map((p) => <Field key={p.code} label={p.text}><textarea rows={2} className={inputCls} value={ans[p.code] ?? ""} onChange={(e) => setAns({ ...ans, [p.code]: e.target.value })} /></Field>)}
       <Btn disabled={!Object.values(ans).some((v) => v?.trim())} onClick={async () => { await api("reflection.save", { period, period_start: cur.period_start, answers: ans }); say("저장했어요"); load(); }}>저장</Btn>
@@ -375,13 +407,13 @@ function Rewards({ api, say }: Any) {
   const [x, setX] = useState<Any>(null);
   const load = useCallback(async () => { setD(await api("rewards")); setX(await api("xp")); }, [api]);
   useEffect(() => { load(); }, [load]);
-  if (!d || !x) return null;
+  if (!d || !x) return <Loading />;
   const label = (c: string) => x.rules.find((r: Any) => r.code === c)?.label ?? c;
   return (
     <>
-      <Card className="text-center"><p className="text-slate-600">내 경험치</p><p className="text-5xl font-bold text-indigo-700">{d.xp.balance}</p></Card>
+      <div className="rounded-3xl bg-gradient-to-br from-amber-400 to-orange-500 p-6 text-center text-white shadow-lg shadow-amber-200"><p className="text-amber-50">내 경험치</p><p className="mt-1 text-6xl font-extrabold">⭐ {d.xp.balance}</p></div>
       <H>받을 수 있는 보상</H>
-      {d.rewards.map((r: Any) => <Card key={r.id} className="mb-2 flex items-center gap-3"><div className="flex-1"><b>{r.name}</b><p className="text-slate-500">{r.cost} 경험치</p></div><Btn disabled={d.xp.balance < r.cost} onClick={async () => { await api("reward.claim", { reward_id: r.id }); say("부모님께 알렸어요"); load(); }}>받기</Btn></Card>)}
+      {d.rewards.map((r: Any) => <Card key={r.id} className="mb-3 flex items-center gap-4 p-4"><span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-50 text-2xl">🎁</span><div className="flex-1"><b className="text-lg">{r.name}</b><div className="mt-1 flex items-center gap-2"><div className="w-32"><Progress value={Math.min(d.xp.balance, r.cost)} max={r.cost} /></div><span className="text-sm text-slate-500">{r.cost} 경험치</span></div></div><Btn disabled={d.xp.balance < r.cost} onClick={async () => { await api("reward.claim", { reward_id: r.id }); say("부모님께 알렸어요"); load(); }}>받기</Btn></Card>)}
       {d.claims.length > 0 && <><H>신청 기록</H>{d.claims.map((c: Any) => <p key={c.id}>{c.created_at.slice(0, 10)} · <Pill tone={c.status === "approved" ? "green" : c.status === "rejected" ? "rose" : "amber"}>{{ pending: "기다리는 중", approved: "받았어요", rejected: "다음에" }[c.status as string]}</Pill></p>)}</>}
       <H>최근 경험치</H>
       {x.recent.map((e: Any, i: number) => <p key={i} className="text-slate-700">{e.date} · {label(e.code)} +{e.xp}</p>)}
