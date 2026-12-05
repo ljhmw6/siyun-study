@@ -71,7 +71,7 @@ function Attempt({ a, photos, api, say, reload }: P & { a: Any; photos: Any[]; r
       ) : (
         <div className="mt-3 grid gap-3">{a.answers.filter((x: Any) => x.final_correct === null).map((x: Any) => <Answer key={x.id} x={x} a={a} api={api} say={say} reload={reload} />)}</div>
       )}
-      <div className="mt-3 flex gap-2 border-t pt-3"><span className="self-center text-slate-500">AI 도움:</span><Btn kind="ghost" onClick={async () => { await api("ai.request", { feature: a.mode === "paper" ? "photo_assist" : "essay_assist", target: a.mode === "paper" ? { attempt_id: a.id } : { attempt_answer_id: a.answers[0]?.id, attempt_id: a.id } }); say("요청을 올렸어요. Claude Code가 처리하면 아래에 나타나요"); reload(); }}>{a.mode === "paper" ? "사진 판독 요청" : "서술형 의견 요청"}</Btn></div>
+      <div className="mt-3 flex gap-2 border-t pt-3"><span className="self-center text-slate-500">AI 도움:</span><Btn kind="ghost" onClick={async () => { await api("ai.request", { feature: a.mode === "paper" ? "photo_assist" : "essay_assist", target: a.mode === "paper" ? { attempt_id: a.id } : { attempt_answer_id: (a.answers.find((x: Any) => x.final_correct === null) ?? a.answers[0])?.id, attempt_id: a.id } }); say("요청을 올렸어요. Claude Code가 처리하면 아래에 나타나요"); reload(); }}>{a.mode === "paper" ? "사진 판독 요청" : "서술형 의견 요청"}</Btn></div>
       {a.ai.map((o: Any) => <AiBox key={o.id} o={o} api={api} say={say} reload={reload} />)}
     </Card>
   );
@@ -103,8 +103,35 @@ export function AiBox({ o, api, say, reload }: P & { o: Any; reload: () => void 
     <div className="mt-3 rounded-xl border border-indigo-200 bg-indigo-50 p-3">
       <p className="font-semibold">🤖 AI 제안 <Pill tone={o.status === "approved" ? "green" : o.status === "rejected" ? "rose" : "amber"}>{{ pending: "확인 전", approved: "확인함", rejected: "반려" }[o.status as string]}</Pill></p>
       <p className="mb-1 text-sm text-slate-500">AI의 해석이에요. 최종 판단은 부모님이 해요.</p>
-      <pre className="whitespace-pre-wrap text-sm">{typeof out === "string" ? out : JSON.stringify(out, null, 1)}</pre>
+      <AiView out={out} />
       {o.status === "pending" && <div className="mt-2 flex gap-2"><Btn kind="sub" onClick={async () => { await api("ai.decide", { id: o.id, status: "approved" }); say("확인했어요"); reload(); }}>확인함</Btn><Btn kind="ghost" onClick={async () => { await api("ai.decide", { id: o.id, status: "rejected" }); reload(); }}>반려</Btn></div>}
+    </div>
+  );
+}
+
+// AI 결과를 읽기 쉽게: 요약 → 문제별 의견 → 보고서 항목
+function AiView({ out }: { out: Any }) {
+  if (!out || typeof out === "string") return <p className="whitespace-pre-wrap">{out}</p>;
+  const list = (title: string, xs?: string[]) => xs?.length ? <div className="mt-2"><b>{title}</b><ul className="ml-5 list-disc">{xs.map((x, i) => <li key={i}>{x}</li>)}</ul></div> : null;
+  return (
+    <div className="space-y-1 text-[15px] leading-relaxed">
+      {out.summary && <p>{out.summary}</p>}
+      {Array.isArray(out.items) && out.items.length > 0 && (
+        <div className="mt-2 grid gap-2">{out.items.map((it: Any, i: number) => (
+          <div key={i} className="rounded-lg bg-white p-2 ring-1 ring-indigo-100">
+            <p className="font-semibold">{it.label ?? (it.number ? `${it.number}번` : `문항 ${i + 1}`)} {it.suggest_correct === true ? <Pill tone="green">맞음 제안</Pill> : it.suggest_correct === false ? <Pill tone="rose">틀림 제안</Pill> : <Pill>판단 안 함</Pill>}{it.confidence && it.confidence !== "-" && <span className="ml-1 text-sm text-slate-500">확신 {it.confidence}</span>}</p>
+            {it.answer !== undefined && <p className="text-sm text-slate-600">시윤이 답: {String(it.answer)}</p>}
+            {it.reason && <p className="text-sm">{it.reason}</p>}
+            {it.feedback && <p className="mt-1 rounded bg-teal-50 p-1.5 text-sm text-teal-900">시윤이에게 해 줄 말: {it.feedback}</p>}
+          </div>
+        ))}</div>
+      )}
+      {out.tip && <p className="text-sm text-slate-600">💡 {out.tip}</p>}
+      {list("좋았던 점", out.highlights)}
+      {list("살펴볼 점", out.concerns)}
+      {list("마음 신호", out.mood_signals)}
+      {out.progress_check && <p className="mt-2"><b>진도 점검</b> {out.progress_check}</p>}
+      {list("제안", out.suggestions)}
     </div>
   );
 }
