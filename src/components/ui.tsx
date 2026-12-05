@@ -67,10 +67,10 @@ export function TopBar({ title, badge, tabs, active, onChange }: { title: string
 // 아이 화면: 아래쪽 고정 탭 (태블릿에서 손이 닿기 쉬운 위치)
 export function BottomNav({ tabs, active, onChange }: { tabs: Tab[]; active: string; onChange: (k: string) => void }) {
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
-      <div className="mx-auto flex max-w-3xl">
+    <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:inset-y-0 lg:right-auto lg:w-24 lg:border-r lg:border-t-0 lg:pb-0">
+      <div className="mx-auto flex max-w-3xl lg:h-full lg:flex-col lg:justify-center lg:gap-3">
         {tabs.map(([k, label, icon]) => (
-          <button key={k} onClick={() => onChange(k)} className={`flex min-h-16 flex-1 flex-col items-center justify-center gap-0.5 text-sm font-semibold ${active === k ? "text-indigo-600" : "text-slate-400"}`}>
+          <button key={k} onClick={() => onChange(k)} className={`flex min-h-16 flex-1 flex-col items-center justify-center gap-0.5 text-sm font-semibold lg:mx-2 lg:flex-none lg:rounded-2xl lg:py-3 ${active === k ? "lg:bg-indigo-50" : ""} ${active === k ? "text-indigo-600" : "text-slate-400"}`}>
             <span className={`text-2xl transition-transform ${active === k ? "scale-110" : "opacity-70 grayscale"}`}>{icon}</span>{label}
           </button>
         ))}
@@ -85,7 +85,7 @@ export function Tabs({ tabs, active, onChange }: { tabs: Tab[]; active: string; 
 export function Toast({ msg, onDone }: { msg: string | null; onDone: () => void }) {
   useEffect(() => { if (msg) { const t = setTimeout(onDone, 3500); return () => clearTimeout(t); } }, [msg, onDone]);
   if (!msg) return null;
-  return <div className="fixed inset-x-0 bottom-24 z-50 flex justify-center px-4"><div className="rounded-2xl bg-slate-900/95 px-5 py-3 text-center text-lg text-white shadow-xl">{msg}</div></div>;
+  return <div className="fixed inset-x-0 bottom-24 z-50 flex justify-center px-4 lg:bottom-8"><div className="rounded-2xl bg-slate-900/95 px-5 py-3 text-center text-lg text-white shadow-xl">{msg}</div></div>;
 }
 export function useAsync() {
   const [busy, setBusy] = useState(false);
