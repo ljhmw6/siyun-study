@@ -36,7 +36,7 @@ function Attempt({ a, photos, api, say, reload }: P & { a: Any; photos: Any[]; r
         <div className="mt-3">
           {a.assignment?.questions?.length > 0 && <>
             <p className="mb-1 font-semibold">틀린 문제를 눌러요 (나머지는 맞음으로 기록돼요)</p>
-            {a.assignment.questions.some((qq: Any) => qq.prompt && qq.qtype !== "paper") ? (
+            {a.assignment.questions.some((qq: Any) => (qq.prompt && qq.qtype !== "paper") || qq.image_url) ? (
               <div className="mb-3 grid gap-2 lg:grid-cols-2">{a.assignment.questions.map((qq: Any, i: number) => {
                 const on = picked.includes(qq.id);
                 const k = Array.isArray(qq.question_keys) ? qq.question_keys[0] : qq.question_keys;
@@ -44,6 +44,7 @@ function Attempt({ a, photos, api, say, reload }: P & { a: Any; photos: Any[]; r
                 return (
                   <button key={qq.id} onClick={() => setPicked(on ? picked.filter((x) => x !== qq.id) : [...picked, qq.id])} className={`rounded-xl p-3 text-left ring-1 ${on ? "bg-rose-50 ring-2 ring-rose-500" : "bg-white ring-slate-300"}`}>
                     <p className="font-semibold"><span className={`mr-2 inline-flex h-7 w-7 items-center justify-center rounded-full text-sm text-white ${on ? "bg-rose-500" : "bg-slate-500"}`}>{i + 1}</span>{qq.prompt}</p>
+                    {qq.image_url && <img src={qq.image_url} alt="문제" className="mt-1 w-full rounded-lg ring-1 ring-slate-200" />}
                     {ch?.length ? <p className="mt-1 text-sm text-slate-600">{ch.map((c, j) => `${"①②③④⑤⑥⑦⑧"[j] ?? j + 1} ${c}`).join("  ")}</p> : null}
                     <p className="mt-1 font-semibold text-emerald-700">정답: {answerText(k?.answer, ch)}</p>
                     {k?.explanation && <p className="text-sm text-slate-600">풀이: {k.explanation}</p>}
@@ -78,6 +79,7 @@ function Answer({ x, a, api, say, reload }: P & { x: Any; a: Any; reload: () => 
   return (
     <div className="rounded-xl bg-slate-50 p-3">
       <p className="font-semibold">{x.question?.prompt ?? `${x.question?.page ?? ""}쪽 ${x.question?.number ?? ""}번`}</p>
+      {x.question?.image_url && <img src={x.question.image_url} alt="문제" className="mt-1 w-full max-w-xl rounded-lg ring-1 ring-slate-200" />}
       <p className="mt-1">시윤이 답: <b className="whitespace-pre-wrap">{x.answer == null ? "(위 사진)" : typeof x.answer === "object" ? JSON.stringify(x.answer) : String(x.answer)}</b></p>
       {x.question?.choices && <p className="mt-1 text-sm text-slate-600">{((x.question.choices.options ?? x.question.choices) as Any[]).map((c, j) => `${"①②③④⑤⑥⑦⑧"[j] ?? j + 1} ${c}`).join("  ")}</p>}
       {key && <p className="mt-1 font-semibold text-emerald-700">정답: {answerText(key.answer, (x.question?.choices?.options ?? x.question?.choices) as Any[] | null)} {key.rubric && `· 평가기준: ${key.rubric}`}</p>}

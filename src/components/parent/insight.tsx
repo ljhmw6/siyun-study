@@ -22,7 +22,7 @@ export function Insight({ api }: P) {
         <H>과목별</H>
         <Card><table className="w-full text-left"><thead><tr className="text-slate-500"><th>과목</th><th>일정 완료</th><th>푼 문제</th><th>처음 정답률</th></tr></thead><tbody>{s.perSubject.map((p: Any) => <tr key={p.subject} className="border-t"><td className="py-2 font-semibold">{p.name}</td><td>{p.done}/{p.planned} {p.completion != null && `(${p.completion}%)`}</td><td>{p.answered}</td><td className="flex items-center gap-2 py-2">{p.accuracy != null ? <>{bar(p.accuracy)}{p.accuracy}%</> : "-"}</td></tr>)}</tbody></table><p className="mt-2 text-sm text-slate-500">영어는 성취도 통계에서 빼고 아래에 했는지만 보여요.</p></Card>
         <H>생활·영어</H>
-        <Card>루틴 완료율 {s.routine.rate ?? "-"}% ({s.routine.done}/{s.routine.total}) · 영어 실행 {s.english.done}/{s.english.total}회 · 경험치 {s.xp}</Card>
+        <Card>루틴 완료율 {s.routine.rate ?? "-"}% ({s.routine.done}/{s.routine.total}) · 영어 실행 {s.english.done}/{s.english.total}회 · 모은 코인 {s.xp}</Card>
         <H>기초연산</H>
         <Card>{s.arith.length ? s.arith.map((a: Any, i: number) => <p key={i}>{a.date} · {a.levelName} · {a.first_try_correct}/{a.total} 한 번에 정답{a.seconds ? ` · ${Math.round(a.seconds / 60)}분` : ""}</p>) : "아직 기록이 없어요"}</Card>
         <H>오답</H>

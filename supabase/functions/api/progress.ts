@@ -40,7 +40,7 @@ async function nextBatch(subject: string, date: string, perDay: number, used: Se
   const done = await doneUnits(unitIds);
   for (const uid of unitIds) {
     if (done.has(uid)) continue;
-    const qs = must(await d().from("questions").select("id,qtype,core,page,number,seq,material_id").eq("unit_id", uid).eq("review_status", "approved").is("similar_of", null).order("seq", { nullsFirst: false }).order("page").order("created_at")) as any[];
+    const qs = must(await d().from("questions").select("id,qtype,core,page,number,seq,material_id,data").eq("unit_id", uid).eq("review_status", "approved").is("similar_of", null).order("seq", { nullsFirst: false }).order("page").order("created_at")) as any[];
     const pool = qs.filter((q) => q.qtype !== "paper" || q.core);
     const unit = must(await d().from("units").select("id,title,material_id,page_from,page_to").eq("id", uid).single()) as any;
     if (!pool.length) return { unit, questions: [] as any[], missing: true };
@@ -126,7 +126,8 @@ async function buildSchedule(from: string, to: string) {
         rows.push({ date, kind: "study", subject: s.code, title: `${s.name} 공부`, detail: `${b.unit.title} · 문제 준비 중${b.unit.page_from ? ` (p.${b.unit.page_from}~${b.unit.page_to ?? ""})` : ""}`, minutes: st.minutes ?? null, unit_id: b.unit.id, seq: seq++, source: "rule" });
         continue;
       }
-      const paper = b.questions.every((q: any) => q.qtype === "paper");
+      // 교재 문제라도 문제 그림이 있으면 화면에 보여 주는 과제(online)로 만든다
+      const paper = b.questions.every((q: any) => q.qtype === "paper" && !q.data?.image);
       const detail = paper ? pageSummary(b.questions) : `${b.questions.length}문제`;
       const a = must(await d().from("assignments").insert({ subject: s.code, unit_id: b.unit.id, title: `${s.name} · ${b.unit.title}`, mode: paper ? "paper" : "online", question_ids: b.questions.map((q: any) => q.id), material_id: b.questions[0].material_id ?? b.unit.material_id ?? null, pages: paper ? detail : null, due_date: date, auto: true }).select("id").single()) as any;
       for (const q of b.questions) used[s.code].add(q.id);

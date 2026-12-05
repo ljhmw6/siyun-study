@@ -118,6 +118,19 @@ export async function createRemediation(wrongId: string) {
   must(await d.from("remediations").insert({ wrong_item_id: wrongId, content_id: content[0]?.id ?? null, question_ids: sims.map((s) => s.id), note: content.length || sims.length ? null : "연결할 보충 자료가 없어요. 부모 화면에서 지정해 주세요." }));
 }
 
+// 교재 문제 그림(비공개 버킷 textbook)의 임시 주소를 붙인다
+export async function withImages<T extends { data?: any }>(qs: T[]): Promise<(T & { image_url?: string | null })[]> {
+  const out: any[] = [];
+  for (const q of qs) {
+    const path = q?.data?.image;
+    if (!path) { out.push(q); continue; }
+    if (String(path).startsWith("/")) { out.push({ ...q, image_url: path }); continue; } // 앱에 함께 올린 그림(추측 불가한 파일 이름)
+    const s = await db().storage.from("textbook").createSignedUrl(path, 7200);
+    out.push({ ...q, image_url: s.data?.signedUrl ?? null });
+  }
+  return out;
+}
+
 export function assertChildCanSee(q: any) {
   if (q.review_status !== "approved") throw new HttpError(403, "아직 준비되지 않은 문제예요");
 }

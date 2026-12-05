@@ -25,8 +25,9 @@ export function Dashboard({ api, say, go }: P & { go: (t: string) => void }) {
       {!d.proposals.length && <Empty icon="👌">지금은 제안이 없어요.</Empty>}
       {d.proposals.map((p: Any) => <Proposal key={p.id} p={p} api={api} say={say} reload={load} />)}
       <div className="mt-3 flex flex-wrap gap-2"><Btn kind="sub" onClick={async () => { const r = await api("progress.evaluate"); say(`제안 ${r.created}개 만들었어요`); load(); }}>진도 점검하기</Btn><Btn kind="sub" onClick={async () => { const r = await api("schedule.generate", {}); say(`이번 주 일정 ${r.created}개를 만들었어요`); load(); }}>이번 주 일정 만들기</Btn></div>
+      {d.coins?.goal?.target && <Card className="mb-3"><p className="mb-1 font-semibold">🏆 누적 코인 {d.coins.earned.toLocaleString()} / {d.coins.goal.target.toLocaleString()} <span className="text-sm font-normal text-slate-500">({d.coins.goal.until}까지{d.coins.goal.label ? ` · ${d.coins.goal.label}` : ""})</span></p><div className="h-3 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-amber-500" style={{ width: `${Math.min(100, Math.round((d.coins.earned / d.coins.goal.target) * 100))}%` }} /></div></Card>}
       {d.rewardSuggestions?.length > 0 && <><H>시윤이의 보상 제안 <span className="text-base font-medium text-slate-400">승인하면 보상 목록에 들어가요</span></H>{d.rewardSuggestions.map((g: Any) => <Suggestion key={g.id} g={g} api={api} say={say} reload={load} />)}</>}
-      {d.rewardClaims.length > 0 && <><H>보상 신청</H>{d.rewardClaims.map((c: Any) => <Card key={c.id} className="mb-2 flex items-center gap-2"><span className="flex-1">{c.cost} 경험치 신청 ({c.created_at.slice(0, 10)})</span><Btn onClick={async () => { await api("reward.decide", { id: c.id, status: "approved" }); load(); }}>승인</Btn><Btn kind="sub" onClick={async () => { await api("reward.decide", { id: c.id, status: "rejected" }); load(); }}>보류</Btn></Card>)}</>}
+      {d.rewardClaims.length > 0 && <><H>보상 신청</H>{d.rewardClaims.map((c: Any) => <Card key={c.id} className="mb-2 flex items-center gap-2"><span className="flex-1">{c.cost} 코인 신청 ({c.created_at.slice(0, 10)})</span><Btn onClick={async () => { await api("reward.decide", { id: c.id, status: "approved" }); load(); }}>승인</Btn><Btn kind="sub" onClick={async () => { await api("reward.decide", { id: c.id, status: "rejected" }); load(); }}>보류</Btn></Card>)}</>}
       {d.flagged.length > 0 && <><H>시윤이가 이상하다고 표시한 문제</H>{d.flagged.map((q: Any) => <Card key={q.id} className="mb-2">{SUBJECT_LABEL[q.subject]} · {q.prompt?.slice(0, 60)} <span className="text-slate-500">{q.flag_note}</span></Card>)}</>}
       <H>오늘 일정 진행</H>
       {!d.items.length && <Empty icon="🗓️">오늘 일정이 없어요.</Empty>}
@@ -41,10 +42,10 @@ function Suggestion({ g, api, say, reload }: P & { g: Any; reload: () => void })
   return (
     <Card className="mb-2">
       <p className="text-lg font-bold">🎁 {g.name}</p>
-      <p className="text-slate-600">{g.wish_cost != null ? `시윤이가 바란 경험치 ${g.wish_cost}` : "경험치는 안 정했어요"}{g.reason ? ` · ${g.reason}` : ""}</p>
+      <p className="text-slate-600">{g.wish_cost != null ? `시윤이가 바란 코인 ${g.wish_cost}` : "코인는 안 정했어요"}{g.reason ? ` · ${g.reason}` : ""}</p>
       <div className="mt-2 grid gap-2 md:grid-cols-[2fr_1fr_2fr]">
         <input className={inputCls} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="보상 이름" />
-        <input className={inputCls} inputMode="numeric" value={f.cost} onChange={(e) => setF({ ...f, cost: e.target.value.replace(/[^0-9]/g, "") })} placeholder="필요 경험치" />
+        <input className={inputCls} inputMode="numeric" value={f.cost} onChange={(e) => setF({ ...f, cost: e.target.value.replace(/[^0-9]/g, "") })} placeholder="필요 코인" />
         <input className={inputCls} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="시윤이에게 한마디(선택)" />
       </div>
       <div className="mt-2 flex gap-2">

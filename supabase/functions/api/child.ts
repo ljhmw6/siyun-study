@@ -1,6 +1,6 @@
 // 아이 화면용 API. 정답·해설(조건부)·부모 메모·관찰 기록은 절대 내보내지 않는다.
 import { addDays, CAUSES, db, HttpError, mondayOf, must, req, seoulToday, weekday, WRONG_OPEN } from "./shared.ts";
-import { applyRetryResult, assertChildCanSee, autoGrade, awardXp, openWrong, Q_PUBLIC, setWrongStatus } from "./domain.ts";
+import { applyRetryResult, assertChildCanSee, autoGrade, awardXp, openWrong, Q_PUBLIC, setWrongStatus, withImages } from "./domain.ts";
 import { makeSet } from "./arith.ts";
 
 type H = (b: any) => Promise<unknown>;
@@ -10,14 +10,16 @@ async function xpTotal() {
   const ev = must(await d().from("xp_events").select("xp")) as any[];
   const spent = must(await d().from("reward_claims").select("cost,status").neq("status", "rejected")) as any[];
   const earned = ev.reduce((s, r) => s + r.xp, 0);
-  return { earned, spent: spent.reduce((s, r) => s + r.cost, 0), balance: earned - spent.reduce((s, r) => s + r.cost, 0) };
+  // 누적 목표(써도 줄지 않음): app_settings 'xp_goal' {target, until, label}
+  const g = must(await d().from("app_settings").select("value").eq("key", "xp_goal").maybeSingle()) as any;
+  return { earned, spent: spent.reduce((s, r) => s + r.cost, 0), balance: earned - spent.reduce((s, r) => s + r.cost, 0), goal: g?.value ?? null };
 }
 
 async function publicQuestions(ids: string[]) {
   if (!ids.length) return [];
   const qs = must(await d().from("questions").select(Q_PUBLIC).in("id", ids).eq("review_status", "approved")) as any[];
   const order = new Map(ids.map((id, i) => [id, i]));
-  return qs.sort((a, b) => order.get(a.id)! - order.get(b.id)!);
+  return await withImages(qs.sort((a, b) => order.get(a.id)! - order.get(b.id)!));
 }
 
 export const child: Record<string, H> = {
@@ -146,7 +148,7 @@ export const child: Record<string, H> = {
     const items = must(await d().from("wrong_items").select("id,question_id,subject,status,retry_question_id,review_stage,next_review_date,created_at,first_answer_id").not("status", "eq", "retained").order("created_at", { ascending: false }).limit(200)) as any[];
     const today = seoulToday();
     const qids = [...new Set(items.flatMap((w) => [w.question_id, w.retry_question_id].filter(Boolean)))];
-    const qs = qids.length ? must(await d().from("questions").select(Q_PUBLIC).in("id", qids)) as any[] : [];
+    const qs = qids.length ? await withImages(must(await d().from("questions").select(Q_PUBLIC).in("id", qids)) as any[]) : [];
     const ids = items.map((w) => w.id);
     const causes = ids.length ? must(await d().from("error_causes").select("wrong_item_id,cause,memo").eq("by", "child").in("wrong_item_id", ids)) as any[] : [];
     const fbs = ids.length ? must(await d().from("feedbacks").select("wrong_item_id,body,created_at").eq("visible_to_child", true).in("wrong_item_id", ids)) as any[] : [];
@@ -269,7 +271,7 @@ export const child: Record<string, H> = {
       return { id: s.id, level: s.level, total: s.total, problems: s.problems.map((p: any) => p.q), answers: s.answers.map((a: any) => ({ i: a.i, correct: a.correct })) };
     }
     const set = must(await d().from("subject_settings").select("config").eq("subject", "arith").maybeSingle()) as any;
-    const level = Math.min(5, Math.max(1, Number(set?.config?.level ?? 1)));
+    const level = Math.min(6, Math.max(1, Number(set?.config?.level ?? 6)));
     const n = Math.min(40, Math.max(5, Number(set?.config?.count ?? 20)));
     const problems = makeSet(level, n);
     const s = must(await d().from("arith_sessions").insert({ date: today, level, problems, total: problems.length }).select("id").single()) as any;
@@ -332,7 +334,7 @@ export const child: Record<string, H> = {
     const r = must(await d().from("rewards").select("id,cost,active").eq("id", req(b.reward_id, "reward_id")).single()) as any;
     if (!r.active) throw new HttpError(400, "지금은 받을 수 없는 보상이에요");
     const t = await xpTotal();
-    if (t.balance < r.cost) throw new HttpError(400, "경험치가 아직 모자라요");
+    if (t.balance < r.cost) throw new HttpError(400, "코인이 아직 모자라요");
     must(await d().from("reward_claims").insert({ reward_id: r.id, cost: r.cost }));
     return { ok: true };
   },

@@ -1,6 +1,6 @@
 // 부모 화면용 API. 모든 데이터 접근 가능(정답, 메모, 관찰 기록 포함)
 import { addDays, CAUSES, db, HttpError, mondayOf, must, req, seoulToday, sha256 } from "./shared.ts";
-import { applyRetryResult, awardXp, markResolved, openWrong, setWrongStatus, createRemediation } from "./domain.ts";
+import { applyRetryResult, awardXp, markResolved, withImages, openWrong, setWrongStatus, createRemediation } from "./domain.ts";
 import { applyProposal, evaluateProgress, generateSchedule } from "./progress.ts";
 import { ARITH_LEVELS } from "./arith.ts";
 
@@ -47,9 +47,12 @@ export const parent: Record<string, H> = {
       d().from("ai_requests").select("id,feature,status,created_at").in("status", ["pending"]),
     ]);
     const sugg = must(await d().from("reward_suggestions").select("*").eq("status", "pending").order("created_at")) as any[];
+    const ev = must(await d().from("xp_events").select("xp")) as any[];
+    const goal = (must(await d().from("app_settings").select("value").eq("key", "xp_goal").maybeSingle()) as any)?.value ?? null;
+    const coins = { earned: ev.reduce((s, r) => s + r.xp, 0), goal };
     const wc: Record<string, number> = {};
     for (const w of (wrong.data ?? []) as any[]) wc[w.status] = (wc[w.status] ?? 0) + 1;
-    return { today, gradingQueue: grading.count ?? 0, proposals: proposals.data, flagged: flagged.data, wrongByStatus: wc, rewardClaims: claims.data, items: items.data, mood: mood.data, aiRequests: aiReq.data ?? [], rewardSuggestions: sugg };
+    return { today, gradingQueue: grading.count ?? 0, proposals: proposals.data, flagged: flagged.data, wrongByStatus: wc, rewardClaims: claims.data, items: items.data, mood: mood.data, aiRequests: aiReq.data ?? [], rewardSuggestions: sugg, coins };
   },
 
   // ---------- 공통 편집 ----------
@@ -150,12 +153,12 @@ export const parent: Record<string, H> = {
     const ids = atts.map((a) => a.id);
     const answers = ids.length ? must(await d().from("attempt_answers").select("*").in("attempt_id", ids)) as any[] : [];
     const qids = [...new Set(answers.map((a) => a.question_id))];
-    const qs = qids.length ? must(await d().from("questions").select("*, question_keys(*)").in("id", qids)) as any[] : [];
+    const qs = qids.length ? await withImages(must(await d().from("questions").select("*, question_keys(*)").in("id", qids)) as any[]) : [];
     const asg = [...new Set(atts.map((a) => a.assignment_id).filter(Boolean))];
     const assignments = asg.length ? must(await d().from("assignments").select("*").in("id", asg)) as any[] : [];
     // 종이 과제는 배정된 핵심 문제 목록을 함께 보내 부모가 틀린 번호를 눌러 고를 수 있게 한다
     const aqIds = [...new Set(assignments.flatMap((x) => x.question_ids ?? []))];
-    const aqs = aqIds.length ? must(await d().from("questions").select("id,page,number,stage,qtype,prompt,choices,data,question_keys(answer,explanation)").in("id", aqIds)) as any[] : [];
+    const aqs = aqIds.length ? await withImages(must(await d().from("questions").select("id,page,number,stage,qtype,prompt,choices,data,question_keys(answer,explanation)").in("id", aqIds)) as any[]) : [];
     for (const x of assignments) x.questions = (x.question_ids ?? []).map((id: string) => aqs.find((q) => q.id === id)).filter(Boolean);
     const aiOut = ids.length ? must(await d().from("ai_outputs").select("*").in("feature", ["photo_assist", "essay_assist"]).order("created_at", { ascending: false }).limit(200)) as any[] : [];
     return {
@@ -374,7 +377,7 @@ export const parent: Record<string, H> = {
     if (sg.status !== "pending") throw new HttpError(409, "이미 답한 제안이에요");
     if (b.action === "approve") {
       const cost = Math.round(Number(req(b.cost, "cost")));
-      if (!(cost >= 0)) throw new HttpError(400, "경험치를 숫자로 적어 주세요");
+      if (!(cost >= 0)) throw new HttpError(400, "코인을 숫자로 적어 주세요");
       const r = must(await d().from("rewards").insert({ name: String(b.name ?? sg.name).slice(0, 100), cost, note: b.note ?? sg.reason ?? null, active: true }).select("id").single()) as any;
       must(await d().from("reward_suggestions").update({ status: "approved", reward_id: r.id, parent_note: b.note ?? null, decided_at: now() }).eq("id", sg.id));
     } else {

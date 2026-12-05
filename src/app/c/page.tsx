@@ -61,8 +61,9 @@ function Today({ k, t, api, reload, setOpen, setTab, say }: Any) {
       <div className="overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-600 to-violet-600 p-6 text-white shadow-lg shadow-indigo-200">
         <div className="flex items-start justify-between gap-3">
           <div><p className="text-indigo-100">{dayStr}</p><h1 className="mt-1 text-3xl font-extrabold">시윤아, {hello} 👋</h1></div>
-          <div className="rounded-2xl bg-white/15 px-4 py-2 text-center backdrop-blur"><p className="text-xs text-indigo-100">경험치</p><p className="text-2xl font-extrabold">⭐ {t.xp.balance}</p></div>
+          <div className="rounded-2xl bg-white/15 px-4 py-2 text-center backdrop-blur"><p className="text-xs text-indigo-100">쓸 수 있는 코인</p><p className="text-2xl font-extrabold">🪙 {t.xp.balance}</p></div>
         </div>
+        <GoalBar xp={t.xp} light />
         {total > 0 && <div className="mt-5"><div className="mb-1.5 flex justify-between text-sm text-indigo-100"><span>오늘 할 일</span><span className="font-bold text-white">{doneN} / {total}</span></div><div className="h-3 overflow-hidden rounded-full bg-white/25"><div className="h-full rounded-full bg-white transition-all" style={{ width: `${Math.round((doneN / total) * 100)}%` }} /></div>{doneN === total && <p className="mt-2 font-bold">🎉 오늘 할 일을 다 했어요!</p>}</div>}
       </div>
       <div className="flex flex-col lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:grid-rows-[auto_auto_auto_1fr] lg:items-start lg:gap-x-8">
@@ -296,7 +297,8 @@ function Assignment({ a, api, say, reloadA }: Any) {
         const r = results.find((x: Any) => x.question_id === q.id);
         return (
           <Card key={q.id}>
-            <p className="mb-3 text-lg font-semibold leading-relaxed"><span className="mr-2 inline-flex h-8 w-8 items-center justify-center rounded-full bg-indigo-600 text-base text-white">{idx + 1}</span>{q.prompt}</p>
+            <p className="mb-3 text-lg font-semibold leading-relaxed"><span className="mr-2 inline-flex h-8 w-8 items-center justify-center rounded-full bg-indigo-600 text-base text-white">{idx + 1}</span>{q.image_url ? "" : q.prompt}</p>
+            {q.image_url && <QImage url={q.image_url} />}
             {q.data?.text && <p className="mb-2 whitespace-pre-wrap rounded-lg bg-slate-50 p-3">{q.data.text}</p>}
             {q.data?.table && <table className="mb-2 w-full border text-center">{q.data.table.map((row: string[], ri: number) => <tr key={ri}>{row.map((c, ci) => <td key={ci} className="border p-1">{c}</td>)}</tr>)}</table>}
             {photoMode ? <QView q={q} /> : <QInput q={q} v={ans[q.id]} set={(v: Any) => setAns({ ...ans, [q.id]: v })} locked={submitted} />}
@@ -453,8 +455,8 @@ function WrongCard({ w, api, say, reload }: Any) {
   return (
     <Card className="mb-3">
       <div className="mb-1 flex items-center justify-between"><Pill tone={w.status === "remedial_needed" ? "rose" : "indigo"}>{w.reviewDue ? "복습할 시간" : STATUS_LABEL[w.status]}</Pill><span className="text-slate-500">{SUBJECT_LABEL[w.subject]}</span></div>
-      <p className="text-lg font-semibold">{q?.prompt ?? "교재 문제"}</p>
-      {q?.qtype === "paper" && <p className="text-slate-600">교재 {q.page ? `${q.page}쪽 ` : ""}{q.number}번 문제를 종이에 다시 풀어요</p>}
+      {q?.image_url ? <QImage url={q.image_url} /> : <p className="text-lg font-semibold">{q?.prompt ?? "교재 문제"}</p>}
+      {q?.qtype === "paper" && !q?.image_url && <p className="text-slate-600">교재 {q.page ? `${q.page}쪽 ` : ""}{q.number}번 문제를 종이에 다시 풀어요</p>}
       {w.first_answer && <p className="mt-1 text-slate-600">내가 쓴 답: {typeof w.first_answer === "object" ? JSON.stringify(w.first_answer) : String(w.first_answer)}</p>}
       {w.feedback.map((f: Any, i: number) => <p key={i} className="mt-2 rounded-lg bg-amber-50 p-2">💬 {f.body}</p>)}
       <div className="mt-3">
@@ -515,17 +517,17 @@ function SuggestBox({ api, say, reload, list }: Any) {
   return (
     <>
       <Card className="mb-3">
-        <p className="mb-3 text-slate-600">받고 싶은 보상이 있으면 제안해요. 부모님이 보고 경험치를 정해서 보상에 넣어 줘요.</p>
+        <p className="mb-3 text-slate-600">받고 싶은 보상이 있으면 제안해요. 부모님이 보고 코인을 정해서 보상에 넣어 줘요.</p>
         <div className="grid gap-2 lg:grid-cols-[2fr_1fr]">
           <input className={inputCls} placeholder="어떤 보상? (예: 주말에 보드게임 1시간)" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
-          <input className={inputCls} inputMode="numeric" placeholder="경험치 얼마쯤?" value={f.wish_cost} onChange={(e) => setF({ ...f, wish_cost: e.target.value.replace(/[^0-9]/g, "") })} />
+          <input className={inputCls} inputMode="numeric" placeholder="코인 얼마쯤?" value={f.wish_cost} onChange={(e) => setF({ ...f, wish_cost: e.target.value.replace(/[^0-9]/g, "") })} />
         </div>
         <input className={inputCls + " mt-2"} placeholder="왜 받고 싶어요?" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} />
         <div className="mt-3"><Btn disabled={!f.name.trim()} onClick={async () => { try { await api("reward.suggest", { name: f.name, wish_cost: f.wish_cost || null, reason: f.reason || null }); setF({ name: "", wish_cost: "", reason: "" }); say("부모님께 제안했어요"); reload(); } catch (e) { say((e as Error).message); } }}>제안하기</Btn></div>
       </Card>
       {list.length > 0 && <div className="grid gap-2 lg:grid-cols-2">{list.map((g: Any) => (
         <Card key={g.id} className="p-4"><div className="flex flex-wrap items-center gap-2"><b className="flex-1">{g.name}</b><Pill tone={tone(g.status)}>{label[g.status]}</Pill></div>
-          <p className="text-sm text-slate-500">{g.wish_cost != null ? `바란 경험치 ${g.wish_cost}` : ""}{g.reason ? ` · ${g.reason}` : ""}</p>
+          <p className="text-sm text-slate-500">{g.wish_cost != null ? `바란 코인 ${g.wish_cost}` : ""}{g.reason ? ` · ${g.reason}` : ""}</p>
           {g.parent_note && <p className="mt-1 rounded-xl bg-amber-50 p-2 text-sm">💬 {g.parent_note}</p>}
         </Card>))}</div>}
     </>
@@ -540,14 +542,39 @@ function Rewards({ api, say }: Any) {
   const label = (c: string) => x.rules.find((r: Any) => r.code === c)?.label ?? c;
   return (
     <>
-      <div className="rounded-3xl bg-gradient-to-br from-amber-400 to-orange-500 p-6 text-center text-white shadow-lg shadow-amber-200"><p className="text-amber-50">내 경험치</p><p className="mt-1 text-6xl font-extrabold">⭐ {d.xp.balance}</p></div>
+      <div className="rounded-3xl bg-gradient-to-br from-amber-400 to-orange-500 p-6 text-center text-white shadow-lg shadow-amber-200"><p className="text-amber-50">쓸 수 있는 코인</p><p className="mt-1 text-6xl font-extrabold">🪙 {d.xp.balance}</p><p className="mt-2 text-amber-50">보상을 받으면 줄어들어요. 아래 누적 코인은 줄지 않아요.</p></div>
+      <Card className="mt-3"><GoalBar xp={d.xp} /></Card>
       <H>받을 수 있는 보상</H>
-      <div className="grid lg:grid-cols-2 lg:gap-x-4">{d.rewards.map((r: Any) => <Card key={r.id} className="mb-3 flex items-center gap-4 p-4"><span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-50 text-2xl">🎁</span><div className="flex-1"><b className="text-lg">{r.name}</b><div className="mt-1 flex items-center gap-2"><div className="w-32"><Progress value={Math.min(d.xp.balance, r.cost)} max={r.cost} /></div><span className="text-sm text-slate-500">{r.cost} 경험치</span></div></div><Btn disabled={d.xp.balance < r.cost} onClick={async () => { await api("reward.claim", { reward_id: r.id }); say("부모님께 알렸어요"); load(); }}>받기</Btn></Card>)}</div>
+      <div className="grid lg:grid-cols-2 lg:gap-x-4">{d.rewards.map((r: Any) => <Card key={r.id} className="mb-3 flex items-center gap-4 p-4"><span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-50 text-2xl">🎁</span><div className="flex-1"><b className="text-lg">{r.name}</b><div className="mt-1 flex items-center gap-2"><div className="w-32"><Progress value={Math.min(d.xp.balance, r.cost)} max={r.cost} /></div><span className="text-sm text-slate-500">{r.cost} 코인</span></div></div><Btn disabled={d.xp.balance < r.cost} onClick={async () => { await api("reward.claim", { reward_id: r.id }); say("부모님께 알렸어요"); load(); }}>받기</Btn></Card>)}</div>
       <H>보상 제안하기</H>
       <SuggestBox api={api} say={say} reload={load} list={d.suggestions ?? []} />
       {d.claims.length > 0 && <><H>신청 기록</H>{d.claims.map((c: Any) => <p key={c.id}>{c.created_at.slice(0, 10)} · <Pill tone={c.status === "approved" ? "green" : c.status === "rejected" ? "rose" : "amber"}>{{ pending: "기다리는 중", approved: "받았어요", rejected: "다음에" }[c.status as string]}</Pill></p>)}</>}
-      <H>최근 경험치</H>
+      <H>최근 받은 코인</H>
       {x.recent.map((e: Any, i: number) => <p key={i} className="text-slate-700">{e.date} · {label(e.code)} +{e.xp}</p>)}
     </>
   );
+}
+
+// 누적 코인 목표: 보상에 써도 줄지 않는 "지금까지 모은 코인"
+function GoalBar({ xp, light }: Any) {
+  const g = xp?.goal;
+  if (!g?.target) return null;
+  const pct = Math.min(100, Math.round((xp.earned / g.target) * 100));
+  const until = g.until ? `${Number(g.until.slice(5, 7))}월 ${Number(g.until.slice(8, 10))}일` : "";
+  const left = g.until ? Math.max(0, Math.ceil((new Date(g.until + "T23:59:59+09:00").getTime() - Date.now()) / 86400000)) : null;
+  return (
+    <div className={light ? "mt-4" : ""}>
+      <div className={`mb-1.5 flex flex-wrap justify-between gap-1 text-sm ${light ? "text-indigo-100" : "text-slate-600"}`}>
+        <span>🏆 {until}까지 누적 {g.target.toLocaleString()} 코인{g.label ? ` · ${g.label}` : ""}</span>
+        <span className={`font-bold ${light ? "text-white" : "text-slate-900"}`}>{xp.earned.toLocaleString()} / {g.target.toLocaleString()}{left !== null ? ` · ${left}일 남음` : ""}</span>
+      </div>
+      <div className={`h-3 overflow-hidden rounded-full ${light ? "bg-white/25" : "bg-slate-100"}`}><div className={`h-full rounded-full transition-all ${light ? "bg-amber-300" : "bg-amber-500"}`} style={{ width: `${pct}%` }} /></div>
+      {xp.earned >= g.target && <p className={`mt-2 font-bold ${light ? "" : "text-amber-600"}`}>🎉 목표를 이뤘어요!</p>}
+    </div>
+  );
+}
+
+// 교재에서 잘라 온 문제 그림. 누르면 크게 볼 수 있다
+function QImage({ url }: Any) {
+  return <a href={url} target="_blank" rel="noreferrer"><img src={url} alt="문제" className="w-full rounded-xl bg-white ring-1 ring-slate-200" /></a>;
 }
