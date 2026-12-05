@@ -48,9 +48,9 @@ const ROUTINE_GROUPS = [
 function routineGroup(time: string | null) { if (!time) return "any"; return Number(time.slice(0, 2)) < 12 ? "am" : "pm"; }
 // 인사말: 아침·낮·저녁마다 여러 문장 중 날짜로 하나를 골라 매일 바뀌게 한다(같은 날엔 그대로)
 const HELLO = {
-  morning: ["좋은 아침이에요", "오늘도 반가워요", "상쾌하게 시작해 봐요", "오늘은 어떤 걸 알게 될까요?", "천천히, 하나씩 해 봐요", "어제보다 한 걸음만 더!", "잘 잤어요? 오늘도 화이팅"],
-  day: ["오늘도 힘내요", "지금까지 잘하고 있어요", "조금만 더 하면 끝이에요", "모르는 건 표시해 두면 돼요", "집중하는 모습 멋져요", "쉬엄쉬엄, 그래도 끝까지!", "하나씩 해내는 중이에요"],
-  evening: ["오늘 하루 수고했어요", "오늘도 정말 잘했어요", "남은 것만 마무리해요", "오늘 배운 것 하나 떠올려 봐요", "푹 쉬고 내일 또 만나요", "끝까지 해낸 시윤이 최고예요", "오늘의 나에게 박수!"],
+  morning: ["좋은 아침!", "오늘도 반가워!", "상쾌하게 시작해 보자", "오늘은 뭘 알게 될까?", "천천히 하나씩 해 보자", "어제보다 한 걸음만 더!", "잘 잤어? 오늘도 파이팅"],
+  day: ["오늘도 힘내!", "지금까지 잘하고 있어", "조금만 더 하면 끝이야", "모르는 건 표시해 두면 돼", "집중하는 모습 멋지다", "쉬엄쉬엄, 그래도 끝까지!", "하나씩 해내는 중이야"],
+  evening: ["오늘 하루 수고했어", "오늘도 정말 잘했어", "남은 것만 마무리하자", "오늘 배운 거 하나 떠올려 볼까?", "푹 쉬고 내일 또 만나", "끝까지 해낸 시윤이 최고야", "오늘의 나에게 박수!"],
 };
 function greeting(date: string, hour: number) {
   const list = hour < 12 ? HELLO.morning : hour < 18 ? HELLO.day : HELLO.evening;
@@ -70,13 +70,15 @@ function Today({ k, t, api, reload, setOpen, setTab, say }: Any) {
   const hello = greeting(t.date, hour);
   return (
     <>
-      <div className="overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-600 to-violet-600 p-6 text-white shadow-lg shadow-indigo-200">
+      <div className="overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-600 to-violet-600 px-5 py-4 text-white shadow-lg shadow-indigo-200 lg:px-6">
         <div className="flex items-start justify-between gap-3">
-          <div><p className="text-indigo-100">{dayStr}</p><h1 className="mt-1 text-3xl font-extrabold">시윤아, {hello} 👋</h1></div>
-          <div className="rounded-2xl bg-white/15 px-4 py-2 text-center backdrop-blur"><p className="text-xs text-indigo-100">쓸 수 있는 코인</p><p className="text-2xl font-extrabold">🪙 {t.xp.balance}</p></div>
+          <div><p className="text-sm text-indigo-100">{dayStr}</p><h1 className="mt-0.5 text-2xl font-extrabold">시윤아, {hello} 👋</h1></div>
+          <div className="shrink-0 rounded-2xl bg-white/15 px-4 py-1.5 text-center backdrop-blur"><p className="text-xs text-indigo-100">쓸 수 있는 코인</p><p className="text-2xl font-extrabold">🪙 {t.xp.balance}</p></div>
         </div>
+        <div className="mt-3 grid gap-3 lg:grid-cols-2 lg:gap-6">
         <GoalBar xp={t.xp} light />
-        {total > 0 && <div className="mt-5"><div className="mb-1.5 flex justify-between text-sm text-indigo-100"><span>오늘 할 일</span><span className="font-bold text-white">{doneN} / {total}</span></div><div className="h-3 overflow-hidden rounded-full bg-white/25"><div className="h-full rounded-full bg-white transition-all" style={{ width: `${Math.round((doneN / total) * 100)}%` }} /></div>{doneN === total && <p className="mt-2 font-bold">🎉 오늘 할 일을 다 했어요!</p>}</div>}
+        {total > 0 && <div><div className="mb-1.5 flex justify-between text-sm text-indigo-100"><span>오늘 할 일</span><span className="font-bold text-white">{doneN} / {total}</span></div><div className="h-3 overflow-hidden rounded-full bg-white/25"><div className="h-full rounded-full bg-white transition-all" style={{ width: `${Math.round((doneN / total) * 100)}%` }} /></div>{doneN === total && <p className="mt-1 font-bold">🎉 오늘 할 일 다 했다!</p>}</div>}
+        </div>
       </div>
       <div className="flex flex-col lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:grid-rows-[auto_auto_auto_1fr] lg:items-start lg:gap-x-8">
       <section className="lg:col-start-1 lg:row-span-4 lg:row-start-1">
@@ -663,7 +665,7 @@ function GoalBar({ xp, light }: Any) {
   const until = g.until ? `${Number(g.until.slice(5, 7))}월 ${Number(g.until.slice(8, 10))}일` : "";
   const left = g.until ? Math.max(0, Math.ceil((new Date(g.until + "T23:59:59+09:00").getTime() - Date.now()) / 86400000)) : null;
   return (
-    <div className={light ? "mt-4" : ""}>
+    <div>
       <div className={`mb-1.5 flex flex-wrap justify-between gap-1 text-sm ${light ? "text-indigo-100" : "text-slate-600"}`}>
         <span>🏆 {until}까지 누적 {g.target.toLocaleString()} 코인{g.label ? ` · ${g.label}` : ""}</span>
         <span className={`font-bold ${light ? "text-white" : "text-slate-900"}`}>{xp.earned.toLocaleString()} / {g.target.toLocaleString()}{left !== null ? ` · ${left}일 남음` : ""}</span>
