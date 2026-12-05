@@ -157,7 +157,7 @@ function Item({ i, api, reload, setOpen, setTab }: Any) {
     if (i.kind === "arith") return setOpen({ type: "arith", item: i });
     if (i.kind === "wrong_review") return setTab("wrong");
     if (i.kind === "reflection") return setTab("reflect");
-    if (i.kind === "study") return setOpen({ type: "before", item: i });
+    if (i.kind === "study") return setOpen({ type: i.status === "planned" ? "before" : "work", item: i }); // 이어서 할 때는 시작 전 체크를 다시 묻지 않음
     reload();
   }
   const tone = SUBJECT_TONE[i.subject] ?? { bar: "bg-slate-400", bg: "bg-slate-50", text: "text-slate-600" };
@@ -180,7 +180,7 @@ function Item({ i, api, reload, setOpen, setTab }: Any) {
 
 // ---------- 열린 화면들 ----------
 function Open({ open, api, onClose, say }: Any) {
-  const [stage, setStage] = useState<string>(open.type === "arith" ? "arith" : "before");
+  const [stage, setStage] = useState<string>(open.type === "arith" ? "arith" : open.type === "work" ? "work" : "before");
   const item = open.item;
   if (stage === "before") return <Checkin phase="before" item={item} api={api} onDone={() => setStage("work")} />;
   if (stage === "work") return <Work item={item} api={api} onFinish={() => setStage("after")} onClose={onClose} say={say} />;
@@ -238,6 +238,46 @@ function Work({ item, api, onFinish, onClose, say }: Any) {
   );
 }
 
+// 책에서 풀 문제 목록: "p.88 2·3 / p.89 6·7" → 쪽별 번호 칩
+function PaperList({ material, pages }: Any) {
+  const groups = String(pages).split("/").map((g) => g.trim()).filter(Boolean).map((g) => { const m = /^p\.(\S+)\s+(.+)$/.exec(g); return m ? { page: m[1], nums: m[2].split("·").map((x) => x.trim()) } : { page: "", nums: [g] }; });
+  const total = groups.reduce((n, g) => n + g.nums.length, 0);
+  return (
+    <Card className="mb-3 bg-amber-50/60 ring-amber-200">
+      <p className="text-lg font-bold">📖 책을 펴고 풀어요{material ? ` · ${material.title}` : ""}</p>
+      <p className="mb-3 text-slate-600">아래 {total}문제만 골라 풀면 돼요. 공책이나 책에 풀고 사진을 찍어 내요.</p>
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{groups.map((g, i) => (
+        <div key={i} className="rounded-2xl bg-white p-3 ring-1 ring-amber-100">
+          <p className="mb-2 text-xl font-extrabold text-amber-700">{g.page ? `${g.page}쪽` : "문제"}</p>
+          <div className="flex flex-wrap gap-2">{g.nums.map((n) => <span key={n} className="min-w-12 rounded-xl bg-amber-100 px-3 py-2 text-center text-lg font-bold text-amber-900">{/^\d+$/.test(n) ? `${n}번` : n}</span>)}</div>
+        </div>
+      ))}</div>
+    </Card>
+  );
+}
+
+// 사진 올리기: 카메라로 바로 찍기 또는 앨범에서 고르기
+function PhotoPicker({ photos, setPhotos }: Any) {
+  const [busy, setBusy] = useState(false);
+  async function add(files: FileList | null) {
+    if (!files?.length) return;
+    setBusy(true);
+    try { const out: string[] = []; for (const f of [...files]) out.push(await shrinkPhoto(f)); setPhotos((p: string[]) => [...p, ...out]); } finally { setBusy(false); }
+  }
+  const btn = "flex min-h-16 flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl text-lg font-bold";
+  return (
+    <div>
+      <div className="flex gap-2">
+        <label className={`${btn} bg-indigo-600 text-white shadow`}>📷 바로 찍기<input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { add(e.target.files); e.target.value = ""; }} /></label>
+        <label className={`${btn} bg-slate-100 text-slate-700`}>🖼️ 앨범에서<input type="file" accept="image/*" multiple className="hidden" onChange={(e) => { add(e.target.files); e.target.value = ""; }} /></label>
+      </div>
+      {busy && <p className="mt-2 text-slate-500">사진 준비 중…</p>}
+      {photos.length > 0 && <p className="mt-3 font-semibold">{photos.length}장 · 더 찍어도 돼요</p>}
+      <div className="mt-2 flex flex-wrap gap-2">{photos.map((p: string, i: number) => <div key={i} className="relative"><img src={p} alt="" className="h-28 rounded-xl" /><button className="absolute -right-2 -top-2 h-8 w-8 rounded-full bg-black/70 text-white" onClick={() => setPhotos(photos.filter((_: string, j: number) => j !== i))}>×</button></div>)}</div>
+    </div>
+  );
+}
+
 function Assignment({ a, api, say, reloadA }: Any) {
   const { assignment: as, questions, contents, results, material } = a;
   const submitted = a.attempts.length > 0;
@@ -246,7 +286,7 @@ function Assignment({ a, api, say, reloadA }: Any) {
   const { busy, run } = useAsync();
   return (
     <div>
-      {material && <p className="mb-2 text-slate-600">교재: {material.title} {as.pages && `· ${as.pages}`}</p>}
+      {as.mode === "paper" && as.pages ? <PaperList material={material} pages={as.pages} /> : material && <p className="mb-2 text-slate-600">교재: {material.title} {as.pages && `· ${as.pages}`}</p>}
       {as.instructions && <Card className="mb-3 whitespace-pre-wrap">{as.instructions}</Card>}
       {contents.map((c: Any) => <Card key={c.id} className="mb-3"><h3 className="mb-1 text-lg font-bold">{c.title}</h3><div className="whitespace-pre-wrap text-lg leading-relaxed">{c.body}</div>{c.source_ref && <p className="mt-1 text-sm text-slate-500">{c.source_ref}</p>}</Card>)}
       {as.mode === "online" && <div className="mb-3 grid items-start gap-3 lg:grid-cols-2">{questions.map((q: Any, idx: number) => {
@@ -268,8 +308,7 @@ function Assignment({ a, api, say, reloadA }: Any) {
         <Card>
           <p className="mb-2 text-lg font-semibold">{submitted ? "사진을 냈어요. 부모님이 채점해요." : "종이에 푼 풀이를 사진으로 찍어요"}</p>
           {!submitted && <>
-            <input type="file" accept="image/*" capture="environment" multiple onChange={async (e) => { const fs = [...(e.target.files ?? [])]; const out = []; for (const f of fs) out.push(await shrinkPhoto(f)); setPhotos([...photos, ...out]); e.target.value = ""; }} />
-            <div className="mt-2 flex flex-wrap gap-2">{photos.map((p, i) => <div key={i} className="relative"><img src={p} alt="" className="h-24 rounded-lg" /><button className="absolute right-0 top-0 rounded-full bg-black/60 px-2 text-white" onClick={() => setPhotos(photos.filter((_, j) => j !== i))}>×</button></div>)}</div>
+            <PhotoPicker photos={photos} setPhotos={setPhotos} />
             <div className="mt-3"><Btn disabled={!photos.length || busy} onClick={() => run(async () => { await api("assignment.submit_paper", { assignment_id: as.id, photos }); setPhotos([]); say("사진을 냈어요"); reloadA(); })}>사진 제출</Btn></div>
           </>}
         </Card>
@@ -402,7 +441,7 @@ function WrongCard({ w, api, say, reload }: Any) {
       <div className="mt-3 rounded-xl bg-slate-50 p-3">
         <p className="mb-2 font-semibold">{w.status === "remedial_needed" ? "보충 문제에 도전" : "다시 풀어 봐요"}</p>
         {q?.qtype === "paper" ? (
-          <><input type="file" accept="image/*" capture="environment" multiple onChange={async (e) => { const out = []; for (const f of [...(e.target.files ?? [])]) out.push(await shrinkPhoto(f)); setPhotos([...photos, ...out]); e.target.value = ""; }} /><div className="mt-2 flex gap-2">{photos.map((p, i) => <img key={i} src={p} alt="" className="h-20 rounded" />)}</div></>
+          <PhotoPicker photos={photos} setPhotos={setPhotos} />
         ) : <QInput q={q} v={ans} set={setAns} />}
         <div className="mt-2"><Btn disabled={busy || (q?.qtype === "paper" ? !photos.length : ans === null || ans === "")} onClick={() => retry()}>제출</Btn></div>
       </div>
