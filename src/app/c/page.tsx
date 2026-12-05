@@ -126,15 +126,17 @@ function PushCard({ k, say }: Any) {
 }
 
 function MoodCard({ api, reload }: Any) {
-  const [mood, setMood] = useState(0), [energy, setEnergy] = useState(0);
+  const [mood, setMood] = useState(0), [energy, setEnergy] = useState(0), [note, setNote] = useState("");
   const faces = ["😢", "🙁", "😐", "🙂", "😄"];
   return (
     <Card className="mt-4">
       <p className="mb-3 text-lg font-bold">지금 기분은 어때요?</p>
       <div className="flex gap-2">{faces.map((f, i) => <button key={i} onClick={() => setMood(i + 1)} className={`h-16 flex-1 rounded-2xl text-4xl transition ${mood === i + 1 ? "scale-105 bg-indigo-100 ring-2 ring-indigo-500" : "bg-slate-50 hover:bg-slate-100"}`}>{f}</button>)}</div>
-      <p className="mb-2 mt-4 text-lg font-bold">힘은 얼마나 남았어요?</p>
-      <div className="flex gap-2">{["바닥", "조금", "보통", "넉넉", "가득"].map((f, i) => <button key={i} onClick={() => setEnergy(i + 1)} className={`h-12 flex-1 rounded-2xl font-semibold ${energy === i + 1 ? "bg-indigo-100 text-indigo-700 ring-2 ring-indigo-500" : "bg-slate-50 text-slate-600"}`}>{f}</button>)}</div>
-      <div className="mt-3 flex gap-2"><Btn disabled={!mood && !energy} onClick={async () => { await api("mood.save", { moment: "before_study", mood: mood || null, energy: energy || null }); reload(); }}>저장</Btn></div>
+      <p className="mb-2 mt-4 text-lg font-bold">오늘 공부할 마음은 어때요?</p>
+      <div className="flex gap-2">{["하기 싫어요", "조금 싫어요", "그냥 그래요", "해 볼 만해요", "하고 싶어요"].map((f, i) => <button key={i} onClick={() => setEnergy(i + 1)} className={`min-h-12 flex-1 rounded-2xl px-1 text-sm font-semibold sm:text-base ${energy === i + 1 ? "bg-indigo-100 text-indigo-700 ring-2 ring-indigo-500" : "bg-slate-50 text-slate-600"}`}>{f}</button>)}</div>
+      <p className="mb-2 mt-4 text-lg font-bold">요즘 마음에 걸리는 일이 있어요?</p>
+      <input className={inputCls} value={note} onChange={(e) => setNote(e.target.value)} placeholder="있으면 짧게 적어요 (없으면 비워 둬도 돼요)" />
+      <div className="mt-3 flex gap-2"><Btn disabled={!mood && !energy} onClick={async () => { await api("mood.save", { moment: "before_study", mood: mood || null, energy: energy || null, note: note.trim() || null }); reload(); }}>저장</Btn></div>
     </Card>
   );
 }

@@ -32,7 +32,7 @@ export function Dashboard({ api, say, go }: P & { go: (t: string) => void }) {
       <H>오늘 일정 진행</H>
       {!d.items.length && <Empty icon="🗓️">오늘 일정이 없어요.</Empty>}
       {d.items.map((i: Any) => <Card key={i.id} className="mb-2 flex items-center gap-3 p-4"><span className="text-2xl">{SUBJECT_ICON[i.subject ?? i.kind] ?? "📌"}</span><div className="flex-1"><b>{i.title}</b>{i.detail && <p className="text-sm text-slate-500">{i.detail}</p>}</div><Pill tone={i.status === "done" ? "green" : i.status === "in_progress" ? "amber" : "slate"}>{{ planned: "예정", in_progress: "하는 중", done: "끝", skipped: "건너뜀" }[i.status as string]}</Pill>{i.started_at && <span className="text-sm text-slate-500">{new Date(i.started_at).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}~{i.completed_at ? new Date(i.completed_at).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" }) : ""}</span>}</Card>)}
-      {mood.length > 0 && <><H>최근 마음 기록 (시윤이가 직접 고른 값)</H><div className="flex flex-wrap gap-2">{mood.map((m: Any, i: number) => <Pill key={i} tone={m.mood <= 2 ? "rose" : m.mood === 3 ? "amber" : "green"}>{m.date.slice(5)} {["😢", "🙁", "😐", "🙂", "😄"][m.mood - 1]} 힘 {m.energy ?? "-"}</Pill>)}</div></>}
+      {mood.length > 0 && <><H>최근 마음 기록 (시윤이가 직접 고른 값)</H><div className="flex flex-wrap gap-2">{mood.map((m: Any, i: number) => <Pill key={i} tone={m.mood <= 2 ? "rose" : m.mood === 3 ? "amber" : "green"}>{m.date.slice(5)} {["😢", "🙁", "😐", "🙂", "😄"][m.mood - 1]} 공부 마음 {m.energy ?? "-"}{m.note ? ` · ${m.note}` : ""}</Pill>)}</div></>}
     </>
   );
 }

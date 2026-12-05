@@ -47,7 +47,7 @@ export function Insight({ api }: P) {
         <H>고쳐 쓴 기록 (이전 글)</H>
         {r.revisions.length ? r.revisions.slice(0, 10).map((x: Any) => <Card key={x.id} className="mb-1 text-sm text-slate-600">{x.revised_at.slice(0, 16).replace("T", " ")} · {JSON.stringify(x.previous)}</Card>) : <Card>고친 기록이 없어요</Card>}
         <H>마음 기록</H>
-        <Card>{r.mood.length ? r.mood.map((m: Any, i: number) => <p key={i}>{m.date} {m.moment === "before_study" ? "공부 전" : "하루 끝"} · {m.mood ? ["😢", "🙁", "😐", "🙂", "😄"][m.mood - 1] : ""} {m.energy ? `힘 ${m.energy}` : ""} {m.note && `· ${m.note}`}</p>) : "기록 없음"}</Card>
+        <Card>{r.mood.length ? r.mood.map((m: Any, i: number) => <p key={i}>{m.date} {m.moment === "before_study" ? "공부 전" : "하루 끝"} · {m.mood ? ["😢", "🙁", "😐", "🙂", "😄"][m.mood - 1] : ""} {m.energy ? `공부 마음 ${m.energy}/5` : ""} {m.note && `· ${m.note}`}</p>) : "기록 없음"}</Card>
       </>)}
     </>
   );
