@@ -60,30 +60,178 @@ export function Edit({ title, row, setRow, fields, onSave }: Any) {
   );
 }
 
+// ---------- 진도 계획 ----------
+const PLAN_FROM = "2026-12-07", PLAN_TO = "2027-02-28";
+const SUBJ_COLOR: Record<string, string> = { math: "bg-indigo-500", science: "bg-emerald-500", social: "bg-amber-500", vocab: "bg-sky-500", writing: "bg-fuchsia-500" };
+const kstToday = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+const addD = (d: string, n: number) => new Date(new Date(d + "T00:00:00Z").getTime() + n * 86400e3).toISOString().slice(0, 10);
+const dayDiff = (a: string, b: string) => Math.round((new Date(b + "T00:00:00Z").getTime() - new Date(a + "T00:00:00Z").getTime()) / 86400e3);
+const md = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
+// 그 과목이 공부하는 날(요일 설정)과 하루 문제 수(날짜별 설정 반영)
+function perDay(st: Any, date: string) {
+  let n = Number(st?.config?.per_day ?? 6);
+  for (const e of [...(st?.config?.per_day_by_date ?? [])].sort((a: Any, b: Any) => String(a.from).localeCompare(String(b.from)))) if (e?.from && e.from <= date && Number(e.n) > 0) n = Number(e.n);
+  return n;
+}
+function studyDays(st: Any, from: string, to: string) {
+  const out: string[] = [];
+  for (let d = from; d <= to; d = addD(d, 1)) if ((st?.days ?? []).includes(new Date(d + "T00:00:00Z").getUTCDay())) out.push(d);
+  return out;
+}
+
 function Progress({ api, say }: P) {
   const [o, setO] = useState<Any>(null);
   const [sub, setSub] = useState("math");
-  const [pick, setPick] = useState<string[]>([]);
-  const [pf, setPf] = useState({ label: "", start: "2026-12-07", end: "" });
-  const [gf, setGf] = useState("");
-  const load = useCallback(() => api("progress.overview").then(setO), [api]);
+  const [make, setMake] = useState(false);
+  const load = useCallback(async () => {
+    const [ov, qs, asg, items, sets] = await Promise.all([
+      api("progress.overview"),
+      api("crud.list", { table: "questions", select: "id,unit_id,review_status,qtype,core,similar_of", limit: 2000 }),
+      api("crud.list", { table: "assignments", select: "id,question_ids", limit: 2000 }),
+      api("crud.list", { table: "schedule_items", select: "assignment_id,status", limit: 2000 }),
+      api("crud.list", { table: "subject_settings" }),
+    ]);
+    setO({ ...ov, qs, asg, items, sets });
+  }, [api]);
   useEffect(() => { load(); }, [load]);
-  if (!o) return null;
-  const units = o.units.filter((u: Any) => u.subject === sub && (!gf || String(u.grade) === gf));
+  if (!o) return <Empty icon="⏳">불러오는 중…</Empty>;
+  const today = kstToday();
   const st = (id: string) => o.progress.find((p: Any) => p.unit_id === id && p.stage === "unit")?.status ?? "not_started";
+  // 문제 상태: 준비됨(승인) / 배정됨 / 끝냄(일정 완료)
+  const doneAsg = new Set(o.items.filter((i: Any) => i.status === "done" && i.assignment_id).map((i: Any) => i.assignment_id));
+  const assigned = new Set<string>(o.asg.flatMap((a: Any) => a.question_ids ?? []));
+  const finished = new Set<string>(o.asg.filter((a: Any) => doneAsg.has(a.id)).flatMap((a: Any) => a.question_ids ?? []));
+  const pool = (unitIds: string[]) => o.qs.filter((q: Any) => unitIds.includes(q.unit_id) && q.review_status === "approved" && !q.similar_of && (q.qtype !== "paper" || q.core));
+  const plans = o.plans.filter((p: Any) => p.subject === sub).sort((a: Any, b: Any) => a.start_date.localeCompare(b.start_date));
+  const set = o.sets.find((x: Any) => x.subject === sub);
+
   return (
     <>
-      <div className="mb-2 flex flex-wrap gap-2">{["math", "science", "social", "vocab", "writing"].map((s) => <Btn key={s} kind={sub === s ? "main" : "sub"} onClick={() => { setSub(s); setPick([]); }}>{SUBJECT_LABEL[s]}</Btn>)}</div>
-      <H>등록된 계획</H>
-      {o.plans.filter((p: Any) => p.subject === sub).map((p: Any) => <Card key={p.id} className="mb-1 flex items-center gap-2"><span className="flex-1"><b>{p.label}</b> {p.start_date} ~ {p.end_date} · 단원 {p.unit_ids.length}개</span><Btn kind="ghost" onClick={async () => { await api("crud.delete", { table: "progress_plans", id: p.id }); load(); }}>삭제</Btn></Card>)}
-      <H>새 계획 만들기 (단원을 순서대로 눌러 고르세요)</H>
-      <div className="mb-2 flex flex-wrap gap-2"><input className={inputCls + " max-w-xs"} placeholder="이름(예: 1개월차 초4 수학)" value={pf.label} onChange={(e) => setPf({ ...pf, label: e.target.value })} /><input type="date" className={inputCls + " max-w-44"} value={pf.start} onChange={(e) => setPf({ ...pf, start: e.target.value })} /><input type="date" className={inputCls + " max-w-44"} value={pf.end} onChange={(e) => setPf({ ...pf, end: e.target.value })} /><select className={inputCls + " max-w-32"} value={gf} onChange={(e) => setGf(e.target.value)}><option value="">전체 학년</option>{[3, 4, 5, 6].map((g) => <option key={g} value={g}>{g}학년</option>)}</select></div>
-      <div className="grid gap-1 md:grid-cols-2">{units.map((u: Any) => { const i = pick.indexOf(u.id); return <button key={u.id} onClick={() => setPick(i >= 0 ? pick.filter((x) => x !== u.id) : [...pick, u.id])} className={`flex items-center gap-2 rounded-xl p-2 text-left ring-1 ${i >= 0 ? "bg-indigo-50 ring-indigo-400" : "bg-white ring-slate-200"}`}><span className="w-7 text-center font-bold text-indigo-700">{i >= 0 ? i + 1 : ""}</span><span className="flex-1">{u.grade ? `${u.grade}-${u.semester ?? ""} ` : ""}{u.title}{u.is_enrichment && <Pill tone="amber">심화</Pill>}</span><Pill tone={st(u.id) === "done" ? "green" : "slate"}>{st(u.id) === "done" ? "완료" : "—"}</Pill></button>; })}</div>
-      {!units.length && <Card>이 과목에 등록된 단원이 없어요. 자료·문제 탭에서 단원을 먼저 넣어요.</Card>}
-      <div className="mt-2"><Btn disabled={!pick.length || !pf.label || !pf.end} onClick={async () => { await api("crud.save", { table: "progress_plans", row: { subject: sub, label: pf.label, start_date: pf.start, end_date: pf.end, unit_ids: pick, seq: o.plans.filter((p: Any) => p.subject === sub).length } }); setPick([]); say("계획을 저장했어요"); load(); }}>계획 저장</Btn></div>
-      <H>단원 진행 표시</H>
-      {units.map((u: Any) => <div key={u.id} className="flex items-center gap-2 border-b py-1"><span className="flex-1">{u.title}</span>{["not_started", "in_progress", "done", "skipped"].map((s) => <button key={s} onClick={async () => { await api("unit.mark", { unit_id: u.id, status: s }); load(); }} className={`rounded-full px-2 py-1 text-sm ${st(u.id) === s ? "bg-indigo-600 text-white" : "bg-slate-100"}`}>{{ not_started: "전", in_progress: "중", done: "완료", skipped: "건너뜀" }[s]}</button>)}</div>)}
+      <Timeline plans={o.plans} today={today} />
+      <div className="mb-3 mt-6 flex flex-wrap items-center gap-2">{["math", "science", "social", "vocab", "writing"].map((s) => <button key={s} onClick={() => setSub(s)} className={`min-h-10 rounded-full px-4 font-semibold ring-1 ${sub === s ? "bg-indigo-600 text-white ring-indigo-600" : "bg-white text-slate-600 ring-slate-200"}`}>{SUBJECT_ICON[s]} {SUBJECT_LABEL[s]}</button>)}
+        <span className="ml-auto" /><Btn kind="soft" onClick={() => setMake(true)}>＋ 새 계획</Btn></div>
+      {!plans.length && <Empty icon="🗺️">이 과목은 진도 계획이 없어요.</Empty>}
+      {plans.map((p: Any) => {
+        const qs = pool(p.unit_ids);
+        const nDone = qs.filter((q: Any) => finished.has(q.id)).length;
+        const left = qs.filter((q: Any) => !assigned.has(q.id)).length;
+        const days = studyDays(set, p.start_date, p.end_date);
+        const passed = days.filter((d) => d < today);
+        const expected = passed.reduce((s, d) => s + perDay(set, d), 0);
+        const need = days.reduce((s, d) => s + perDay(set, d), 0);
+        const pd = perDay(set, today < p.start_date ? p.start_date : today);
+        const live = today >= p.start_date && today <= p.end_date;
+        const state = today > p.end_date ? "끝남" : live ? "진행 중" : `D-${dayDiff(today, p.start_date)}`;
+        const gap = live || today > p.end_date ? Math.round((nDone - expected) / Math.max(1, pd)) : 0;
+        // 준비된(아직 배정 안 된) 문제로 버틸 수 있는 공부 날 수
+        const fromD = today < p.start_date ? p.start_date : today;
+        const coverDays = Math.floor(left / Math.max(1, pd));
+        const futureDays = studyDays(set, fromD, p.end_date);
+        const coverUntil = futureDays[Math.min(coverDays, futureDays.length) - 1];
+        // 앞으로 2주 안에 필요한 양과 비교 (하루 몫보다 많이 모자랄 때만 경고)
+        const win = futureDays.filter((d) => d <= addD(today, 14));
+        const winNeed = win.reduce((s, d) => s + perDay(set, d), 0);
+        const short = today <= p.end_date && win.length > 0 && winNeed - left > pd;
+        const later = today <= p.end_date && !short && coverDays < futureDays.length;
+        const prepBy = addD(p.start_date, -14);
+        const unitsInPlan = p.unit_ids.map((id: string) => o.units.find((u: Any) => u.id === id)).filter(Boolean);
+        const uDone = unitsInPlan.filter((u: Any) => st(u.id) === "done" || st(u.id) === "skipped").length;
+        return (
+          <Card key={p.id} className="mb-4">
+            <div className="flex flex-wrap items-start gap-2">
+              <div className="min-w-0 flex-1"><h3 className="text-xl font-bold">{p.label}</h3><p className="text-sm text-slate-500">{md(p.start_date)} ~ {md(p.end_date)} · 공부하는 날 {days.length}일 · 하루 {pd}문제</p></div>
+              <Pill tone={state === "진행 중" ? "indigo" : state === "끝남" ? "slate" : "sky"}>{state}</Pill>
+              {(live || today > p.end_date) && expected > 0 && <Pill tone={gap >= 0 ? "green" : gap >= -2 ? "amber" : "rose"}>{gap >= 0 ? (gap === 0 ? "예정대로" : `${gap}일 앞섬`) : `${-gap}일 늦음`}</Pill>}
+            </div>
+            <div className="mt-3 grid gap-3 sm:grid-cols-3">
+              <Stat label="끝낸 문제" value={`${nDone}`} sub={`필요 ${need} · 준비 ${qs.length}`} />
+              <Stat label="오늘까지 예정" value={`${expected}`} sub={live ? "지난 공부 날 기준" : "–"} />
+              <Stat label="끝낸 단원" value={`${uDone} / ${unitsInPlan.length}`} sub="단원 진행 표시 기준" />
+            </div>
+            <PlanBar start={p.start_date} end={p.end_date} today={today} done={nDone} need={need} />
+            {short && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">⚠️ 준비된 문제가 {left}개 남아 {coverUntil ? `${md(coverUntil)}까지` : "오늘 몫도 안 되는"} 분량이에요. 2주 앞서 준비하려면 문제를 더 넣어야 해요. (Claude에게 &quot;{SUBJECT_LABEL[sub]} 문제 추가해줘&quot;)</p>}
+            {later && <p className="mt-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-500">📦 준비된 문제 {left}개{coverUntil ? ` (${md(coverUntil)}까지 분량)` : ""}. 나머지는 {win.length === 0 ? `시작 2주 전(${md(prepBy)})부터` : "2주씩 앞서"} 채워 넣을 예정이에요.</p>}
+            <details className="mt-3"><summary className="cursor-pointer text-sm font-semibold text-indigo-700">단원 {unitsInPlan.length}개 보기·진행 표시</summary>
+              <ol className="mt-2 divide-y divide-slate-100">{unitsInPlan.map((u: Any, k: number) => {
+                const uq = pool([u.id]); const ud = uq.filter((q: Any) => finished.has(q.id)).length;
+                return <li key={u.id} className="flex items-center gap-3 py-2"><span className="w-6 text-center text-sm font-bold text-slate-400">{k + 1}</span><span className="min-w-0 flex-1"><span className="font-semibold">{u.title}</span>{u.is_enrichment && <Pill tone="amber" className="ml-1">심화</Pill>}<span className="block text-xs text-slate-500">문제 {ud}/{uq.length}</span></span>
+                  <select className="rounded-lg border-0 bg-slate-100 px-2 py-1.5 text-sm font-semibold" value={st(u.id)} onChange={async (e) => { await api("unit.mark", { unit_id: u.id, status: e.target.value }); say("단원 상태를 바꿨어요"); load(); }}>{[["not_started", "시작 전"], ["in_progress", "진행 중"], ["done", "끝냄"], ["skipped", "건너뜀"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></li>;
+              })}</ol>
+              <p className="mt-2 text-xs text-slate-500">&apos;끝냄·건너뜀&apos;으로 바꾸면 다음 일정부터 그 단원 문제를 내지 않아요.</p>
+            </details>
+            <div className="mt-3 flex justify-end"><button className="text-sm font-semibold text-rose-600" onClick={async () => { if (!confirm(`"${p.label}" 계획을 지울까요? 이미 만든 일정은 남아요.`)) return; await api("crud.delete", { table: "progress_plans", id: p.id }); load(); }}>계획 삭제</button></div>
+          </Card>
+        );
+      })}
+      {make && <NewPlan o={o} sub={sub} api={api} say={say} close={() => setMake(false)} reload={load} />}
     </>
+  );
+}
+
+function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
+  return <div className="rounded-2xl bg-slate-50 p-3"><p className="text-sm text-slate-500">{label}</p><p className="text-2xl font-extrabold">{value}</p>{sub && <p className="text-xs text-slate-400">{sub}</p>}</div>;
+}
+
+// 계획 기간 막대: 진한 부분 = 끝낸 문제 비율, 세로선 = 오늘(시간이 지난 비율)
+function PlanBar({ start, end, today, done, need }: { start: string; end: string; today: string; done: number; need: number }) {
+  const total = Math.max(1, dayDiff(start, end) + 1);
+  const t = Math.min(1, Math.max(0, (dayDiff(start, today) + 0.5) / total));
+  const d = Math.min(1, need ? done / need : 0);
+  return (
+    <div className="mt-4">
+      <div className="relative h-3 rounded-full bg-slate-100">
+        <div className="h-3 rounded-full bg-indigo-500" style={{ width: `${d * 100}%` }} />
+        {today >= start && today <= end && <div className="absolute -top-1 h-5 w-0.5 bg-slate-800" style={{ left: `${t * 100}%` }} title="오늘" />}
+      </div>
+      <div className="mt-1 flex justify-between text-xs text-slate-400"><span>{md(start)}</span>{today >= start && today <= end && <span className="text-slate-600">오늘까지 기간의 {Math.round(t * 100)}% · 문제의 {Math.round(d * 100)}%</span>}<span>{md(end)}</span></div>
+    </div>
+  );
+}
+
+// 전체 기간(12/7~2/28) 한눈에 보기
+function Timeline({ plans, today }: { plans: Any[]; today: string }) {
+  const total = dayDiff(PLAN_FROM, PLAN_TO) + 1;
+  const pos = (d: string) => Math.min(100, Math.max(0, (dayDiff(PLAN_FROM, d) / total) * 100));
+  const subs = ["math", "science", "social", "vocab", "writing"].filter((s) => plans.some((p) => p.subject === s));
+  const months = ["2026-12-07", "2027-01-01", "2027-02-01", "2027-02-28"];
+  return (
+    <Card>
+      <div className="mb-3 flex items-baseline justify-between"><h3 className="text-xl font-bold">전체 일정표</h3><span className="text-sm text-slate-500">12/7 ~ 2/28 · 세로선은 오늘</span></div>
+      <div className="relative">
+        <div className="ml-16 flex justify-between text-xs text-slate-400">{months.map((m) => <span key={m}>{md(m)}</span>)}</div>
+        {subs.map((s) => (
+          <div key={s} className="mt-2 flex items-center gap-2">
+            <span className="w-14 shrink-0 text-sm font-semibold text-slate-600">{SUBJECT_LABEL[s]}</span>
+            <div className="relative h-8 flex-1 rounded-lg bg-slate-50">
+              {plans.filter((p) => p.subject === s).map((p) => {
+                const past = p.end_date < today;
+                return <div key={p.id} className={`absolute top-0.5 flex h-7 items-center overflow-hidden rounded-md px-2 text-xs font-semibold text-white ${SUBJ_COLOR[s] ?? "bg-slate-400"} ${past ? "opacity-40" : ""}`} style={{ left: `${pos(p.start_date)}%`, width: `calc(${pos(addD(p.end_date, 1)) - pos(p.start_date)}% - 2px)` }} title={`${p.label} ${md(p.start_date)}~${md(p.end_date)}`}><span className="truncate">{p.label}</span></div>;
+              })}
+            </div>
+          </div>
+        ))}
+        {today >= PLAN_FROM && today <= PLAN_TO && <div className="pointer-events-none absolute bottom-0 top-4 w-0.5 bg-rose-500" style={{ left: `calc(4rem + 0.5rem + (100% - 4.5rem) * ${pos(today) / 100})` }} />}
+      </div>
+    </Card>
+  );
+}
+
+function NewPlan({ o, sub, api, say, close, reload }: Any) {
+  const [pick, setPick] = useState<string[]>([]);
+  const last = o.plans.filter((p: Any) => p.subject === sub).sort((a: Any, b: Any) => b.end_date.localeCompare(a.end_date))[0];
+  const [pf, setPf] = useState({ label: "", start: last ? addD(last.end_date, 1) : PLAN_FROM, end: "" });
+  const [gf, setGf] = useState("");
+  const used = new Set<string>(o.plans.filter((p: Any) => p.subject === sub).flatMap((p: Any) => p.unit_ids));
+  const units = o.units.filter((u: Any) => u.subject === sub && (!gf || String(u.grade) === gf));
+  return (
+    <div className={overlayCls} onClick={(e) => { if (e.target === e.currentTarget) close(); }}><div className={sheetCls + " max-w-2xl"}>
+      <h3 className="mb-3 text-xl font-bold">{SUBJECT_LABEL[sub]} 새 진도 계획</h3>
+      <Field label="이름"><input className={inputCls} placeholder="예: 5학년 과정" value={pf.label} onChange={(e) => setPf({ ...pf, label: e.target.value })} /></Field>
+      <div className="grid grid-cols-2 gap-3"><Field label="시작"><input type="date" className={inputCls} value={pf.start} onChange={(e) => setPf({ ...pf, start: e.target.value })} /></Field><Field label="끝"><input type="date" className={inputCls} value={pf.end} onChange={(e) => setPf({ ...pf, end: e.target.value })} /></Field></div>
+      <div className="mb-2 flex items-center justify-between"><p className="font-semibold">단원을 공부할 순서대로 눌러요 <span className="text-slate-400">{pick.length}개</span></p><select className={inputCls + " max-w-32"} value={gf} onChange={(e) => setGf(e.target.value)}><option value="">전체 학년</option>{[3, 4, 5, 6].map((g) => <option key={g} value={g}>{g}학년</option>)}</select></div>
+      <div className="grid max-h-80 gap-1 overflow-y-auto md:grid-cols-2">{units.map((u: Any) => { const i = pick.indexOf(u.id); return <button key={u.id} onClick={() => setPick(i >= 0 ? pick.filter((x) => x !== u.id) : [...pick, u.id])} className={`flex items-center gap-2 rounded-xl p-2 text-left ring-1 ${i >= 0 ? "bg-indigo-50 ring-indigo-400" : "bg-white ring-slate-200"}`}><span className="w-7 text-center font-bold text-indigo-700">{i >= 0 ? i + 1 : ""}</span><span className="flex-1 text-sm">{u.title}</span>{used.has(u.id) && <Pill className="!text-xs">다른 계획에 있음</Pill>}</button>; })}</div>
+      <div className="mt-4 flex gap-2"><Btn disabled={!pick.length || !pf.label || !pf.end} onClick={async () => { await api("crud.save", { table: "progress_plans", row: { subject: sub, label: pf.label, start_date: pf.start, end_date: pf.end, unit_ids: pick, seq: o.plans.filter((p: Any) => p.subject === sub).length + 1 } }); say("계획을 저장했어요"); close(); reload(); }}>계획 저장</Btn><Btn kind="sub" onClick={close}>닫기</Btn></div>
+    </div></div>
   );
 }
 
