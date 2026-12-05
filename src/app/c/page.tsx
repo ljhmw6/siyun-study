@@ -227,13 +227,15 @@ function Checkin({ phase, item, api, onDone }: Any) {
 function Work({ item, api, onFinish, onClose, say }: Any) {
   const [a, setA] = useState<Any>(null);
   useEffect(() => { if (item.assignment_id) api("assignment.get", { id: item.assignment_id }).then(setA); }, [item, api]);
+  // 과제가 있으면 제출한 뒤에만 '다 했어요'를 보여 준다
+  const submitted = !item.assignment_id || (a?.attempts ?? []).some((t: Any) => t.status === "submitted" || t.status === "graded");
   return (
     <div>
       <div className="mb-4 flex items-center gap-3"><span className={`flex h-14 w-14 items-center justify-center rounded-2xl text-3xl ${(SUBJECT_TONE[item.subject] ?? { bg: "bg-slate-50" }).bg}`}>{SUBJECT_ICON[item.subject ?? item.kind] ?? "📌"}</span><div><h2 className="text-2xl font-extrabold">{item.title}</h2>{item.detail && <p className="text-lg text-slate-600">{item.detail}</p>}</div></div>
       {item.assignment_id && !a && <Loading />}
       {a && <Assignment a={a} api={api} say={say} reloadA={() => api("assignment.get", { id: item.assignment_id }).then(setA)} />}
       {!item.assignment_id && <Card>공부할 교재와 범위는 위에 적혀 있어요. 다 했으면 아래 버튼을 눌러요.</Card>}
-      <div className="sticky bottom-20 mt-6 lg:bottom-4 flex gap-2 rounded-3xl bg-white/90 p-2 shadow-lg ring-1 ring-slate-100 backdrop-blur"><Btn size="lg" className="flex-1" onClick={onFinish}>다 했어요 ✓</Btn><Btn kind="sub" size="lg" onClick={onClose}>나중에</Btn></div>
+      <div className="sticky bottom-20 mt-6 lg:bottom-4 flex items-center gap-2 rounded-3xl bg-white/90 p-2 shadow-lg ring-1 ring-slate-100 backdrop-blur">{submitted ? <Btn size="lg" className="flex-1" onClick={onFinish}>다 했어요 ✓</Btn> : <p className="flex-1 px-3 text-base text-slate-500">{a ? "제출하면 '다 했어요' 버튼이 나와요" : ""}</p>}<Btn kind="sub" size="lg" onClick={onClose}>나중에</Btn></div>
     </div>
   );
 }
