@@ -86,7 +86,7 @@ function Answer({ x, a, api, say, reload }: P & { x: Any; a: Any; reload: () => 
     <div className="rounded-xl bg-slate-50 p-3">
       <p className="font-semibold">{x.question?.prompt ?? `${x.question?.page ?? ""}쪽 ${x.question?.number ?? ""}번`}</p>
       {x.question?.image_url && <img src={x.question.image_url} alt="문제" className="mt-1 w-full max-w-xl rounded-lg ring-1 ring-slate-200" />}
-      <p className="mt-1">시윤이 답: <b className="whitespace-pre-wrap">{x.answer == null ? "(위 사진)" : typeof x.answer === "object" ? JSON.stringify(x.answer) : String(x.answer)}</b></p>
+      <p className="mt-1">시윤이 답: <b className="whitespace-pre-wrap">{x.answer == null ? "(위 사진)" : typeof x.answer === "object" ? Object.values(x.answer).join(", ") : String(x.answer)}</b></p>
       {x.question?.choices && <p className="mt-1 text-sm text-slate-600">{((x.question.choices.options ?? x.question.choices) as Any[]).map((c, j) => `${"①②③④⑤⑥⑦⑧"[j] ?? j + 1} ${c}`).join("  ")}</p>}
       {key && <p className="mt-1 font-semibold text-emerald-700">정답: {answerText(key.answer, (x.question?.choices?.options ?? x.question?.choices) as Any[] | null)} {key.rubric && `· 평가기준: ${key.rubric}`}</p>}
       {key?.explanation && <p className="text-sm text-slate-600">풀이: {key.explanation}</p>}

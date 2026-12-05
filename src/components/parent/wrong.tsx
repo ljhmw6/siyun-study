@@ -1,4 +1,5 @@
 "use client";
+import { answerText } from "./content";
 import { useCallback, useEffect, useState } from "react";
 import { Btn, Card, inputCls, Pill } from "../ui";
 import { CAUSE_LABEL, STATUS_LABEL, SUBJECT_LABEL } from "@/lib/api";
@@ -40,7 +41,7 @@ function One({ w, api, say, reload }: P & { w: Any; reload: () => void }) {
       {open && (
         <div className="mt-3 border-t pt-3">
           <p className="font-semibold">{q?.prompt}</p>
-          {q?.question_keys && <p className="text-sm text-emerald-700">정답: {JSON.stringify((Array.isArray(q.question_keys) ? q.question_keys[0] : q.question_keys)?.answer)}</p>}
+          {q?.question_keys && <p className="text-sm text-emerald-700">정답: {answerText((Array.isArray(q.question_keys) ? q.question_keys[0] : q.question_keys)?.answer, q.choices?.options ?? q.choices ?? null)}</p>}
           <p className="mt-2 font-semibold">내 판단 (시윤이의 선택은 바꾸지 않아요)</p>
           <div className="flex flex-wrap gap-1">{Object.entries(CAUSE_LABEL).map(([k, l]) => <button key={k} onClick={async () => { await api("wrong.cause", { wrong_id: w.id, cause: k }); say("기록했어요"); reload(); }} className={`min-h-10 rounded-full px-3 ${cause("parent")?.cause === k ? "bg-indigo-600 text-white" : "bg-slate-100"}`}>{l}</button>)}</div>
           {cause("child")?.memo && <p className="mt-1 text-slate-600">시윤 메모: {cause("child").memo}</p>}
