@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { enablePush, pushState, refreshPush, type PushState } from "@/lib/push";
 import { call, CAUSE_LABEL, loadKey, shrinkPhoto, STATUS_LABEL, SUBJECT_ICON, SUBJECT_LABEL, SUBJECT_TONE } from "@/lib/api";
 import { BottomNav, Btn, Card, Empty, Field, H, inputCls, Loading, Pill, Progress, Toast, useAsync, type Tab } from "@/components/ui";
 
@@ -13,6 +14,7 @@ export default function Child() {
   const { busy, msg, setMsg, run } = useAsync();
 
   useEffect(() => { setKey(loadKey("c")); }, []);
+  useEffect(() => { if (key) refreshPush(key).catch(() => {}); }, [key]);
   const api = useCallback((op: string, args: Any = {}): Promise<Any> => call<Any>(key!, op, args), [key]);
   const reload = useCallback(async () => { if (key) { const t = await run(() => api("today")); if (t) setToday(t); } }, [key, api]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { reload(); }, [reload]);
@@ -24,7 +26,7 @@ export default function Child() {
   return (
     <div className="min-h-screen pb-32 lg:pb-10">
       <div className="mx-auto max-w-3xl px-4 pt-5 lg:ml-24 lg:mr-0 lg:max-w-none lg:px-8">
-        {tab === "today" && (open ? <Open open={open} api={api} onClose={() => { setOpen(null); reload(); }} say={setMsg} /> : <Today t={today} api={api} reload={reload} setOpen={setOpen} setTab={setTab} say={setMsg} />)}
+        {tab === "today" && (open ? <Open open={open} api={api} onClose={() => { setOpen(null); reload(); }} say={setMsg} /> : <Today k={key} t={today} api={api} reload={reload} setOpen={setOpen} setTab={setTab} say={setMsg} />)}
         {tab === "wrong" && <Wrong api={api} say={setMsg} reload={reload} />}
         {tab === "reflect" && <Reflect api={api} say={setMsg} />}
         {tab === "rewards" && <Rewards api={api} say={setMsg} />}
@@ -44,7 +46,7 @@ const ROUTINE_GROUPS = [
   { key: "any", label: "언제든", icon: "⭐", box: "bg-slate-100/70", text: "text-slate-700" },
 ];
 function routineGroup(time: string | null) { if (!time) return "any"; return Number(time.slice(0, 2)) < 12 ? "am" : "pm"; }
-function Today({ t, api, reload, setOpen, setTab, say }: Any) {
+function Today({ k, t, api, reload, setOpen, setTab, say }: Any) {
   if (!t) return <Loading />;
   const hasMood = t.mood.some((m: Any) => m.moment === "before_study");
   const dayStr = new Date(t.date + "T00:00:00").toLocaleDateString("ko-KR", { month: "long", day: "numeric", weekday: "long" });
@@ -67,6 +69,7 @@ function Today({ t, api, reload, setOpen, setTab, say }: Any) {
       <section className="lg:col-start-1 lg:row-span-4 lg:row-start-1">
       {!hasMood && <MoodCard api={api} reload={reload} />}
       <H>생활 루틴</H>
+      <PushCard k={k} say={say} />
       {ROUTINE_GROUPS.map((g) => { const rs = t.routines.filter((r: Any) => routineGroup(r.scheduled_time) === g.key); if (!rs.length) return null; const left = rs.filter((r: Any) => !r.done).length; return (
       <div key={g.key} className={`mb-4 rounded-3xl p-3 ${g.box}`}>
       <div className="mb-2 flex items-center gap-2 px-1"><span className="text-2xl">{g.icon}</span><b className={`text-lg ${g.text}`}>{g.label}</b><span className="text-sm text-slate-500">{left ? `${left}개 남았어요` : "다 했어요 🎉"}</span></div>
@@ -105,6 +108,19 @@ function Today({ t, api, reload, setOpen, setTab, say }: Any) {
       </section>
       </div>
     </>
+  );
+}
+
+function PushCard({ k, say }: Any) {
+  const [st, setSt] = useState<PushState | null>(null);
+  useEffect(() => { pushState().then(setSt).catch(() => setSt("unsupported")); }, []);
+  if (!st || st === "on" || st === "unsupported") return null;
+  return (
+    <div className="mb-4 flex flex-wrap items-center gap-3 rounded-3xl bg-white p-4 shadow-sm ring-1 ring-indigo-100">
+      <span className="text-3xl">🔔</span>
+      <div className="min-w-0 flex-1"><b className="text-lg">루틴 알림 켜기</b><p className="text-sm text-slate-500">{st === "denied" ? "알림이 막혀 있어요. 크롬 설정 → 사이트 설정 → 알림에서 허용해 주세요." : "루틴 시간이 되면 패드에 알림이 울려요."}</p></div>
+      {st === "off" && <Btn onClick={async () => { try { say(await enablePush(k)); setSt("on"); } catch (e) { say((e as Error).message); setSt(await pushState()); } }}>켜기</Btn>}
+    </div>
   );
 }
 
