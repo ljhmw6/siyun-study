@@ -164,4 +164,4 @@ with sel(code, mat, page, num, stage, seq) as (values
 )
 insert into question_keys(question_id, auto_gradable) select id, false from ins;
 update units set page_to = 174, status = 'confirmed' where code = 'M4-1-6';
-update subject_settings set config = config || '{"per_day_by_date":[{"from":"2026-12-14","n":14}]}' where subject='math';
+update subject_settings set config = config || '{"per_day_by_date":[{"from":"2026-12-14","n":15}]}' where subject='math';
