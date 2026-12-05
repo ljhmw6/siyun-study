@@ -304,6 +304,7 @@ function Assignment({ a, api, say, reloadA }: Any) {
           <Card key={q.id}>
             <p className="mb-3 text-lg font-semibold leading-relaxed"><span className="mr-2 inline-flex h-8 w-8 items-center justify-center rounded-full bg-indigo-600 text-base text-white">{idx + 1}</span>{q.image_url ? "" : q.prompt}</p>
             {q.image_url && <QImage url={q.image_url} />}
+            {q.subject === "writing" && q.data?.word && <div className="mb-2"><SayWord word={q.data.word} /></div>}
             {q.data?.text && <p className={`mb-2 whitespace-pre-wrap rounded-lg p-3 ${q.subject === "writing" ? "bg-teal-50 text-xl leading-relaxed ring-1 ring-teal-200" : "bg-slate-50"}`}>{q.data.text}</p>}
             {q.data?.table && <table className="mb-2 w-full border text-center">{q.data.table.map((row: string[], ri: number) => <tr key={ri}>{row.map((c, ci) => <td key={ci} className="border p-1">{c}</td>)}</tr>)}</table>}
             {photoMode ? <QView q={q} /> : <QInput q={q} v={ans[q.id]} set={(v: Any) => setAns({ ...ans, [q.id]: v })} locked={submitted} />}
@@ -661,4 +662,26 @@ function GoalBar({ xp, light }: Any) {
 // 교재에서 잘라 온 문제 그림. 누르면 크게 볼 수 있다
 function QImage({ url }: Any) {
   return <a href={url} target="_blank" rel="noreferrer"><img src={url} alt="문제" className="w-full rounded-xl bg-white ring-1 ring-slate-200" /></a>;
+}
+
+// 영어 단어 발음 듣기: 패드에 들어 있는 음성(크롬 TTS)을 쓴다. 보통 속도 / 천천히
+function SayWord({ word }: Any) {
+  const [ok] = useState(() => typeof window !== "undefined" && "speechSynthesis" in window);
+  if (!ok) return null;
+  const say = (rate: number) => {
+    const synth = window.speechSynthesis;
+    synth.cancel();
+    const u = new SpeechSynthesisUtterance(word);
+    u.lang = "en-US"; u.rate = rate;
+    const v = synth.getVoices().find((x) => x.lang?.toLowerCase().startsWith("en-us")) ?? synth.getVoices().find((x) => x.lang?.toLowerCase().startsWith("en"));
+    if (v) u.voice = v;
+    synth.speak(u);
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <b className="text-2xl text-teal-700" lang="en">{word}</b>
+      <button type="button" onClick={() => say(0.9)} className="min-h-12 rounded-2xl bg-teal-100 px-4 font-semibold text-teal-800 active:scale-95">🔊 발음 듣기</button>
+      <button type="button" onClick={() => say(0.55)} className="min-h-12 rounded-2xl bg-slate-100 px-4 font-semibold text-slate-700 active:scale-95">🐢 천천히</button>
+    </div>
+  );
 }
