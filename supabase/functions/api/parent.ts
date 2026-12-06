@@ -1,5 +1,5 @@
 // 부모 화면용 API. 모든 데이터 접근 가능(정답, 메모, 관찰 기록 포함)
-import { addDays, CAUSES, db, HttpError, mondayOf, must, req, seoulToday, sha256 } from "./shared.ts";
+import { addDays, CAUSES, db, HttpError, mondayOf, must, PARENT_EVENTS, req, seoulToday, sha256 } from "./shared.ts";
 import { applyRetryResult, awardXp, markResolved, withImages, openWrong, setWrongStatus, createRemediation } from "./domain.ts";
 import { applyProposal, evaluateProgress, generateSchedule } from "./progress.ts";
 import { ARITH_LEVELS } from "./arith.ts";
@@ -48,18 +48,28 @@ export const parent: Record<string, H> = {
       d().from("questions").select("id,subject,prompt,flag_note").eq("flagged", true).limit(20),
       d().from("wrong_items").select("status"),
       d().from("reward_claims").select("id,reward_id,cost,created_at").eq("status", "pending"),
-      d().from("schedule_items").select("id,kind,subject,title,detail,status,started_at,completed_at,start_time,minutes").eq("date", today).order("seq"),
+      d().from("schedule_items").select("id,date,kind,subject,title,detail,status,started_at,completed_at,start_time,minutes,self_started,est_minutes,est_correct").eq("date", today).order("seq"),
       d().from("mood_logs").select("date,moment,mood,energy,note").gte("date", addDays(today, -6)).order("created_at"),
       d().from("ai_requests").select("id,feature,status,created_at").in("status", ["pending"]),
     ]);
-    const late = must(await d().from("schedule_items").select("id,date,subject,kind,title,status").eq("kind", "study").in("status", ["planned", "in_progress"]).lt("date", today).gte("date", addDays(today, -14)).order("date").order("seq")) as any[];
+    const late = must(await d().from("schedule_items").select("id,date,subject,kind,title,status,started_at,completed_at,self_started").eq("kind", "study").in("status", ["planned", "in_progress"]).lt("date", today).gte("date", addDays(today, -14)).order("date").order("seq")) as any[];
     const sugg = must(await d().from("reward_suggestions").select("*").eq("status", "pending").order("created_at")) as any[];
     const ev = must(await d().from("xp_events").select("xp")) as any[];
     const goal = (must(await d().from("app_settings").select("value").eq("key", "xp_goal").maybeSingle()) as any)?.value ?? null;
     const coins = { earned: ev.reduce((s, r) => s + r.xp, 0), goal };
     const wc: Record<string, number> = {};
     for (const w of (wrong.data ?? []) as any[]) wc[w.status] = (wc[w.status] ?? 0) + 1;
-    return { today, gradingQueue: grading.count ?? 0, proposals: proposals.data, flagged: flagged.data, wrongByStatus: wc, rewardClaims: claims.data, items: items.data, mood: mood.data, aiRequests: aiReq.data ?? [], rewardSuggestions: sugg, coins, late };
+    // 오늘·밀린 일정의 행동 기록(멈춤·도움 요청·부모 개입)
+    const allIds = [...((items.data ?? []) as any[]).map((i) => i.id), ...late.map((i) => i.id)];
+    const evs = allIds.length ? must(await d().from("item_events").select("schedule_item_id,kind,by,data,at").in("schedule_item_id", allIds).order("at")) as any[] : [];
+    const withEv = (i: any) => {
+      const e = evs.filter((x) => x.schedule_item_id === i.id);
+      const cnt: Record<string, number> = {};
+      for (const x of e) cnt[x.kind] = (cnt[x.kind] ?? 0) + 1;
+      const lastH = [...e].reverse().find((x) => x.kind === "help" || x.kind === "parent_help");
+      return { ...i, ev: cnt, help: lastH?.kind === "help" ? { at: lastH.at, where: lastH.data?.where ?? null } : null };
+    };
+    return { today, gradingQueue: grading.count ?? 0, proposals: proposals.data, flagged: flagged.data, wrongByStatus: wc, rewardClaims: claims.data, items: ((items.data ?? []) as any[]).map(withEv), mood: mood.data, aiRequests: aiReq.data ?? [], rewardSuggestions: sugg, coins, late: late.map(withEv) };
   },
 
   // ---------- 공통 편집 ----------
@@ -148,6 +158,17 @@ export const parent: Record<string, H> = {
     const units = must(await d().from("units").select("id,subject,title,code,grade,semester,seq,page_from,page_to,is_enrichment,status").order("subject").order("grade").order("semester").order("seq")) as any[];
     const prog = must(await d().from("unit_progress").select("*")) as any[];
     return { subjects, plans, units, progress: prog };
+  },
+  // 부모 개입 기록: 시작하라고 말함 / 설명·도움을 줌 / 대신 해 줌 (누를 때마다 1회)
+  async "item.intervene"(b) {
+    const kind = req(b.kind, "kind");
+    if (!PARENT_EVENTS.includes(kind)) throw new HttpError(400, "기록할 수 없는 종류예요");
+    const it = must(await d().from("schedule_items").select("id").eq("id", req(b.id, "id")).single()) as any;
+    must(await d().from("item_events").insert({ schedule_item_id: it.id, kind, by: "parent", data: b.note ? { note: String(b.note).slice(0, 300) } : null }));
+    return { ok: true };
+  },
+  async "item.events"(b) {
+    return must(await d().from("item_events").select("*").eq("schedule_item_id", req(b.id, "id")).order("at"));
   },
   async "unit.mark"(b) {
     must(await d().from("unit_progress").upsert({ unit_id: req(b.unit_id, "unit_id"), stage: b.stage ?? "unit", status: req(b.status, "status"), done_at: b.status === "done" ? now() : null, updated_at: now() }, { onConflict: "unit_id,stage" }));
@@ -246,7 +267,7 @@ export const parent: Record<string, H> = {
 
   // ---------- 오답 ----------
   async "wrong.list"(b) {
-    let q = d().from("wrong_items").select("*, questions(*, question_keys(*))").order("updated_at", { ascending: false }).limit(300);
+    let q = d().from("wrong_items").select("*, questions:questions!wrong_items_question_id_fkey(*, question_keys(*))").order("updated_at", { ascending: false }).limit(300);
     if (b.status) q = q.eq("status", b.status);
     if (b.subject) q = q.eq("subject", b.subject);
     const items = must(await q) as any[];

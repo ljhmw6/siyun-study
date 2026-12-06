@@ -34,8 +34,18 @@ export async function shrinkPhoto(file: File): Promise<string> {
 }
 
 export const CAUSE_LABEL: Record<string, string> = {
-  concept: "개념 부족", interpretation: "문제 해석 오류", missed_condition: "조건 누락", calculation: "계산 실수",
-  reasoning: "논리적 추론 오류", data: "자료 해석 오류", expression: "서술·표현 부족", careless: "단순 실수", other: "기타", unsure: "잘 모르겠어",
+  concept: "개념 이해 부족", missed_condition: "조건 놓침", interpretation: "질문 의도 오해", strategy: "풀이 방법 선택 못함",
+  calculation: "계산·단순 실수", careless: "계산·단순 실수", reasoning: "근거·설명 부족", expression: "답안 불완전",
+  no_check: "검토 안 함", apply: "알지만 적용 못함", data: "자료 해석", other: "기타", unsure: "잘 모르겠어",
+};
+// 오답 원인 9가지 + 모르겠음(고르는 순서)
+export const CAUSE_PICK = ["concept", "missed_condition", "interpretation", "strategy", "calculation", "reasoning", "expression", "no_check", "apply", "unsure"];
+// 아이 화면용 말투
+export const CHILD_CAUSE: Record<string, string> = {
+  concept: "개념이 헷갈렸어", missed_condition: "문제 조건을 놓쳤어", interpretation: "묻는 걸 다르게 이해했어", strategy: "어떻게 풀지 몰랐어",
+  calculation: "계산이나 옮겨 쓸 때 실수했어", reasoning: "이유를 충분히 안 썼어", expression: "답을 끝까지 안 썼어(단위, 형식)",
+  no_check: "내기 전에 확인 안 했어", apply: "아는데 이 문제에 어떻게 쓰는지 못 떠올렸어", unsure: "잘 모르겠어",
+  careless: "계산이나 옮겨 쓸 때 실수했어", data: "자료를 잘못 읽었어", other: "기타",
 };
 export const SUBJECT_LABEL: Record<string, string> = { math: "수학", arith: "기초연산", science: "과학", social: "사회", vocab: "어휘", english: "영어", writing: "영작" };
 export const STATUS_LABEL: Record<string, string> = {

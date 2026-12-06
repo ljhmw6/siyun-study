@@ -1,10 +1,38 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { enablePush, pushState, refreshPush, type PushState } from "@/lib/push";
-import { call, CAUSE_LABEL, loadKey, shrinkPhoto, STATUS_LABEL, SUBJECT_ICON, SUBJECT_LABEL, SUBJECT_TONE } from "@/lib/api";
+import { call, CAUSE_PICK, CHILD_CAUSE, loadKey, shrinkPhoto, STATUS_LABEL, SUBJECT_ICON, SUBJECT_LABEL, SUBJECT_TONE } from "@/lib/api";
 import { BottomNav, Btn, Card, Empty, Field, H, inputCls, Loading, Pill, Progress, Toast, useAsync, type Tab } from "@/components/ui";
 
 type Any = any;
+// 지금 열려 있는 일정(행동 기록: 제출 전 검토·멈춤·도움 요청에 쓰임)
+const ItemCtx = createContext<string | null>(null);
+
+// 제출 전 스스로 검토: 한 것만 체크하고 내면 기록이 남는다
+const CHECKS = ["문제 조건에 표시하고 다시 읽었어", "답의 단위와 형식을 확인했어", "한 문제 이상 다시 풀어 봤어"];
+function useSelfCheck(api: Any) {
+  const itemId = useContext(ItemCtx);
+  const [pending, setPending] = useState<null | (() => Promise<void>)>(null);
+  const [checks, setChecks] = useState<string[]>([]);
+  const [fixed, setFixed] = useState<string>("");
+  const ask = (fn: () => Promise<void>) => { setChecks([]); setFixed(""); setPending(() => fn); };
+  const ui = pending ? (
+    <div className="fixed inset-0 z-40 flex items-end justify-center bg-slate-900/40 p-3 backdrop-blur-sm sm:items-center">
+      <div className="w-full max-w-lg rounded-3xl bg-white p-5 shadow-2xl">
+        <h2 className="text-2xl font-extrabold">🔍 내기 전에 확인</h2>
+        <p className="mb-3 text-slate-500">한 것만 눌러. 안 했으면 안 눌러도 돼.</p>
+        <div className="grid gap-2">{CHECKS.map((c) => <button key={c} onClick={() => setChecks(checks.includes(c) ? checks.filter((x) => x !== c) : [...checks, c])} className={`flex min-h-14 items-center gap-3 rounded-2xl px-4 text-left text-lg ring-1 ${checks.includes(c) ? "bg-emerald-50 ring-emerald-300" : "bg-white ring-slate-200"}`}><span className={`flex h-8 w-8 items-center justify-center rounded-full ${checks.includes(c) ? "bg-emerald-500 text-white" : "border-2 border-slate-300"}`}>{checks.includes(c) ? "✓" : ""}</span>{c}</button>)}</div>
+        <p className="mb-2 mt-4 font-semibold">확인하다가 고친 답이 있어?</p>
+        <div className="flex gap-2">{["없어", "1개", "2개 이상"].map((v) => <button key={v} onClick={() => setFixed(v)} className={`min-h-12 flex-1 rounded-2xl font-semibold ${fixed === v ? "bg-indigo-600 text-white" : "bg-slate-100"}`}>{v}</button>)}</div>
+        <div className="mt-4 flex gap-2">
+          <Btn size="lg" className="flex-1" disabled={!fixed} onClick={async () => { const fn = pending; setPending(null); if (itemId) await api("item.event", { id: itemId, kind: "self_check", data: { checks, fixed } }).catch(() => {}); await fn(); }}>제출하기</Btn>
+          <Btn kind="sub" size="lg" onClick={() => setPending(null)}>더 볼래</Btn>
+        </div>
+      </div>
+    </div>
+  ) : null;
+  return { ui, ask };
+}
 
 export default function Child() {
   const [key, setKey] = useState<string | null | undefined>(undefined);
@@ -187,7 +215,8 @@ function Item({ i, api, reload, setOpen, setTab }: Any) {
         <div className="min-w-0 flex-1">
           <p className={`text-lg font-bold ${done ? "text-slate-500" : ""}`}>{i.title}</p>
           {i.detail && <p className="text-slate-600">{i.detail}</p>}
-          <div className="mt-1 flex flex-wrap gap-1.5">{i.subject && <Pill tone="none" className={`${tone.bg} ${tone.text}`}>{SUBJECT_LABEL[i.subject]}</Pill>}{i.minutes && <Pill>⏱ 약 {i.minutes}분</Pill>}{i.carried && <Pill tone="rose">밀린 거 · {Number(i.date.slice(5, 7))}/{Number(i.date.slice(8))}</Pill>}{i.status === "in_progress" && <Pill tone="amber">하는 중</Pill>}</div>
+          <div className="mt-1 flex flex-wrap gap-1.5">{i.subject && <Pill tone="none" className={`${tone.bg} ${tone.text}`}>{SUBJECT_LABEL[i.subject]}</Pill>}{i.minutes && <Pill>⏱ 약 {i.minutes}분</Pill>}{i.carried && <Pill tone="rose">밀린 거 · {Number(i.date.slice(5, 7))}/{Number(i.date.slice(8))}</Pill>}{i.status === "in_progress" && <Pill tone="amber">{i.paused ? "잠깐 멈춤" : "하는 중"}</Pill>}{i.help_waiting && <Pill tone="rose">🙋 도움 기다리는 중</Pill>}</div>
+          {!done && i.first_step && <p className="mt-1.5 text-sm text-slate-500">👣 첫 행동: {i.first_step}</p>}
         </div>
         {done ? <span className="rounded-full bg-emerald-500 px-4 py-2 text-lg font-bold text-white">끝! ✓</span> : <Btn size="lg" onClick={start}>{i.status === "in_progress" ? "이어서 ▶" : "시작 ▶"}</Btn>}
         {!done && i.kind !== "study" && i.kind !== "arith" && i.kind !== "wrong_review" && i.kind !== "reflection" && <Btn kind="sub" onClick={async () => { await api("item.complete", { id: i.id }); reload(); }}>했어</Btn>}
@@ -212,25 +241,24 @@ function Checkin({ phase, item, api, onDone }: Any) {
   const [ans, setAns] = useState<Record<string, Any>>({});
   useEffect(() => {
     api("prompts", { phase }).then((all: Any[]) => {
-      // 매번 전부 묻지 않고 상황에 맞게 1~3개만
-      const n = phase === "before" ? 2 : 3;
-      const pool = [...all].sort(() => Math.random() - 0.5).slice(0, n);
-      if (phase === "after") { const must = all.find((p) => p.code === "a_vs"); if (must && !pool.includes(must)) pool[0] = must; }
-      setPrompts(pool);
+      // 질문은 짧게 고정(시작 전: 맞힐 개수·걸릴 시간·어려울 곳 / 끝낸 뒤: 이해 정도·오래 걸린 곳). 문제 수를 모르면 개수 예측은 뺀다
+      setPrompts(all.filter((p) => p.kind !== "predict" || item.q_count));
     });
-  }, [phase, api]);
+  }, [phase, api, item.q_count]);
   if (!prompts) return null;
   const title = phase === "before" ? "시작하기 전에" : "끝내고 나서";
   return (
     <div>
       <p className="text-sm font-semibold text-indigo-600">{item.title}</p>
       <h2 className="mb-1 text-3xl font-extrabold">{phase === "before" ? "🚀 " : "🏁 "}{title}</h2>
-      <p className="mb-4 text-slate-500">{phase === "before" ? "골라서 답하면 공부를 시작할 수 있어." : "골라서 답하면 오늘 공부가 끝나."}</p>
+      <p className="mb-4 text-slate-500">{phase === "before" ? "예상해 보고 시작하자. 끝나고 실제랑 비교해 볼 거야." : "골라서 답하면 오늘 공부가 끝나."}</p>
+      {phase === "before" && item.first_step && <Card className="mb-3 bg-indigo-50 ring-indigo-100"><p className="text-lg">👣 <b>첫 행동</b>: {item.first_step}</p></Card>}
       {prompts.map((p) => (
         <Card key={p.code} className="mb-3">
           <p className="mb-2 text-lg font-semibold">{p.text}</p>
           {p.kind === "scale" && <div className="flex gap-2">{Array.from({ length: p.options.max }, (_, i) => i + 1).map((v) => <button key={v} onClick={() => setAns({ ...ans, [p.code]: v })} className={`min-h-14 flex-1 rounded-2xl px-1 text-base font-semibold transition ${ans[p.code] === v ? "bg-indigo-600 text-white shadow" : "bg-slate-50 text-slate-600 hover:bg-slate-100"}`}>{p.options.labels?.[v - 1] ?? v}</button>)}</div>}
           {p.kind === "choice" && <div className="flex flex-wrap gap-2">{p.options.choices.map((c: string) => <button key={c} onClick={() => setAns({ ...ans, [p.code]: c })} className={`min-h-12 rounded-2xl px-4 font-semibold ${ans[p.code] === c ? "bg-indigo-600 text-white shadow" : "bg-slate-50 text-slate-600 hover:bg-slate-100"}`}>{c}</button>)}</div>}
+          {p.kind === "predict" && <div className="flex flex-wrap gap-2">{Array.from({ length: item.q_count + 1 }, (_, v) => v).reverse().map((v) => <button key={v} onClick={() => setAns({ ...ans, [p.code]: v })} className={`min-h-12 min-w-12 rounded-2xl px-3 text-lg font-semibold ${ans[p.code] === v ? "bg-indigo-600 text-white shadow" : "bg-slate-50 text-slate-600 hover:bg-slate-100"}`}>{v}</button>)}<span className="self-center text-slate-500">/ {item.q_count}문제</span></div>}
           {p.kind === "text" && <input className={inputCls} value={ans[p.code] ?? ""} onChange={(e) => setAns({ ...ans, [p.code]: e.target.value })} placeholder="짧게 써 봐" />}
         </Card>
       ))}
@@ -249,14 +277,38 @@ function Work({ item, api, onFinish, onClose, say }: Any) {
   // 수학(사진 제출)은 제출하면 바로 오늘 공부 완료(따로 '다 했어요' 없음)
   const mathMode = a?.assignment?.subject === "math" && a?.assignment?.mode === "online" && (a?.questions?.length ?? 0) > 0;
   const finishMath = async () => { await api("item.complete", { id: item.id }); onClose(); };
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [helped, setHelped] = useState<boolean>(!!item.help_waiting);
+  // 다른 앱으로 5분 넘게 나갔다 오면 '자리 비움'으로 기록(점수에 쓰지 않고 관찰용)
+  const hiddenAt = useRef<number | null>(null);
+  useEffect(() => {
+    const onVis = () => {
+      if (document.visibilityState === "hidden") hiddenAt.current = Date.now();
+      else if (hiddenAt.current) { const m = Math.round((Date.now() - hiddenAt.current) / 60000); hiddenAt.current = null; if (m >= 5) api("item.event", { id: item.id, kind: "away", data: { minutes: m } }).catch(() => {}); }
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, [api, item.id]);
+  const later = async () => { await api("item.event", { id: item.id, kind: "pause" }).catch(() => {}); onClose(); };
+  const askHelp = async (where: string) => { setHelpOpen(false); await api("item.event", { id: item.id, kind: "help", data: { where } }).catch(() => {}); setHelped(true); say("부모님께 알렸어. 기다리는 동안 할 수 있는 문제부터 해 보자"); };
   return (
+    <ItemCtx.Provider value={item.id}>
     <div>
       <div className="mb-4 flex items-center gap-3"><span className={`flex h-14 w-14 items-center justify-center rounded-2xl text-3xl ${(SUBJECT_TONE[item.subject] ?? { bg: "bg-slate-50" }).bg}`}>{SUBJECT_ICON[item.subject ?? item.kind] ?? "📌"}</span><div><h2 className="text-2xl font-extrabold">{item.title}</h2>{item.detail && <p className="text-lg text-slate-600">{item.detail}</p>}</div></div>
       {item.assignment_id && !a && <Loading />}
       {a && <Assignment a={a} api={api} say={say} onMathDone={finishMath} reloadA={() => api("assignment.get", { id: item.assignment_id }).then(setA)} />}
       {!item.assignment_id && <Card>공부할 교재와 범위는 위에 적혀 있어. 다 했으면 아래 버튼을 눌러.</Card>}
-      <div className="sticky bottom-20 mt-6 lg:bottom-4 flex items-center gap-2 rounded-3xl bg-white/90 p-2 shadow-lg ring-1 ring-slate-100 backdrop-blur">{mathMode ? <p className="flex-1 px-3 text-base text-slate-500">{submitted ? "제출 완료! 부모님이 채점할 거야" : "모든 문제 사진을 올리고 제출하면 끝!"}</p> : submitted ? <Btn size="lg" className="flex-1" onClick={onFinish}>다 했어 ✓</Btn> : <p className="flex-1 px-3 text-base text-slate-500">{a ? "제출하면 '다 했어' 버튼이 나와" : ""}</p>}<Btn kind="sub" size="lg" onClick={onClose}>나중에</Btn></div>
+      <div className="sticky bottom-20 mt-6 lg:bottom-4 flex items-center gap-2 rounded-3xl bg-white/90 p-2 shadow-lg ring-1 ring-slate-100 backdrop-blur">{mathMode ? <p className="flex-1 px-3 text-base text-slate-500">{submitted ? "제출 완료! 부모님이 채점할 거야" : "모든 문제 사진을 올리고 제출하면 끝!"}</p> : submitted ? <Btn size="lg" className="flex-1" onClick={onFinish}>다 했어 ✓</Btn> : <p className="flex-1 px-3 text-base text-slate-500">{a ? "제출하면 '다 했어' 버튼이 나와" : ""}</p>}<Btn kind="sub" size="lg" onClick={() => setHelpOpen(true)}>{helped ? "🙋 다시 부르기" : "🙋 도움"}</Btn><Btn kind="sub" size="lg" onClick={later}>잠깐 멈춤</Btn></div>
+      {helpOpen && <div className="fixed inset-0 z-40 flex items-end justify-center bg-slate-900/40 p-3 backdrop-blur-sm sm:items-center" onClick={() => setHelpOpen(false)}>
+        <div className="w-full max-w-lg rounded-3xl bg-white p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+          <h2 className="mb-1 text-2xl font-extrabold">🙋 어디서 막혔어?</h2>
+          <p className="mb-3 text-slate-500">고르면 부모님께 알려 줄게.</p>
+          <div className="grid gap-2">{["문제가 무슨 말인지 모르겠어", "어떻게 풀지 모르겠어", "사진 올리기나 앱이 이상해", "다른 거"].map((w) => <button key={w} onClick={() => askHelp(w)} className="min-h-14 rounded-2xl bg-slate-50 px-4 text-left text-lg font-semibold ring-1 ring-slate-200 hover:bg-indigo-50">{w}</button>)}</div>
+          <Btn kind="sub" className="mt-3 w-full" onClick={() => setHelpOpen(false)}>괜찮아, 혼자 해 볼게</Btn>
+        </div>
+      </div>}
     </div>
+    </ItemCtx.Provider>
   );
 }
 
@@ -302,6 +354,7 @@ function PhotoPicker({ photos, setPhotos }: Any) {
 
 function Assignment({ a, api, say, reloadA, onMathDone }: Any) {
   const { assignment: as, questions, contents, results, material } = a;
+  const sc = useSelfCheck(api);
   const submitted = a.attempts.length > 0;
   const [ans, setAns] = useState<Record<string, Any>>({});
   const [photos, setPhotos] = useState<string[]>([]);
@@ -312,6 +365,7 @@ function Assignment({ a, api, say, reloadA, onMathDone }: Any) {
   if (photoMode && questions.length > 0) return <MathSolve a={a} api={api} say={say} reloadA={reloadA} onDone={onMathDone} />;
   return (
     <div>
+      {sc.ui}
       {photoMode && !submitted && questions.length > 0 && <Card className="mb-3 bg-indigo-50 text-lg">✏️ 노트에 문제 번호를 쓰고, <b>식과 풀이 과정</b>을 모두 적어. 다 풀면 맨 아래에서 사진을 찍어서 내자.</Card>}
       {as.mode === "paper" && as.pages ? <PaperList material={material} pages={as.pages} /> : material && <p className="mb-2 text-slate-600">교재: {material.title} {as.pages && `· ${as.pages}`}</p>}
       {as.instructions && <Card className="mb-3 whitespace-pre-wrap">{as.instructions}</Card>}
@@ -334,14 +388,14 @@ function Assignment({ a, api, say, reloadA, onMathDone }: Any) {
         );
       })}</div>}
       {as.mode === "online" && !questions.length && <Card className="mb-3 text-center text-slate-500">문제를 준비하고 있어. 조금만 기다려 줘!</Card>}
-      {!photoMode && as.mode === "online" && !submitted && questions.length > 0 && <Btn disabled={busy} onClick={() => run(async () => { const r = await api("assignment.submit_online", { assignment_id: as.id, answers: questions.map((q: Any) => ({ question_id: q.id, answer: ans[q.id] ?? null })) }); say(`${r.total}문제 중 ${r.correct}개 맞았어`); reloadA(); })}>제출하기</Btn>}
+      {!photoMode && as.mode === "online" && !submitted && questions.length > 0 && <Btn disabled={busy} onClick={() => sc.ask(() => run(async () => { const r = await api("assignment.submit_online", { assignment_id: as.id, answers: questions.map((q: Any) => ({ question_id: q.id, answer: ans[q.id] ?? null })) }); say(`${r.total}문제 중 ${r.correct}개 맞았어`); reloadA(); }).then(() => {}))}>제출하기</Btn>}
       {(as.mode === "paper" || (photoMode && questions.length > 0)) && (
         <Card>
           <p className="mb-2 text-lg font-semibold">{!submitted ? (photoMode ? "식과 풀이를 쓴 노트를 사진으로 찍자" : "종이에 푼 풀이를 사진으로 찍자") : pendingPhotos ? "사진을 냈어. 부모님이 채점할 거야." : "채점이 끝났어."}</p>
           {(!submitted || pendingPhotos) && <>
             {pendingPhotos && <p className="mb-2 text-slate-600">빠뜨린 쪽이 있으면 더 찍어서 보낼 수 있어.</p>}
             <PhotoPicker photos={photos} setPhotos={setPhotos} />
-            <div className="mt-3"><Btn disabled={!photos.length || busy} onClick={() => run(async () => { await api("assignment.submit_paper", { assignment_id: as.id, photos }); setPhotos([]); say("사진을 냈어"); reloadA(); })}>{pendingPhotos ? "사진 더 보내기" : "풀이 사진 제출"}</Btn></div>
+            <div className="mt-3"><Btn disabled={!photos.length || busy} onClick={() => { const go = () => run(async () => { await api("assignment.submit_paper", { assignment_id: as.id, photos }); setPhotos([]); say("사진을 냈어"); reloadA(); }).then(() => {}); if (pendingPhotos) go(); else sc.ask(go); }}>{pendingPhotos ? "사진 더 보내기" : "풀이 사진 제출"}</Btn></div>
           </>}
         </Card>
       )}
@@ -358,6 +412,7 @@ function MathSolve({ a, api, say, reloadA, onDone }: Any) {
   const [idx, setIdx] = useState(0);
   const [photos, setPhotos] = useState<Any[]>(a.photos ?? []);
   const [busy, setBusy] = useState(false);
+  const sc = useSelfCheck(api);
   const q = questions[Math.min(idx, questions.length - 1)];
   const mine = photos.filter((p: Any) => p.question_id === q.id);
   const done = (id: string) => photos.some((p: Any) => p.question_id === id);
@@ -386,6 +441,7 @@ function MathSolve({ a, api, say, reloadA, onDone }: Any) {
   const go = (n: number) => { setIdx(Math.max(0, Math.min(questions.length - 1, n))); if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" }); };
   return (
     <div>
+      {sc.ui}
       {!submitted && <Card className="mb-3 bg-indigo-50 text-lg">✏️ 노트에 <b>문제 번호</b>를 쓰고 <b>식과 풀이 과정</b>을 적어. 한 문제를 풀면 그 문제 풀이를 사진으로 찍어 올려.</Card>}
       {submitted && !graded && <Card className="mb-3 bg-amber-50 text-lg">⏳ 제출했어. 부모님이 채점할 거야. 빠뜨린 사진은 더 올릴 수 있어.</Card>}
       {graded && <Card className="mb-3 bg-emerald-50 text-lg">채점이 끝났어. 틀린 문제는 오답 탭에서 다시 풀자.</Card>}
@@ -419,7 +475,7 @@ function MathSolve({ a, api, say, reloadA, onDone }: Any) {
           </div>
           {!submitted && <Card>
             {missing.length ? <p className="mb-2 text-slate-600">사진이 없는 문제: {missing.join(", ")}번</p> : <p className="mb-2 font-semibold text-emerald-700">모든 문제에 사진을 올렸어!</p>}
-            <Btn size="lg" className="w-full" disabled={busy || missing.length > 0} onClick={submit}>다 풀었어, 제출하기</Btn>
+            <Btn size="lg" className="w-full" disabled={busy || missing.length > 0} onClick={() => sc.ask(submit)}>다 풀었어, 제출하기</Btn>
           </Card>}
         </div>
       </div>
@@ -572,7 +628,8 @@ function WrongCard({ w, api, say, reload }: Any) {
     if (!r) return;
     if (r.pending) say("제출했어. 부모님이 확인할 거야");
     else if (r.correct) say(r.next === "retry_original" ? "맞았어! 이제 처음 문제에 다시 도전하자" : "맞았어! 스스로 고쳤네 👏");
-    else say("아직이야. 책에서 찾아보고 다시 해 보자");
+    else say("아직이야. 이제 '어디를 찾아볼까?'에서 풀이를 볼 수 있어");
+    setSol(null); setPhotos([]); setAns(null);
     reload();
   }
   return (
@@ -584,11 +641,15 @@ function WrongCard({ w, api, say, reload }: Any) {
       {w.feedback.map((f: Any, i: number) => <p key={i} className="mt-2 rounded-lg bg-amber-50 p-2">💬 {f.body}</p>)}
       <div className="mt-3">
         <p className="mb-1 font-semibold">왜 틀렸다고 생각해?</p>
-        <div className="flex flex-wrap gap-2">{Object.entries(CAUSE_LABEL).map(([k, l]) => <button key={k} onClick={() => setCause(k)} className={`min-h-11 rounded-full px-3 ${cause === k ? "bg-indigo-600 text-white" : "bg-slate-100"}`}>{l}</button>)}</div>
+        <div className="flex flex-wrap gap-2">{CAUSE_PICK.map((k) => [k, CHILD_CAUSE[k]]).map(([k, l]) => <button key={k} onClick={() => setCause(k)} className={`min-h-11 rounded-full px-3 ${cause === k ? "bg-indigo-600 text-white" : "bg-slate-100"}`}>{l}</button>)}</div>
         {cause && cause !== w.my_cause?.cause && <div className="mt-2 flex gap-2"><input className={inputCls} placeholder="한마디 (안 써도 돼)" value={memo} onChange={(e) => setMemo(e.target.value)} /><Btn kind="sub" onClick={async () => { await api("wrong.cause", { wrong_id: w.id, cause, memo: memo || null }); say("기록했어"); reload(); }}>저장</Btn></div>}
       </div>
       {(w.concepts ?? []).length > 0 && <details className="mt-3"><summary className="cursor-pointer text-lg font-semibold text-indigo-700">📘 개념 카드 다시 보기</summary><div className="mt-2"><ConceptCards cards={w.concepts} /></div></details>}
-      <div className="mt-3">{!sol ? <Btn kind="sub" onClick={async () => setSol(await api("wrong.solution", { wrong_id: w.id }))}>📖 어디를 찾아볼까?</Btn> : <LookUp g={sol.lookup} />}</div>
+      <div className="mt-3">{!sol ? <Btn kind="sub" onClick={async () => setSol(await api("wrong.solution", { wrong_id: w.id }))}>📖 어디를 찾아볼까?</Btn> : <>
+        <LookUp g={sol.lookup} />
+        {sol.explain ? <div className="mt-2 rounded-xl bg-emerald-50 p-3 ring-1 ring-emerald-200"><p className="font-bold text-emerald-800">💡 다시 풀어도 어려웠으니 풀이를 같이 보자</p>{sol.explain.answer && <p className="mt-1 text-lg">정답: <b>{sol.explain.answer}</b></p>}{sol.explain.explanation && <p className="mt-1 whitespace-pre-wrap">{sol.explain.explanation}</p>}<p className="mt-2 text-slate-600">읽고 나서 어디서 달라졌는지 찾아보고, 노트에 다시 풀어 봐.</p></div>
+          : <p className="mt-2 text-sm text-slate-500">개념을 찾아보고 먼저 혼자 다시 풀어 봐. 그래도 틀리면 그때 풀이를 보여 줄게.</p>}
+      </>}</div>
       <div className="mt-3 rounded-xl bg-slate-50 p-3">
         <p className="mb-2 font-semibold">{w.status === "remedial_needed" ? "보충 문제에 도전" : "다시 풀어 보자"}</p>
         {photoQ ? (<>

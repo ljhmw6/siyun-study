@@ -1,5 +1,5 @@
 // 아이 화면용 API. 정답·해설(조건부)·부모 메모·관찰 기록은 절대 내보내지 않는다.
-import { addDays, CAUSES, db, HttpError, mondayOf, must, req, seoulToday, weekday, WRONG_OPEN } from "./shared.ts";
+import { addDays, CAUSES, CHILD_EVENTS, db, HttpError, mondayOf, must, req, seoulToday, weekday, WRONG_OPEN } from "./shared.ts";
 import { applyRetryResult, assertChildCanSee, autoGrade, awardXp, openWrong, Q_PUBLIC, setWrongStatus, withImages } from "./domain.ts";
 import { makeSet } from "./arith.ts";
 
@@ -34,7 +34,19 @@ export const child: Record<string, H> = {
     const todayItems = must(await d().from("schedule_items").select(COLS).eq("date", today).order("seq")) as any[];
     // 밀린 공부: 끝내지 못한 공부는 다음 날로 이어 붙는다(최근 2주). 일요일엔 이걸 끝내는 날
     const late = must(await d().from("schedule_items").select(COLS).eq("kind", "study").in("status", ["planned", "in_progress"]).lt("date", today).gte("date", addDays(today, -14)).order("date").order("seq")) as any[];
-    const items = [...late.map((i) => ({ ...i, carried: true })), ...todayItems];
+    const items0 = [...late.map((i) => ({ ...i, carried: true })), ...todayItems];
+    // 첫 행동(과목 설정), 문제 수(예상 질문용), 멈춤·도움 요청 상태
+    const ss = must(await d().from("subject_settings").select("subject,first_step")) as any[];
+    const aids = items0.map((i) => i.assignment_id).filter(Boolean);
+    const asg = aids.length ? must(await d().from("assignments").select("id,question_ids").in("id", aids)) as any[] : [];
+    const iids = items0.map((i) => i.id);
+    const evs = iids.length ? must(await d().from("item_events").select("schedule_item_id,kind,at").in("schedule_item_id", iids).in("kind", ["pause", "resume", "help", "parent_help"]).order("at")) as any[] : [];
+    const items = items0.map((i) => {
+      const e = evs.filter((x) => x.schedule_item_id === i.id);
+      const lastPR = [...e].reverse().find((x) => x.kind === "pause" || x.kind === "resume");
+      const lastH = [...e].reverse().find((x) => x.kind === "help" || x.kind === "parent_help");
+      return { ...i, first_step: ss.find((x) => x.subject === i.subject)?.first_step ?? null, q_count: asg.find((a) => a.id === i.assignment_id)?.question_ids?.length ?? null, paused: lastPR?.kind === "pause", help_waiting: lastH?.kind === "help" };
+    });
     const arith = must(await d().from("arith_sessions").select("id,level,total,correct,completed").eq("date", today).order("created_at", { ascending: false }).limit(1)) as any[];
     const reviewDue = must(await d().from("wrong_items").select("id").eq("status", "resolved").lte("next_review_date", today)) as any[];
     const wrongOpen = must(await d().from("wrong_items").select("id,status").in("status", ["wrong_confirmed", "retry_waiting", "remedial_needed", "reviewing"])) as any[];
@@ -72,7 +84,30 @@ export const child: Record<string, H> = {
 
   async "item.start"(b) {
     const it = must(await d().from("schedule_items").select("id,date,status").eq("id", req(b.id, "id")).single()) as any;
-    if (it.status === "planned") must(await d().from("schedule_items").update({ status: "in_progress", started_at: new Date().toISOString() }).eq("id", it.id));
+    if (it.status === "planned") {
+      // 부모가 '시작하라고 말함'을 누르기 전에 시작했으면 스스로 시작
+      const prompted = must(await d().from("item_events").select("id").eq("schedule_item_id", it.id).eq("kind", "prompt_start").limit(1)) as any[];
+      must(await d().from("schedule_items").update({ status: "in_progress", started_at: new Date().toISOString(), self_started: !prompted.length }).eq("id", it.id));
+    } else if (it.status === "in_progress") {
+      // 멈춘 과제를 다시 열면 재개로 기록
+      const last = must(await d().from("item_events").select("kind").eq("schedule_item_id", it.id).in("kind", ["pause", "resume"]).order("at", { ascending: false }).limit(1)) as any[];
+      if (last[0]?.kind === "pause") must(await d().from("item_events").insert({ schedule_item_id: it.id, kind: "resume" }));
+    }
+    return { ok: true };
+  },
+
+  // 아이 행동 기록: 멈춤·재개·화면 떠남·도움 요청·제출 전 검토
+  async "item.event"(b) {
+    const kind = req(b.kind, "kind");
+    if (!CHILD_EVENTS.includes(kind)) throw new HttpError(400, "기록할 수 없는 종류야");
+    const it = must(await d().from("schedule_items").select("id,status").eq("id", req(b.id, "id")).single()) as any;
+    if (kind === "pause" || kind === "resume") {
+      const last = must(await d().from("item_events").select("kind").eq("schedule_item_id", it.id).in("kind", ["pause", "resume"]).order("at", { ascending: false }).limit(1)) as any[];
+      if ((last[0]?.kind ?? "resume") === kind) return { ok: true, same: true };
+      if (kind === "pause" && it.status !== "in_progress") return { ok: true, skipped: true };
+    }
+    const data = b.data && typeof b.data === "object" ? JSON.parse(JSON.stringify(b.data).slice(0, 2000)) : null;
+    must(await d().from("item_events").insert({ schedule_item_id: it.id, kind, by: "child", data }));
     return { ok: true };
   },
 
@@ -230,7 +265,23 @@ export const child: Record<string, H> = {
     const concept = q.concept_id ? must(await d().from("concepts").select("name").eq("id", q.concept_id).maybeSingle()) as any : null;
     const rem = must(await d().from("remediations").select("id,question_ids,status").eq("wrong_item_id", w.id).order("created_at", { ascending: false }).limit(1)) as any[];
     const questions = rem[0]?.question_ids?.length ? await publicQuestions(rem[0].question_ids) : [];
-    return { lookup: { concept: concept?.name ?? null, unit: unit?.title ? String(unit.title).replace(/\s*\(.*?\)\s*/g, " ").replace(/^\S+\s+\d+단원\s*/, "").trim() : null }, remediation: rem[0] ? { id: rem[0].id, status: rem[0].status, questions } : null };
+    // 정답·해설은 스스로 다시 풀고도 틀린 뒤에만 보여 준다(부모 결정 12/6)
+    let explain: any = null;
+    const retries = must(await d().from("attempts").select("id").eq("wrong_item_id", w.id).in("kind", ["retry", "review"])) as any[];
+    const failed = retries.length ? must(await d().from("attempt_answers").select("id").in("attempt_id", retries.map((r) => r.id)).eq("final_correct", false).limit(1)) as any[] : [];
+    if (failed.length) {
+      const key = must(await d().from("question_keys").select("answer,explanation").eq("question_id", w.question_id).maybeSingle()) as any;
+      const qq = must(await d().from("questions").select("choices").eq("id", w.question_id).single()) as any;
+      const a = key?.answer ?? {};
+      let ans: string | null = null;
+      if (a.accept?.length) ans = String(a.accept[0]);
+      else if (a.correct !== undefined) ans = (Array.isArray(a.correct) ? a.correct : [a.correct]).map((i: number) => qq.choices?.[i] ?? String(i)).join(", ");
+      else if (a.map) ans = Object.entries(a.map).map(([k, v]) => `${k} → ${v}`).join(" / ");
+      else if (a.steps) ans = (a.steps as string[][]).map((x) => x[0]).join(" → ");
+      else if (typeof a.example === "string") ans = a.example;
+      if (ans || key?.explanation) explain = { answer: ans, explanation: key?.explanation ?? null };
+    }
+    return { explain, lookup: { concept: concept?.name ?? null, unit: unit?.title ? String(unit.title).replace(/\s*\(.*?\)\s*/g, " ").replace(/^\S+\s+\d+단원\s*/, "").trim() : null }, remediation: rem[0] ? { id: rem[0].id, status: rem[0].status, questions } : null };
   },
 
   // 재도전(온라인 자동채점 가능하면 즉시, 아니면 부모 채점 대기). 복습 기한이 된 문제도 같은 경로
@@ -276,6 +327,15 @@ export const child: Record<string, H> = {
     const phase = req(b.phase, "phase");
     if (!["before", "during", "after"].includes(phase)) throw new HttpError(400, "phase 값이 올바르지 않아요");
     const row = must(await d().from("checkins").insert({ phase, schedule_item_id: b.schedule_item_id ?? null, subject: b.subject ?? null, unit_id: b.unit_id ?? null, answers: req(b.answers, "answers") }).select("id").single()) as any;
+    // 시작 전 예상(맞힐 개수·걸릴 시간)은 일정에도 적어 실제 결과와 비교한다
+    if (phase === "before" && b.schedule_item_id) {
+      const a = b.answers ?? {};
+      const est: Record<string, number> = {};
+      if (a.b_pred !== undefined && !isNaN(Number(a.b_pred))) est.est_correct = Number(a.b_pred);
+      const m = /(\d+)/.exec(String(a.b_time ?? ""));
+      if (m) est.est_minutes = Number(m[1]);
+      if (Object.keys(est).length) must(await d().from("schedule_items").update(est).eq("id", b.schedule_item_id));
+    }
     await awardXp("checkin", row.id);
     return { id: row.id };
   },

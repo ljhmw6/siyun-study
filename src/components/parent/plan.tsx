@@ -21,7 +21,7 @@ export function Plan({ api, say }: P) {
         icon={(r) => <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 text-xl">{({ math: "🔢", arith: "➗", science: "🔬", social: "🌏", vocab: "📝", writing: "✍️", english: "🔤" } as Any)[r.subject] ?? "📘"}</span>}
         sub={(r) => r.amount}
         meta={(r) => <>{r.minutes ? <Pill tone="sky">⏱ {r.minutes}분</Pill> : null}<DaysChips days={r.days} /></>}
-        cols={[{ k: "subject", label: "과목", type: "select", options: Object.entries(SUBJECT_LABEL), readOnlyExisting: true }, { k: "days", label: "요일", type: "days" }, { k: "amount", label: "하루 분량 (보여 줄 글)", half: true }, { k: "minutes", label: "예상 시간(분)", type: "number", half: true }, { k: "config", label: "세부 설정", type: "json", show: false, hint: 'per_day: 하루 문제 수 · per_day_by_date: 날짜별 문제 수 · 기초연산은 level(1~6)·count' }, { k: "active", label: "사용", type: "bool" }]}
+        cols={[{ k: "subject", label: "과목", type: "select", options: Object.entries(SUBJECT_LABEL), readOnlyExisting: true }, { k: "days", label: "요일", type: "days" }, { k: "amount", label: "하루 분량 (보여 줄 글)", half: true }, { k: "minutes", label: "예상 시간(분)", type: "number", half: true }, { k: "first_step", label: "첫 행동 (시윤이 화면에 '처음 할 일'로 보여요)" }, { k: "config", label: "세부 설정", type: "json", show: false, hint: 'per_day: 하루 문제 수 · per_day_by_date: 날짜별 문제 수 · 기초연산은 level(1~6)·count' }, { k: "active", label: "사용", type: "bool" }]}
         defaults={{ days: [1, 2, 3, 4, 5], active: true }} />}
     </>
   );

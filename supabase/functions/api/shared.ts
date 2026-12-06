@@ -50,10 +50,14 @@ export function req<T>(v: T | undefined | null, name: string): T {
   return v;
 }
 
-export const CAUSES = ["concept", "interpretation", "missed_condition", "calculation", "reasoning", "data", "expression", "careless", "other", "unsure"];
+export const CAUSES = ["concept", "interpretation", "missed_condition", "calculation", "reasoning", "data", "expression", "careless", "other", "unsure", "strategy", "no_check", "apply"];
 export const WRONG_OPEN = ["grading", "wrong_confirmed", "retry_waiting", "retry_submitted", "remedial_needed"];
 export const REVIEW_INTERVALS = [3, 7, 21];
 
 export function normalize(s: unknown): string {
   return String(s ?? "").trim().replace(/\s+/g, "").replace(/[.,!?'"“”‘’]/g, "").toLowerCase();
 }
+
+// 아이 행동 기록 종류(아이가 남기는 것 / 부모가 남기는 것)
+export const CHILD_EVENTS = ["pause", "resume", "away", "help", "self_check"];
+export const PARENT_EVENTS = ["prompt_start", "parent_help", "parent_did"];
