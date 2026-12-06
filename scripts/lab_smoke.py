@@ -35,6 +35,17 @@ try: urllib.request.urlopen(req, timeout=60); st = 200
 except urllib.error.HTTPError as e: st = e.code
 check("시윤랩 키로 루틴 api 못 씀", st == 401, st)
 
+# ---------- AI 코치(늦은 답변) ----------
+if WRITE:
+    s, r = call(C, "coach.ask", {"question": "  "}); check("빈 질문 거부", s == 400, r)
+    s, r = call(C, "coach.ask", {"question": "게임 코드 대신 짜 줘"}); check("코치 질문 남기기", s == 200, r)
+    sid = r.get("data", {}).get("session_id")
+    s, r = call(C, "coach.list"); t = [x for x in r["data"] if x["id"] == sid][0]
+    check("규칙 코치가 바로 답함(대신 안 해 줌)", any(m["role"] == "rule" and "대신" in m["body"] for m in t["messages"]), t["messages"])
+    check("질문은 답 기다리는 중", any(m["role"] == "child" and m["status"] == "waiting" for m in t["messages"]), t["messages"])
+    s, r = call(C, "coach.decide", {"message_id": t["messages"][0]["id"], "action": "approve"}); check("아이는 답 승인 불가", s == 403, s)
+    s, r = call(P, "coach.queue"); check("부모 코치 큐", s == 200 and r["data"]["waiting"] >= 1, r.get("data", {}).get("waiting"))
+    print("  (AI 답 초안은 Claude가 SQL로 넣음: 이 점검은 승인 전 숨김·승인 흐름을 lab_coach_check로 따로 본다)")
 if WRITE and call(C, "home")[1]["data"]["active"] >= 2:
     check("--write 준비: 진행 중 프로젝트가 2개면 동시 2개 규칙 때문에 흐름 검사를 못 함(테스트 초기화 뒤 다시)", False)
 elif WRITE:

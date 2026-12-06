@@ -116,6 +116,49 @@ async function savePlan(tx: Tx, pid: string, a: Any, checkpointId: string | null
   return plan;
 }
 
+
+// ---------- AI 코치(늦은 답변): 아이 질문 → 규칙 코치가 바로 한 마디 → Claude가 나중에 답 초안 → 부모 승인 뒤 공개 ----------
+const COACH_OF: Record<string, string> = { proposal: "question", approval: "question", on_hold: "question", rejected: "question", planning: "planning", execution: "execution", checkpoint: "execution", finalization: "execution", reflection: "reflection", done: "reflection", stopped: "reflection" };
+const ABSTRACT = /(열심히|노력|최선|잘\s*하|꾸준히|많이|제대로)/;
+const GHOST = /(대신\s*해|(만들어|써|짜|풀어)\s*줘|정답\s*(알려|뭐))/;
+function ruleReply(q: string, thought: string | null, coach: string) {
+  if (GHOST.test(q)) return "코치는 대신 만들어 주지는 않아. 어디까지 해 봤는지, 어디서 막혔는지 알려 주면 다음 한 걸음을 같이 찾아볼게.";
+  if (ABSTRACT.test(q)) return `'${q.match(ABSTRACT)![0]}' 대신 실제로 할 행동으로 바꿔 보면 어때? 무엇을, 몇 번, 언제?`;
+  if (!thought) return "답이 오기 전에 네 생각을 먼저 해 봐. 네가 짐작하는 답은 뭐야? 틀려도 괜찮아.";
+  const tip: Record<string, string> = {
+    question: "그걸 확인하려면 직접 해 볼 수 있는 가장 작은 실험이나 조사는 뭘까?",
+    planning: "지금 계획에서 제일 먼저 할 단계는 30분 안에 끝낼 수 있을 만큼 작아?",
+    execution: "막힌 곳 바로 앞까지는 무엇이 잘 됐어? 거기서 하나만 바꿔 본다면?",
+    reflection: "처음 예상이랑 실제 결과에서 제일 달랐던 한 가지는 뭐야?",
+  };
+  return `좋아, 네 생각을 먼저 적었네. 답을 기다리는 동안 이것도 생각해 봐: ${tip[coach] ?? tip.question}`;
+}
+// 답(ai)은 그 답이 가리키는 질문 바로 뒤(그 질문의 규칙 코치 말 다음)에 놓는다
+function threadOrder(ms: Any[]) {
+  const answers = ms.filter((m) => m.role === "ai" && m.reply_to);
+  const out: Any[] = [];
+  for (const m of ms) {
+    if (m.role === "ai" && m.reply_to) continue;
+    out.push(m);
+    if (m.role === "rule") { const q = [...out].reverse().find((x) => x.role === "child"); for (const a of answers) if (q && a.reply_to === q.id && !out.includes(a)) out.push(a); }
+  }
+  for (const a of answers) if (!out.includes(a)) out.push(a);
+  return out;
+}
+async function coachThreads(tx: Tx, forParent: boolean) {
+  const sessions = await tx`select s.*, p.title as project_title, p.status as project_status, i.title as idea_title
+    from lab.ai_sessions s left join lab.projects p on p.id = s.project_id left join lab.ideas i on i.id = s.idea_id order by s.created_at desc limit 100`;
+  const ids = sessions.map((x: Any) => x.id);
+  const msgs = ids.length ? await tx`select * from lab.ai_messages where session_id = any(${ids}::uuid[]) order by created_at` : [];
+  return (sessions as Any[]).map((s) => ({
+    ...s,
+    messages: threadOrder((msgs as Any[]).filter((m) => m.session_id === s.id)).map((m) => {
+      if (forParent || m.role !== "ai" || m.status === "visible") return m;
+      return { id: m.id, session_id: m.session_id, role: "ai", status: m.status, body: null, created_at: m.created_at }; // 승인 전 답은 아이에게 안 보냄
+    }),
+  })).filter((s) => s.messages.length);
+}
+
 // ---------- 아이(시윤랩) ----------
 const child: Record<string, (tx: Tx, a: Any) => Promise<unknown>> = {
   async home(tx) {
@@ -126,7 +169,8 @@ const child: Record<string, (tx: Tx, a: Any) => Promise<unknown>> = {
       where p.status not in ('done','stopped','rejected') order by p.updated_at desc`;
     const ideas = await tx`select count(*)::int as n from lab.ideas where status in ('kept','developing')`;
     const counts = await tx`select status, count(*)::int as n from lab.projects group by status`;
-    return { projects, ideas: ideas[0].n, counts, active: projects.filter((p: Any) => ACTIVE.includes(p.status)).length, limit: 2 };
+    const coach = (await tx`select count(*) filter (where role = 'ai' and status = 'visible' and approved_at > now() - interval '3 days')::int as answered, count(*) filter (where role = 'child' and status = 'waiting')::int as waiting from lab.ai_messages`)[0];
+    return { projects, ideas: ideas[0].n, counts, active: projects.filter((p: Any) => ACTIVE.includes(p.status)).length, limit: 2, coach };
   },
   async categories(tx) { return await tx`select id, name, builtin from lab.categories order by sort, id`; },
   async "category.add"(tx, a) {
@@ -313,6 +357,24 @@ const child: Record<string, (tx: Tx, a: Any) => Promise<unknown>> = {
     await tx`update lab.projects set status = 'execution' where id = ${pid}`;
     return { id: cid, plan_id_after: after };
   },
+  // ---------- AI 코치 ----------
+  async "coach.list"(tx) { return await coachThreads(tx, false); },
+  async "coach.ask"(tx, a) {
+    const q = str(a.question, 500); if (!q) throw new HttpError(400, "질문을 적어 줘");
+    const thought = str(a.my_thought, 500);
+    const pid = a.project_id ? uuid(a.project_id, "project_id") : null;
+    const iid = !pid && a.idea_id ? uuid(a.idea_id, "idea_id") : null;
+    const waiting = (await tx`select count(*)::int as n from lab.ai_messages where role = 'child' and status = 'waiting'`)[0].n;
+    if (waiting >= 5) throw new HttpError(400, "답을 기다리는 질문이 5개야. 답이 온 뒤에 더 물어봐 줘");
+    let coach = "question";
+    if (pid) { const p = (await tx`select status from lab.projects where id = ${pid}`)[0]; if (!p) throw new HttpError(404, "프로젝트를 찾을 수 없어"); coach = COACH_OF[p.status] ?? "question"; }
+    let sess = (await tx`select id from lab.ai_sessions where coach = ${coach} and project_id is not distinct from ${pid}::uuid and idea_id is not distinct from ${iid}::uuid order by created_at desc limit 1`)[0];
+    if (!sess) sess = (await tx`insert into lab.ai_sessions (project_id, idea_id, coach) values (${pid}, ${iid}, ${coach}) returning id`)[0];
+    const body = thought ? `${q}\n\n내 생각: ${thought}` : q;
+    const m = (await tx`insert into lab.ai_messages (session_id, role, body, status) values (${sess.id}, 'child', ${body}, 'waiting') returning id`)[0];
+    await tx`insert into lab.ai_messages (session_id, role, body) values (${sess.id}, 'rule', ${ruleReply(q, thought, coach)})`;
+    return { id: m.id, session_id: sess.id };
+  },
   async "project.stop"(tx, a) {
     const id = uuid(a.id); const reason = str(a.reason, 500);
     if (!reason) throw new HttpError(400, "멈추는 이유를 한 줄 적어 줘");
@@ -330,7 +392,8 @@ const parent: Record<string, (tx: Tx, a: Any) => Promise<unknown>> = {
     const ideas = await tx`select count(*)::int as n from lab.ideas`;
     const recent = await tx`select h.created_at, h.from_status, h.to_status, h.actor, p.title, p.id as project_id
       from lab.status_history h join lab.projects p on p.id = h.project_id order by h.id desc limit 10`;
-    return { counts, ideas: ideas[0].n, recent };
+    const ai = (await tx`select count(*) filter (where role = 'child' and status = 'waiting')::int as waiting, count(*) filter (where role = 'ai' and status = 'pending_approval')::int as pending from lab.ai_messages`)[0];
+    return { counts, ideas: ideas[0].n, recent, ai };
   },
   async projects(tx, a) {
     const st = a.status ? oneOf(a.status, ["proposal", "approval", "on_hold", "rejected", "planning", "execution", "checkpoint", "finalization", "reflection", "done", "stopped"] as const, "상태") : null;
@@ -369,6 +432,27 @@ const parent: Record<string, (tx: Tx, a: Any) => Promise<unknown>> = {
     const kind = oneOf(a.kind, ["safety", "cost", "materials", "schedule", "direct_help", "advice"] as const, "개입 종류");
     const pid = uuid(a.project_id, "project_id");
     return (await tx`insert into lab.interventions (project_id, activity_id, kind, note) values (${pid}, ${a.activity_id ? uuid(a.activity_id) : null}, ${kind}, ${str(a.note, 1000)}) returning id`)[0];
+  },
+  // AI 코치: Claude가 만든 답 초안을 확인(고쳐서 승인 가능)·반려
+  async "coach.queue"(tx) {
+    const counts = (await tx`select count(*) filter (where role = 'child' and status = 'waiting')::int as waiting, count(*) filter (where role = 'ai' and status = 'pending_approval')::int as pending from lab.ai_messages`)[0];
+    return { ...counts, threads: await coachThreads(tx, true) };
+  },
+  async "coach.decide"(tx, a) {
+    const id = uuid(a.message_id, "message_id");
+    const action = oneOf(a.action, ["approve", "reject"] as const, "결정");
+    const m = (await tx`select * from lab.ai_messages where id = ${id}`)[0];
+    if (!m || m.role !== "ai" || m.status !== "pending_approval") throw new HttpError(400, "확인 기다리는 답이 아니에요");
+    const prev = m.reply_to ? { id: m.reply_to } : (await tx`select id from lab.ai_messages where session_id = ${m.session_id} and role = 'child' and status = 'waiting' and created_at <= ${m.created_at} order by created_at limit 1`)[0];
+    if (action === "approve") {
+      const body = str(a.body, 2000) ?? m.body;
+      await tx`update lab.ai_messages set status = 'visible', approved_at = now(), body = ${body} where id = ${id}`;
+    } else {
+      await tx`update lab.ai_messages set status = 'rejected' where id = ${id}`;
+      await tx`insert into lab.ai_messages (session_id, role, body) values (${m.session_id}, 'rule', ${str(a.note, 500) ?? "이 질문은 부모님이 직접 이야기해 주실 거야."})`;
+    }
+    if (prev) await tx`update lab.ai_messages set status = 'visible' where id = ${prev.id}`;
+    return { ok: true };
   },
   async "note.add"(tx, a) {
     const body = str(a.body, 2000); if (!body) throw new HttpError(400, "메모 내용을 적어 주세요");

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { CoachBox, Panel, Scale, Soon, StageBar, StatusChip, Title } from "./bits";
 import { ExecutionStage, LogTab, PlanStage } from "./work";
 import { LabGuide } from "./guide";
+import { CoachTab } from "./coach";
 import { Btn, Field, inputCls, Toast, useAsync } from "@/components/ui";
 import { ACTIVE, coachIdea, coachProposal, DECISION_LABEL, fmtDay, IDEA_STATUS, LAB_NAME, NEEDS, PROPOSAL_FIELDS, STATUS_LABEL } from "@/lib/lab";
 
@@ -31,7 +32,7 @@ export function LabApp({ api }: { api: Api }) {
         {tab === "ideas" && <Ideas api={api} go={go} say={setMsg} />}
         {tab === "projects" && (openId ? <ProjectView id={openId} api={api} back={() => setOpenId(null)} say={setMsg} /> : <Projects api={api} open={(id) => setOpenId(id)} />)}
         {tab === "log" && <LogTab api={api} say={setMsg} open={(id) => go("projects", id)} />}
-        {tab === "coach" && <Soon title="AI 코치" step="지금은 제안서를 쓸 때 옆에 나오는 질문 코치를 써. 질문을 남기면 나중에 답을 받는 AI 코치는 다음 단계에서 열려." />}
+        {tab === "coach" && <CoachTab api={api} say={setMsg} />}
         {tab === "guide" && <LabGuide go={(t) => go(t)} />}
         {tab === "portfolio" && <Soon title="포트폴리오" step="프로젝트를 끝까지 완성하면 여기에 모여. 결과물 단계와 함께 열려." />}
       </main>
@@ -74,6 +75,7 @@ function Home({ api, go, say }: { api: Api; go: (t: string, id?: string | null) 
           <button key={l as string} onClick={() => go(t as string)} className="rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm"><p className="text-sm text-slate-500">{l}</p><p className="mt-1 text-3xl font-extrabold">{v}</p></button>
         ))}
       </div>
+      {d.coach?.answered > 0 && <button onClick={() => go("coach")} className="mt-3 w-full rounded-2xl bg-violet-50 px-5 py-3 text-left text-violet-900 ring-1 ring-violet-200"><b>AI 코치 답이 왔어 ({d.coach.answered})</b> 보러 가기 →</button>}
       <Title right={<Btn size="sm" onClick={() => go("ideas")}>+ 아이디어</Btn>}>지금 하고 있는 프로젝트</Title>
       {d.projects.length === 0 ? <Panel><p className="text-slate-600">아직 없어. 떠오른 아이디어를 먼저 보관함에 넣어 봐.</p></Panel> : (
         <div className="grid gap-3 md:grid-cols-2">
