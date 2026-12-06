@@ -10,3 +10,10 @@ body {
 }
 input, textarea, select, button { font: inherit; }
 button { touch-action: manipulation; }
+
+/* 시윤랩: 실험 노트 느낌의 옅은 모눈 배경 */
+.lab-root {
+  background-color: #f1f5f9;
+  background-image: linear-gradient(rgba(15, 23, 42, 0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(15, 23, 42, 0.035) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
