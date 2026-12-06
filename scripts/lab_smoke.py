@@ -35,7 +35,9 @@ try: urllib.request.urlopen(req, timeout=60); st = 200
 except urllib.error.HTTPError as e: st = e.code
 check("시윤랩 키로 루틴 api 못 씀", st == 401, st)
 
-if WRITE:
+if WRITE and call(C, "home")[1]["data"]["active"] >= 2:
+    check("--write 준비: 진행 중 프로젝트가 2개면 동시 2개 규칙 때문에 흐름 검사를 못 함(테스트 초기화 뒤 다시)", False)
+elif WRITE:
     s, r = call(C, "idea.save", {"title": "테스트 아이디어", "wonder": "왜 그럴까?"}); iid = r.get("data", {}).get("id"); check("아이디어 저장", s == 200 and iid, r)
     s, r = call(C, "project.create", {"idea_id": iid, "interest": 4, "want_start": 3}); pid = r.get("data", {}).get("id"); check("아이디어 → 프로젝트", s == 200 and pid, r)
     s, r = call(C, "proposal.submit", {"project_id": pid}); check("빈 칸 있으면 제출 불가", s == 400 and "빈 칸" in r.get("error", ""), r)
@@ -53,8 +55,50 @@ if WRITE:
     check("제안서 2개 버전 보존", len(d.get("proposals", [])) == 2, d.get("proposals"))
     check("상태 이력 5개(생성·제출·수정요청·제출·승인)", [h["to_status"] for h in d.get("history", [])] == ["proposal", "approval", "proposal", "approval", "planning"], d.get("history"))
     check("아이 화면엔 부모 메모 없음", "notes" not in d, list(d))
+    # ---------- 2단계: 실행 계획·활동 기록·첨부·중간 점검 ----------
+    s, r = call(C, "activity.save", {"project_id": pid, "fields": {"did": "x"}}); check("계획 없으면 활동 기록 불가", s == 400, r)
+    s, r = call(C, "project.begin", {"id": pid}); check("계획 없으면 시작 불가", s == 400, r)
+    plan = {"project_id": pid, "final_goal": "어는 온도 표 만들기", "planned_start": "2026-12-06", "milestones": [{"goal": "준비물 모으기", "est_minutes": 20}, {"goal": "실험 3번", "est_minutes": 60}]}
+    s, r = call(C, "plan.save", {**plan, "milestones": []}); check("단계 목표 없으면 계획 저장 불가", s == 400, r)
+    s, r = call(C, "plan.save", plan); check("실행 계획 v1 저장", s == 200 and r["data"]["version"] == 1, r)
+    s, r = call(C, "plan.save", plan); check("계획 바꿀 땐 이유 필수", s == 400, r)
+    s, r = call(P, "plan.save", plan); check("부모는 계획 대신 쓰기 불가", s == 403, s)
+    s, r = call(C, "project.begin", {"id": pid}); check("계획대로 시작 → 실행", s == 200, r)
+    s, r = call(C, "project.get", {"id": pid}); ms = r["data"]["plans"][0]["milestones"]; check("단계 목표 2개", len(ms) == 2, ms)
+    check("실행 시작 시각 기록 전엔 비어 있음", r["data"]["project"]["started_at"] is None, r["data"]["project"].get("started_at"))
+    s, r = call(C, "activity.save", {"project_id": pid, "fields": {"activity_date": "2099-01-01", "did": "x"}}); check("미래 날짜 기록 불가", s == 400, r)
+    s, r = call(C, "activity.save", {"project_id": pid, "fields": {"did": "컵 3개 준비", "minutes": 15, "self_started": True, "milestone_id": ms[0]["id"], "milestone_done": True, "data": [{"label": "컵", "value": "3개"}]}})
+    aid = r.get("data", {}).get("id"); check("활동 기록", s == 200 and aid, r)
+    png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+    s, r = call(C, "file.add", {"owner_kind": "activity", "owner_id": aid, "data_url": png, "caption": "준비물"}); fid = r.get("data", {}).get("id"); check("사진 첨부", s == 200 and fid, r)
+    s, r = call(C, "file.add", {"owner_kind": "activity", "owner_id": aid, "data_url": "data:text/html;base64,PGI+"}); check("이상한 파일 거부", s == 400, r)
+    s, r = call(C, "file.add", {"owner_kind": "activity", "owner_id": aid, "link": "https://example.com/a"}); check("링크 첨부", s == 200, r)
+    s, r = call(C, "project.get", {"id": pid}); d = r["data"]
+    check("시작 시각 자동 기록", d["project"]["started_at"] is not None, d["project"])
+    check("단계 완료 표시", ms[0]["id"] in d["done_milestones"], d["done_milestones"])
+    f0 = [x for x in d["activities"][0]["files"] if x["storage_path"]]
+    check("사진은 서명 주소로만", f0 and "/object/sign/" in (f0[0]["url"] or ""), f0)
+    try:
+        with urllib.request.urlopen(f0[0]["url"], timeout=60) as rr: check("서명 주소로 사진 열림", rr.status == 200)
+    except Exception as e: check("서명 주소로 사진 열림", False, e)
+    try: urllib.request.urlopen(f"https://xooszsltrpfzzksjnbbb.supabase.co/storage/v1/object/public/lab-files/{f0[0]['storage_path']}", timeout=60); pub = 200
+    except urllib.error.HTTPError as e: pub = e.code
+    check("공개 주소로는 안 열림", pub in (400, 403, 404), pub)
+    s, r = call(C, "checkpoint.add", {"project_id": pid, "fields": {"progress": "준비 끝"}}); check("다음 행동 없으면 점검 불가", s == 400, r)
+    s, r = call(C, "checkpoint.add", {"project_id": pid, "fields": {"progress": "준비 끝", "changes": "실험을 2번으로 줄임", "next_action": "내일 물 얼리기"}, "plan": {"final_goal": "어는 온도 표 만들기", "milestones": [{"goal": "준비물 모으기"}, {"goal": "실험 2번"}]}})
+    check("중간 점검 + 계획 v2", s == 200 and r["data"]["plan_id_after"], r)
+    s, r = call(C, "project.get", {"id": pid}); d = r["data"]
+    check("계획 2개 버전 보존", [p["version"] for p in d["plans"]] == [2, 1], [p["version"] for p in d["plans"]])
+    check("점검에 전·후 계획 연결", d["checkpoints"][0]["plan_id_before"] == d["plans"][1]["id"] and d["checkpoints"][0]["plan_id_after"] == d["plans"][0]["id"], d["checkpoints"])
+    check("점검 뒤 다시 실행 중", d["project"]["status"] == "execution", d["project"]["status"])
+    check("이력에 중간 점검 남음", "checkpoint" in [h["to_status"] for h in d["history"]], d["history"])
+    s, r = call(P, "intervention.add", {"project_id": pid, "activity_id": aid, "kind": "materials", "note": "온도계 빌려 줌"}); check("부모 개입 기록", s == 200, r)
+    s, r = call(C, "intervention.add", {"project_id": pid, "kind": "advice"}); check("아이는 개입 기록 불가", s == 403, s)
+    s, r = call(P, "activities"); check("부모 활동 기록 보기", s == 200 and any(x["id"] == aid for x in r["data"]), r)
+    s, r = call(P, "project", {"id": pid}); check("부모 화면에 개입 기록", len(r["data"]["interventions"]) == 1, r["data"].get("interventions"))
+    s, r = call(C, "file.remove", {"id": fid}); check("아이가 사진 지우기(7일 안)", s == 200, r)
     s, r = call(P, "note.add", {"project_id": pid, "body": "관찰 테스트"}); check("부모 메모", s == 200, r)
     s, r = call(C, "project.stop", {"id": pid, "reason": "테스트 끝"}); check("중단(기록 보존)", s == 200, r)
-    s, r = call(C, "project.get", {"id": pid}); check("중단 후에도 기록 남음", r["data"]["project"]["status"] == "stopped" and len(r["data"]["proposals"]) == 2, r)
+    s, r = call(C, "project.get", {"id": pid}); check("중단 후에도 기록 남음", r["data"]["project"]["status"] == "stopped" and len(r["data"]["proposals"]) == 2 and len(r["data"]["plans"]) == 2 and len(r["data"]["activities"]) == 1, r)
 print(f"\n통과 {ok} / 실패 {fail}")
 sys.exit(1 if fail else 0)

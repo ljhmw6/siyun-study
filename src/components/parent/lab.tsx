@@ -1,15 +1,15 @@
 "use client";
 // 부모 화면 안의 시윤랩 관리. 루틴 탭과 구분되게 어두운 머리띠와 자체 하위 메뉴를 쓴다.
-// 부모는 승인·메모만 쓰고, 아이의 제안서·기록은 읽기만 한다.
+// 부모는 승인·메모·개입 기록만 쓰고, 아이의 제안서·계획·활동 기록은 읽기만 한다.
 import { useCallback, useEffect, useState } from "react";
 import { Btn, inputCls } from "@/components/ui";
-import { CHECKS, DECISION_LABEL, IDEA_STATUS, labCall, LAB_NAME, NEEDS, PROPOSAL_FIELDS, STATUS_LABEL, STATUS_TONE } from "@/lib/lab";
+import { CHECKS, DECISION_LABEL, IDEA_STATUS, INTERVENTIONS, labCall, LAB_NAME, NEEDS, PROPOSAL_FIELDS, STATUS_LABEL, STATUS_TONE } from "@/lib/lab";
 
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 type Api = (op: string, args?: Any) => Promise<Any>;
 
 const MENU: [string, string][] = [["overview", "프로젝트 현황"], ["approval", "승인 대기"], ["active", "진행 중"], ["log", "활동 기록"], ["done", "완료"], ["stopped", "중단·반려"], ["growth", "성장 관찰"], ["portfolio", "포트폴리오"]];
-const LATER: Record<string, string> = { log: "아이가 실행 계획을 세우고 활동을 기록하기 시작하면(다음 단계) 여기서 날짜순으로 봅니다.", growth: "자발적 시작, 개입 정도, 계획과 실행의 차이 같은 관찰 지표는 활동 기록이 쌓인 뒤(6단계) 열립니다.", portfolio: "완료한 프로젝트의 전체 과정은 결과물·회고 단계(7단계)와 함께 열립니다." };
+const LATER: Record<string, string> = { growth: "자발적 시작, 개입 정도, 계획과 실행의 차이 같은 관찰 지표는 활동 기록이 쌓인 뒤(6단계) 열립니다.", portfolio: "완료한 프로젝트의 전체 과정은 결과물·회고 단계(7단계)와 함께 열립니다." };
 
 function Chip({ s }: { s: string }) { return <span className={`inline-flex whitespace-nowrap rounded-md px-2 py-0.5 text-sm font-semibold ${STATUS_TONE[s] ?? "bg-slate-100"}`}>{STATUS_LABEL[s] ?? s}</span>; }
 const day = (iso: string) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
@@ -32,6 +32,7 @@ export function LabAdmin({ parentKey, say }: { parentKey: string; say: (m: strin
           {menu === "overview" && <Overview api={api} go={go} open={setOpen} />}
           {menu === "approval" && <List api={api} statuses={["approval", "on_hold"]} open={setOpen} empty="승인 기다리는 제안서가 없어요." />}
           {menu === "active" && <List api={api} statuses={["proposal", "planning", "execution", "checkpoint", "finalization", "reflection"]} open={setOpen} empty="진행 중인 프로젝트가 없어요." />}
+          {menu === "log" && <ParentLog api={api} say={say} open={setOpen} />}
           {menu === "done" && <List api={api} statuses={["done"]} open={setOpen} empty="아직 완료한 프로젝트가 없어요." />}
           {menu === "stopped" && <List api={api} statuses={["stopped", "rejected"]} open={setOpen} empty="중단·반려된 프로젝트가 없어요." />}
           {LATER[menu] && <div className="rounded-2xl border-2 border-dashed border-slate-200 bg-white p-6 text-slate-600">{LATER[menu]}</div>}
@@ -120,6 +121,25 @@ function ProjectDetail({ api, id, back, say }: { api: Api; id: string; back: () 
         </>
       )}
       {p.status === "stopped" && <p className="mt-4 rounded-xl bg-zinc-100 px-4 py-3">중단 이유(아이): {p.stopped_reason}</p>}
+      {!["proposal", "approval", "on_hold", "rejected"].includes(p.status) && (
+        <>
+          <h3 className="mb-0 mt-6 font-bold">실행 계획</h3>
+          <PlanVersions d={d} />
+          <h3 className="mb-2 mt-6 font-bold">활동 기록 <span className="font-normal text-slate-400">{d.activities.length}</span></h3>
+          {d.activities.length === 0 ? <p className="rounded-xl bg-slate-100 px-4 py-3 text-slate-600">아직 없어요.</p> : <div className="grid gap-2">{d.activities.map((a: Any) => <ActivityRow key={a.id} a={{ ...a, milestone_goal: d.plans.flatMap((x: Any) => x.milestones).find((m: Any) => m.id === a.milestone_id)?.goal }} api={api} done={load} say={say} interventions={d.interventions} />)}</div>}
+          {d.checkpoints.length > 0 && (
+            <>
+              <h3 className="mb-2 mt-6 font-bold">중간 점검</h3>
+              <div className="grid gap-2">{d.checkpoints.map((c: Any) => <div key={c.id} className="rounded-xl border border-slate-200 bg-white px-4 py-3"><p className="text-sm text-slate-500">{day(c.created_at)} · {c.plan_id_after ? "계획 변경 있음" : "계획 유지"}</p>{[["progress", "한 것"], ["plan_vs_actual", "계획과 차이"], ["unexpected", "예상 못 한 결과"], ["problems", "어려움"], ["changes", "바꿀 것"], ["next_action", "다음 행동"]].map(([k, l]) => c[k] ? <p key={k}><span className="text-slate-400">{l} </span>{c[k]}</p> : null)}</div>)}</div>
+            </>
+          )}
+          <h3 className="mb-2 mt-6 font-bold">부모 개입 기록 <span className="font-normal text-slate-400">(평가가 아니라 도움 정도를 보려는 기록)</span></h3>
+          <div className="rounded-2xl border border-slate-200 bg-white p-4">
+            <Intervene api={api} projectId={p.id} done={load} say={say} />
+            <ul className="mt-3 grid gap-1">{(d.interventions ?? []).map((x: Any) => <li key={x.id} className="flex gap-3"><span className="w-24 shrink-0 text-slate-400">{day(x.created_at)}</span><b>{INTERVENTIONS.find(([k]) => k === x.kind)?.[1]}</b><span className="text-slate-600">{x.note}</span>{x.activity_id && <span className="text-sm text-slate-400">(활동에 연결)</span>}</li>)}</ul>
+          </div>
+        </>
+      )}
       <h3 className="mb-2 mt-6 font-bold">상태 이력</h3>
       <ol className="grid gap-1 rounded-2xl border border-slate-200 bg-white p-4">{d.history.map((h: Any, i: number) => <li key={i} className="flex gap-3"><span className="w-24 shrink-0 text-slate-400">{day(h.created_at)}</span><span className="flex-1">{h.from_status ? `${STATUS_LABEL[h.from_status]} → ` : ""}{STATUS_LABEL[h.to_status]}{h.note ? ` · ${h.note}` : ""}</span><span className="text-sm text-slate-400">{h.actor === "parent" ? "부모" : h.actor === "child" ? "아이" : ""}</span></li>)}</ol>
       <h3 className="mb-2 mt-6 font-bold">부모 관찰 메모 <span className="font-normal text-slate-400">(아이에게 안 보여요)</span></h3>
@@ -158,5 +178,93 @@ function Decide({ api, id, needs, done, say }: { api: Api; id: string; needs: An
       </div>
       {!allSet && <p className="mt-2 text-sm text-slate-500">7개 항목을 모두 고르면 승인할 수 있어요.</p>}
     </div>
+  );
+}
+
+// ---------- 2단계: 실행 계획 버전 비교 · 활동 기록 · 개입 기록 ----------
+const ymd = (iso: string) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()}`; };
+function msDiff(cur: Any[], prev: Any[] | undefined) {
+  if (!prev) return { tag: (_: Any) => null as string | null, removed: [] as Any[] };
+  const pg = new Map(prev.map((m) => [m.goal, m]));
+  const cg = new Set(cur.map((m) => m.goal));
+  const tag = (m: Any) => { const o = pg.get(m.goal); if (!o) return "새로 생김"; return ["done_criteria", "est_minutes", "target_date", "activities", "materials", "risks"].some((k) => (o[k] ?? "") !== (m[k] ?? "")) ? "내용 바뀜" : null; };
+  return { tag, removed: prev.filter((m) => !cg.has(m.goal)) };
+}
+function PlanVersions({ d }: { d: Any }) {
+  const [i, setI] = useState(0);
+  const p = d.project, plans = d.plans;
+  if (!plans.length) return <p className="mt-3 rounded-xl bg-slate-100 px-4 py-3 text-slate-600">{p.status === "planning" ? "아이가 실행 계획을 세우는 중이에요." : "실행 계획이 없어요."}</p>;
+  const pl = plans[i], prev = plans[i + 1];
+  const { tag, removed } = msDiff(pl.milestones, prev?.milestones);
+  const delay = p.planned_start && p.started_at ? Math.round((new Date(p.started_at.slice(0, 10)).getTime() - new Date(p.planned_start.slice(0, 10)).getTime()) / 86400_000) : null;
+  const cp = pl.checkpoint_id ? d.checkpoints.find((c: Any) => c.id === pl.checkpoint_id) : null;
+  return (
+    <div className="mt-3 rounded-2xl border border-slate-200 bg-white p-5">
+      <div className="flex flex-wrap gap-4 text-slate-700">
+        <span>시작 예정 <b>{p.planned_start ? ymd(p.planned_start) : "-"}</b></span>
+        <span>실제 시작 <b>{p.started_at ? ymd(p.started_at) : "아직"}</b></span>
+        {delay != null && <span className={delay > 0 ? "font-semibold text-amber-700" : "text-teal-700"}>{delay > 0 ? `${delay}일 늦게 시작` : delay < 0 ? `${-delay}일 먼저 시작` : "예정대로 시작"}</span>}
+        <span>단계 완료 <b>{pl.milestones.filter((m: Any) => d.done_milestones.includes(m.id)).length}/{pl.milestones.length}</b></span>
+      </div>
+      {plans.length > 1 && <div className="mt-3 flex flex-wrap gap-1">{plans.map((x: Any, j: number) => <button key={x.id} onClick={() => setI(j)} className={`rounded-lg px-3 py-1 text-sm font-semibold ${i === j ? "bg-slate-900 text-white" : "bg-slate-100"}`}>계획 {x.version}{j === 0 ? " (지금)" : ""}</button>)}</div>}
+      {pl.change_reason && <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-amber-900">바꾼 이유: {pl.change_reason}{cp ? ` (중간 점검 ${ymd(cp.created_at)})` : ""}</p>}
+      <p className="mt-3 text-lg font-bold">{pl.final_goal}</p>
+      {pl.done_criteria && <p className="text-slate-600">완성 기준: {pl.done_criteria}</p>}
+      <ol className="mt-2 grid gap-1.5">
+        {pl.milestones.map((m: Any) => { const t = tag(m); return (
+          <li key={m.id} className="flex gap-2"><span className="w-6 text-slate-400">{d.done_milestones.includes(m.id) ? "✓" : m.ord}</span>
+            <span className="flex-1"><b>{m.goal}</b>{t && <span className="ml-2 rounded bg-amber-100 px-1.5 text-xs text-amber-800">{t}</span>}<span className="block text-sm text-slate-500">{[m.done_criteria && `기준 ${m.done_criteria}`, m.est_minutes && `${m.est_minutes}분`, m.target_date && `${ymd(m.target_date)}까지`, m.materials && `준비물 ${m.materials}`, m.risks && `걱정 ${m.risks}`].filter(Boolean).join(" · ")}</span></span></li>); })}
+        {removed.map((m) => <li key={m.id} className="flex gap-2 text-slate-400 line-through"><span className="w-6" />{m.goal}<span className="rounded bg-slate-100 px-1.5 text-xs no-underline">빠짐</span></li>)}
+      </ol>
+    </div>
+  );
+}
+function Intervene({ api, projectId, activityId, done, say }: { api: Api; projectId: string; activityId?: string; done: () => void; say: (m: string | null) => void }) {
+  const [kind, setKind] = useState("");
+  const [note, setNote] = useState("");
+  return (
+    <div className="mt-2 rounded-xl bg-slate-50 p-3">
+      <div className="flex flex-wrap gap-1">{INTERVENTIONS.map(([k, l]) => <button key={k} onClick={() => setKind(k)} className={`min-h-9 rounded-lg px-3 text-sm font-semibold ${kind === k ? "bg-slate-900 text-white" : "bg-white ring-1 ring-slate-200"}`}>{l}</button>)}</div>
+      <div className="mt-2 flex gap-2"><input className={`${inputCls} py-2 text-base`} value={note} onChange={(e) => setNote(e.target.value)} placeholder="무엇을 했는지 (선택)" /><Btn size="sm" disabled={!kind} onClick={async () => { try { await api("intervention.add", { project_id: projectId, activity_id: activityId, kind, note }); say("개입을 기록했어요"); done(); } catch (e) { say((e as Error).message); } }}>기록</Btn></div>
+    </div>
+  );
+}
+function ActivityRow({ a, api, done, say, showProject, interventions }: { a: Any; api: Api; done: () => void; say: (m: string | null) => void; showProject?: boolean; interventions?: Any[] }) {
+  const [open, setOpen] = useState(false);
+  const mine = (interventions ?? []).filter((x) => x.activity_id === a.id);
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-white p-4">
+      <div className="flex flex-wrap items-center gap-2 text-sm text-slate-500">
+        <b className="text-slate-800">{ymd(a.activity_date)}</b>
+        {showProject && <span className="rounded-md bg-slate-100 px-2 font-semibold text-slate-700">{a.project_title}</span>}
+        {a.milestone_goal && <span>단계: {a.milestone_goal}</span>}
+        {a.milestone_done && <span className="rounded-md bg-teal-100 px-2 font-semibold text-teal-800">단계 완료 표시</span>}
+        {a.minutes != null && <span>{a.minutes}분</span>}
+        <span>{a.self_started === true ? "스스로 시작" : a.self_started === false ? "알려줘서 시작" : "시작 방식 미기록"}</span>
+        <span className="ml-auto">기록 {day(a.created_at)}</span>
+      </div>
+      {a.today_goal && <p className="mt-1 text-slate-500">목표: {a.today_goal}</p>}
+      <p className="mt-1 font-semibold">{a.did}</p>
+      {[["observed", "관찰"], ["learned", "알게 된 것"], ["surprise", "예상과 다름"], ["difficulty", "막힌 곳"], ["changed_condition", "바꾼 조건"], ["next_action", "다음 행동"]].map(([k, l]) => a[k] ? <p key={k} className="text-slate-700"><span className="text-slate-400">{l} </span>{a[k]}</p> : null)}
+      {a.data?.length > 0 && <table className="mt-2 text-sm"><tbody>{a.data.map((r: Any, i: number) => <tr key={i}><td className="pr-4 text-slate-500">{r.label}</td><td className="font-semibold">{r.value}</td></tr>)}</tbody></table>}
+      {a.files?.length > 0 && <div className="mt-2 flex flex-wrap gap-2">{a.files.map((f: Any) => f.storage_path && f.mime?.startsWith("image/") ? <a key={f.id} href={f.url} target="_blank" rel="noreferrer"><img src={f.url} alt="" className="h-24 w-24 rounded-xl object-cover" /></a> : <a key={f.id} href={f.url} target="_blank" rel="noreferrer" className="flex h-10 items-center rounded-xl bg-slate-100 px-3 text-sm font-semibold text-teal-700">{f.link ? "링크" : "파일"}</a>)}</div>}
+      {mine.length > 0 && <p className="mt-2 text-sm text-slate-500">부모 개입: {mine.map((x) => `${INTERVENTIONS.find(([k]) => k === x.kind)?.[1]}${x.note ? `(${x.note})` : ""}`).join(", ")}</p>}
+      <button onClick={() => setOpen(!open)} className="mt-2 text-sm font-semibold text-slate-500">{open ? "닫기" : "+ 이 활동에 개입 기록"}</button>
+      {open && <Intervene api={api} projectId={a.project_id} activityId={a.id} done={() => { setOpen(false); done(); }} say={say} />}
+    </div>
+  );
+}
+function ParentLog({ api, say, open }: { api: Api; say: (m: string | null) => void; open: (id: string) => void }) {
+  const [list, setList] = useState<Any[] | null>(null);
+  const load = useCallback(() => api("activities").then(setList).catch(() => setList([])), [api]);
+  useEffect(() => { load(); }, [load]);
+  if (!list) return <p className="p-6 text-slate-400">불러오는 중…</p>;
+  if (!list.length) return <p className="rounded-2xl bg-white p-6 text-slate-500">아직 활동 기록이 없어요.</p>;
+  const mins = list.reduce((s, a) => s + (a.minutes ?? 0), 0), self = list.filter((a) => a.self_started === true).length, told = list.filter((a) => a.self_started === false).length;
+  return (
+    <>
+      <p className="mb-3 text-slate-600">기록 {list.length}개 · 합계 {mins}분 · 스스로 시작 {self} / 알려줘서 {told}</p>
+      <div className="grid gap-3">{list.map((a) => <div key={a.id}><ActivityRow a={a} api={api} done={load} say={say} showProject /><button onClick={() => open(a.project_id)} className="mt-1 text-sm text-teal-700">프로젝트 보기 →</button></div>)}</div>
+    </>
   );
 }
