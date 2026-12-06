@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CoachBox, Panel, Scale, Soon, StageBar, StatusChip, Title } from "./bits";
 import { ExecutionStage, LogTab, PlanStage } from "./work";
+import { LabGuide } from "./guide";
 import { Btn, Field, inputCls, Toast, useAsync } from "@/components/ui";
 import { ACTIVE, coachIdea, coachProposal, DECISION_LABEL, fmtDay, IDEA_STATUS, LAB_NAME, NEEDS, PROPOSAL_FIELDS, STATUS_LABEL } from "@/lib/lab";
 
@@ -10,7 +11,7 @@ type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 type Api = (op: string, args?: Any) => Promise<Any>;
 type Say = (m: string | null) => void;
 
-const NAV: [string, string, string][] = [["home", "대시보드", "◎"], ["ideas", "아이디어", "✦"], ["projects", "프로젝트", "▤"], ["log", "활동 기록", "✎"], ["coach", "AI 코치", "?"], ["portfolio", "포트폴리오", "❒"]];
+const NAV: [string, string, string][] = [["home", "대시보드", "◎"], ["ideas", "아이디어", "✦"], ["projects", "프로젝트", "▤"], ["log", "활동 기록", "✎"], ["coach", "AI 코치", "?"], ["portfolio", "포트폴리오", "❒"], ["guide", "가이드", "☰"]];
 
 export function LabApp({ api }: { api: Api }) {
   const [tab, setTab] = useState("home");
@@ -31,6 +32,7 @@ export function LabApp({ api }: { api: Api }) {
         {tab === "projects" && (openId ? <ProjectView id={openId} api={api} back={() => setOpenId(null)} say={setMsg} /> : <Projects api={api} open={(id) => setOpenId(id)} />)}
         {tab === "log" && <LogTab api={api} say={setMsg} open={(id) => go("projects", id)} />}
         {tab === "coach" && <Soon title="AI 코치" step="지금은 제안서를 쓸 때 옆에 나오는 질문 코치를 써. 질문을 남기면 나중에 답을 받는 AI 코치는 다음 단계에서 열려." />}
+        {tab === "guide" && <LabGuide go={(t) => go(t)} />}
         {tab === "portfolio" && <Soon title="포트폴리오" step="프로젝트를 끝까지 완성하면 여기에 모여. 결과물 단계와 함께 열려." />}
       </main>
       <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:inset-y-0 lg:right-auto lg:w-28 lg:border-r lg:border-t-0 lg:bg-slate-900 lg:pb-0 lg:pt-20">
@@ -66,6 +68,7 @@ function Home({ api, go, say }: { api: Api; go: (t: string, id?: string | null) 
   return (
     <>
       <h1 className="text-2xl font-extrabold tracking-tight">오늘은 뭘 탐구해 볼까?</h1>
+      {d.projects.length === 0 && <button onClick={() => go("guide")} className="mt-3 w-full rounded-2xl bg-slate-900 px-5 py-4 text-left text-white"><b className="text-teal-300">처음이야?</b> 시윤랩 가이드부터 읽어 봐. 어떻게 시작하는지 다 나와 있어 →</button>}
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[["아이디어", d.ideas, "ideas"], ["진행 중", `${d.active} / ${d.limit}`, "projects"], ["승인 대기", count("approval"), "projects"], ["완료", count("done"), "projects"]].map(([l, v, t]) => (
           <button key={l as string} onClick={() => go(t as string)} className="rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm"><p className="text-sm text-slate-500">{l}</p><p className="mt-1 text-3xl font-extrabold">{v}</p></button>
