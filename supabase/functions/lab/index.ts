@@ -29,6 +29,32 @@ const int = (v: unknown, lo: number, hi: number) => { if (v == null || v === "")
 const uuid = (v: unknown, name = "id") => { const s = String(v ?? ""); if (!/^[0-9a-f-]{36}$/i.test(s)) throw new HttpError(400, `${name}가 올바르지 않아요`); return s; };
 const oneOf = <T extends string>(v: unknown, list: readonly T[], name: string): T => { if (!list.includes(v as T)) throw new HttpError(400, `${name} 값이 올바르지 않아요`); return v as T; };
 const today = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
+const date = (v: unknown, name = "날짜") => { if (v == null || v === "") return null; const s = String(v); if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) throw new HttpError(400, `${name}가 올바르지 않아`); return s; };
+const bool = (v: unknown) => v == null || v === "" ? null : !!v;
+
+// ---------- 비공개 저장소(lab-files): 서버만 올리고, 10분짜리 서명 주소로만 내보낸다 ----------
+const SB_URL = Deno.env.get("SUPABASE_URL")!;
+const SB_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const BUCKET = "lab-files";
+async function storagePut(path: string, bytes: Uint8Array, mime: string) {
+  const r = await fetch(`${SB_URL}/storage/v1/object/${BUCKET}/${path}`, { method: "POST", headers: { authorization: `Bearer ${SB_KEY}`, "content-type": mime, "x-upsert": "false" }, body: bytes });
+  if (!r.ok) throw new HttpError(500, `파일을 올리지 못했어요(${r.status})`);
+}
+async function storageDel(path: string) {
+  await fetch(`${SB_URL}/storage/v1/object/${BUCKET}`, { method: "DELETE", headers: { authorization: `Bearer ${SB_KEY}`, "content-type": "application/json" }, body: JSON.stringify({ prefixes: [path] }) });
+}
+async function signAll(rows: Any[]) {
+  const paths = rows.filter((r) => r.storage_path).map((r) => r.storage_path);
+  if (!paths.length) return rows;
+  const r = await fetch(`${SB_URL}/storage/v1/object/sign/${BUCKET}`, { method: "POST", headers: { authorization: `Bearer ${SB_KEY}`, "content-type": "application/json" }, body: JSON.stringify({ expiresIn: 600, paths }) });
+  const j = r.ok ? await r.json() : [];
+  const map = new Map<string, string>((j as Any[]).filter((x) => x.signedURL).map((x) => [x.path, `${SB_URL}/storage/v1${x.signedURL}`]));
+  return rows.map((x) => ({ ...x, url: x.storage_path ? map.get(x.storage_path) ?? null : x.link }));
+}
+async function attachmentsFor(tx: Tx | typeof sql, kind: string, ids: string[]) {
+  if (!ids.length) return [];
+  return await signAll(await tx`select id, owner_kind, owner_id, storage_path, link, mime, caption, author, created_at from lab.attachments where owner_kind = ${kind} and owner_id = any(${ids}::uuid[]) order by created_at`);
+}
 
 const ACTIVE = ["approval", "on_hold", "planning", "execution", "checkpoint", "finalization", "reflection"];
 const NEED_KEYS = ["purchase", "outside", "online", "personal_info", "danger"] as const;
@@ -46,9 +72,48 @@ async function projectFull(tx: Tx | typeof sql, id: string, forParent: boolean) 
   const proposals = await tx`select * from lab.proposals where project_id = ${id} order by version desc`;
   const approvals = await tx`select id, proposal_id, decision, checks, comment, created_at from lab.approvals where project_id = ${id} order by created_at desc`;
   const history = await tx`select from_status, to_status, actor, note, created_at from lab.status_history where project_id = ${id} order by id`;
-  const out: Any = { project: p, proposals, approvals, history };
-  if (forParent) out.notes = await tx`select id, body, created_at from lab.parent_notes where project_id = ${id} order by created_at desc`;
+  const plans = await tx`select * from lab.plans where project_id = ${id} order by version desc`;
+  const milestones = plans.length ? await tx`select * from lab.milestones where plan_id = any(${plans.map((x: Any) => x.id)}::uuid[]) order by ord` : [];
+  for (const pl of plans as Any[]) pl.milestones = (milestones as Any[]).filter((m) => m.plan_id === pl.id);
+  const activities = await tx`select * from lab.activities where project_id = ${id} order by activity_date desc, created_at desc`;
+  const files = await attachmentsFor(tx, "activity", activities.map((a: Any) => a.id));
+  for (const a of activities as Any[]) a.files = files.filter((f: Any) => f.owner_id === a.id);
+  const checkpoints = await tx`select * from lab.checkpoints where project_id = ${id} order by created_at desc`;
+  // 단계 목표별 완료 여부: 그 목표에 '끝났어'로 남긴 활동이 있으면 완료.
+  // 계획이 새 버전으로 바뀌어도 같은 목표(글자가 같은 단계)는 완료로 이어진다.
+  const doneIds = new Set((activities as Any[]).filter((a) => a.milestone_done && a.milestone_id).map((a) => a.milestone_id));
+  const doneGoals = new Set((milestones as Any[]).filter((m) => doneIds.has(m.id)).map((m) => m.goal));
+  const doneMilestones = (milestones as Any[]).filter((m) => doneIds.has(m.id) || doneGoals.has(m.goal)).map((m) => m.id);
+  const out: Any = { project: p, proposals, approvals, history, plans, activities, checkpoints, done_milestones: doneMilestones };
+  if (forParent) {
+    out.notes = await tx`select id, body, created_at from lab.parent_notes where project_id = ${id} order by created_at desc`;
+    out.interventions = await tx`select id, activity_id, kind, note, created_at from lab.interventions where project_id = ${id} order by created_at desc`;
+  }
   return out;
+}
+
+async function savePlan(tx: Tx, pid: string, a: Any, checkpointId: string | null) {
+  const final_goal = str(a.final_goal, 500);
+  if (!final_goal) throw new HttpError(400, "최종 목표를 적어 줘");
+  const ms = Array.isArray(a.milestones) ? a.milestones : [];
+  if (!ms.length) throw new HttpError(400, "단계별 목표를 하나 이상 적어 줘");
+  if (ms.length > 12) throw new HttpError(400, "단계는 12개까지야");
+  const last = (await tx`select version from lab.plans where project_id = ${pid} order by version desc limit 1`)[0];
+  const change_reason = str(a.change_reason, 1000);
+  if (last && !change_reason) throw new HttpError(400, "계획을 바꾸는 이유를 적어 줘");
+  const plan = (await tx`insert into lab.plans (project_id, version, final_goal, done_criteria, change_reason, checkpoint_id)
+    values (${pid}, ${(last?.version ?? 0) + 1}, ${final_goal}, ${str(a.done_criteria, 1000)}, ${change_reason}, ${checkpointId}) returning id, version`)[0];
+  let ord = 1;
+  for (const m of ms) {
+    const goal = str(m.goal, 300);
+    if (!goal) throw new HttpError(400, `${ord}번째 단계 목표가 비어 있어`);
+    await tx`insert into lab.milestones (plan_id, ord, goal, activities, done_criteria, est_minutes, target_date, materials, risks)
+      values (${plan.id}, ${ord}, ${goal}, ${str(m.activities, 1000)}, ${str(m.done_criteria, 500)}, ${int(m.est_minutes, 1, 6000)}, ${date(m.target_date, "목표 날짜")}, ${str(m.materials, 500)}, ${str(m.risks, 500)})`;
+    ord++;
+  }
+  const ps = date(a.planned_start, "시작 날짜");
+  if (ps) await tx`update lab.projects set planned_start = ${ps} where id = ${pid}`;
+  return plan;
 }
 
 // ---------- 아이(시윤랩) ----------
@@ -141,6 +206,113 @@ const child: Record<string, (tx: Tx, a: Any) => Promise<unknown>> = {
     await tx`update lab.projects set status = 'approval' where id = ${pid}`;
     return { ok: true };
   },
+  // ---------- 실행 계획: 저장할 때마다 새 버전(이전 버전 보존) ----------
+  async "plan.save"(tx, a) {
+    const pid = uuid(a.project_id, "project_id");
+    const p = (await tx`select status from lab.projects where id = ${pid}`)[0];
+    if (!p) throw new HttpError(404, "프로젝트를 찾을 수 없어");
+    if (!["planning", "execution", "checkpoint"].includes(p.status)) throw new HttpError(400, "지금은 계획을 고칠 수 없는 단계야");
+    return await savePlan(tx, pid, a, null);
+  },
+  // 계획대로 시작: planning → execution
+  async "project.begin"(tx, a) {
+    const id = uuid(a.id);
+    const pl = (await tx`select 1 from lab.plans where project_id = ${id} limit 1`)[0];
+    if (!pl) throw new HttpError(400, "실행 계획을 먼저 저장해 줘");
+    const r = await tx`update lab.projects set status = 'execution' where id = ${id} and status = 'planning' returning id`;
+    if (!r.length) throw new HttpError(400, "계획 단계의 프로젝트만 시작할 수 있어");
+    return r[0];
+  },
+  // ---------- 활동 기록 ----------
+  async "activity.save"(tx, a) {
+    const f = a.fields ?? {};
+    const v: Any = {
+      activity_date: date(f.activity_date) ?? today(), milestone_id: f.milestone_id ? uuid(f.milestone_id, "단계") : null,
+      today_goal: str(f.today_goal), did: str(f.did), observed: str(f.observed), learned: str(f.learned), surprise: str(f.surprise),
+      difficulty: str(f.difficulty), next_action: str(f.next_action), changed_condition: str(f.changed_condition),
+      data: Array.isArray(f.data) ? f.data.filter((r: Any) => r && (r.label || r.value)).slice(0, 30).map((r: Any) => ({ label: String(r.label ?? "").slice(0, 40), value: String(r.value ?? "").slice(0, 80) })) : null,
+      minutes: int(f.minutes, 0, 1440), self_started: bool(f.self_started), milestone_done: !!f.milestone_done,
+    };
+    if (!v.did) throw new HttpError(400, "실제로 한 걸 한 줄이라도 적어 줘");
+    if (v.activity_date > today()) throw new HttpError(400, "앞으로의 날짜에는 기록할 수 없어");
+    if (a.id) {
+      const id = uuid(a.id);
+      const old = (await tx`select project_id, created_at from lab.activities where id = ${id}`)[0];
+      if (!old) throw new HttpError(404, "기록을 찾을 수 없어");
+      if (Date.now() - new Date(old.created_at).getTime() > 7 * 86400_000) throw new HttpError(400, "일주일이 지난 기록은 고칠 수 없어. 새로 남겨 줘");
+      await tx`update lab.activities set ${tx({ ...v, data: v.data ? tx.json(v.data) : null })} where id = ${id}`;
+      return { id };
+    }
+    const pid = uuid(a.project_id, "project_id");
+    const p = (await tx`select status from lab.projects where id = ${pid}`)[0];
+    if (!p) throw new HttpError(404, "프로젝트를 찾을 수 없어");
+    if (p.status === "planning") {
+      if (!(await tx`select 1 from lab.plans where project_id = ${pid} limit 1`).length) throw new HttpError(400, "실행 계획을 먼저 저장해 줘");
+      await tx`update lab.projects set status = 'execution' where id = ${pid}`;
+    } else if (!["execution", "checkpoint", "finalization"].includes(p.status)) throw new HttpError(400, "지금은 활동을 기록할 수 없는 단계야");
+    if (v.milestone_id && !(await tx`select 1 from lab.milestones m join lab.plans pl on pl.id = m.plan_id where m.id = ${v.milestone_id} and pl.project_id = ${pid}`).length) throw new HttpError(400, "이 프로젝트의 단계가 아니야");
+    const r = await tx`insert into lab.activities ${tx({ ...v, project_id: pid, data: v.data ? tx.json(v.data) : null })} returning id`;
+    return r[0];
+  },
+  async "activity.list"(tx) {
+    const rows = await tx`select a.*, p.title as project_title, m.goal as milestone_goal from lab.activities a join lab.projects p on p.id = a.project_id left join lab.milestones m on m.id = a.milestone_id order by a.activity_date desc, a.created_at desc limit 200`;
+    const files = await attachmentsFor(tx, "activity", rows.map((x: Any) => x.id));
+    return (rows as Any[]).map((x) => ({ ...x, files: files.filter((f: Any) => f.owner_id === x.id) }));
+  },
+  // ---------- 첨부: 사진(줄여서 data URL) 또는 링크 ----------
+  async "file.add"(tx, a) {
+    const kind = oneOf(a.owner_kind, ["idea", "proposal", "activity", "checkpoint", "result", "reflection"] as const, "첨부 위치");
+    const ownerId = uuid(a.owner_id, "owner_id");
+    const table = { idea: "ideas", proposal: "proposals", activity: "activities", checkpoint: "checkpoints", result: "results", reflection: "reflections" }[kind];
+    const owner = (await tx`select ${tx(kind === "idea" ? "id" : "project_id")} as project_id from ${tx("lab." + table)} where id = ${ownerId}`)[0];
+    if (!owner) throw new HttpError(404, "붙일 곳을 찾을 수 없어");
+    const projectId = kind === "idea" ? null : owner.project_id;
+    const n = (await tx`select count(*)::int as n from lab.attachments where owner_kind = ${kind} and owner_id = ${ownerId}`)[0].n;
+    if (n >= 10) throw new HttpError(400, "한 기록에 첨부는 10개까지야");
+    const caption = str(a.caption, 200);
+    if (a.link) {
+      const link = str(a.link, 500)!;
+      if (!/^https?:\/\//i.test(link)) throw new HttpError(400, "링크는 http로 시작해야 해");
+      return (await tx`insert into lab.attachments (project_id, owner_kind, owner_id, link, caption, author) values (${projectId}, ${kind}, ${ownerId}, ${link}, ${caption}, 'child') returning id`)[0];
+    }
+    const m = /^data:(image\/(?:jpeg|png|webp)|application\/pdf);base64,(.+)$/.exec(String(a.data_url ?? ""));
+    if (!m) throw new HttpError(400, "사진(jpg·png·webp)이나 PDF만 올릴 수 있어");
+    const bytes = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
+    if (bytes.length > 8 * 1024 * 1024) throw new HttpError(400, "파일이 너무 커(8MB까지)");
+    const ext = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "application/pdf": "pdf" }[m[1]];
+    const path = `${projectId ?? "ideas"}/${kind}/${ownerId}/${crypto.randomUUID()}.${ext}`;
+    await storagePut(path, bytes, m[1]);
+    return (await tx`insert into lab.attachments (project_id, owner_kind, owner_id, storage_path, mime, size_bytes, caption, author) values (${projectId}, ${kind}, ${ownerId}, ${path}, ${m[1]}, ${bytes.length}, ${caption}, 'child') returning id`)[0];
+  },
+  async "file.list"(tx, a) {
+    const kind = oneOf(a.owner_kind, ["idea", "proposal", "activity", "checkpoint", "result", "reflection"] as const, "첨부 위치");
+    return await attachmentsFor(tx, kind, [uuid(a.owner_id, "owner_id")]);
+  },
+  async "file.remove"(tx, a) {
+    const r = (await tx`select storage_path, author, created_at from lab.attachments where id = ${uuid(a.id)}`)[0];
+    if (!r || r.author !== "child") throw new HttpError(404, "첨부를 찾을 수 없어");
+    if (Date.now() - new Date(r.created_at).getTime() > 7 * 86400_000) throw new HttpError(400, "일주일이 지난 첨부는 지울 수 없어");
+    await tx`delete from lab.attachments where id = ${uuid(a.id)}`;
+    if (r.storage_path) await storageDel(r.storage_path);
+    return { ok: true };
+  },
+  // ---------- 중간 점검: 원래 계획과 바뀐 계획을 둘 다 남긴다 ----------
+  async "checkpoint.add"(tx, a) {
+    const pid = uuid(a.project_id, "project_id");
+    const p = (await tx`select status from lab.projects where id = ${pid}`)[0];
+    if (!p || p.status !== "execution") throw new HttpError(400, "실행 중인 프로젝트만 중간 점검할 수 있어");
+    const f = a.fields ?? {};
+    const v = { progress: str(f.progress), plan_vs_actual: str(f.plan_vs_actual), unexpected: str(f.unexpected), problems: str(f.problems), changes: str(f.changes), next_action: str(f.next_action) };
+    if (!v.progress || !v.next_action) throw new HttpError(400, "지금까지 한 것과 다음 행동은 꼭 적어 줘");
+    const before = (await tx`select id from lab.plans where project_id = ${pid} order by version desc limit 1`)[0];
+    await tx`update lab.projects set status = 'checkpoint' where id = ${pid}`;
+    const cid = crypto.randomUUID();
+    let after: string | null = null;
+    if (a.plan) after = (await savePlan(tx, pid, { ...a.plan, change_reason: a.plan.change_reason ?? v.changes }, cid)).id;
+    await tx`insert into lab.checkpoints ${tx({ id: cid, project_id: pid, plan_id_before: before?.id ?? null, plan_id_after: after, ...v } as Any)}`;
+    await tx`update lab.projects set status = 'execution' where id = ${pid}`;
+    return { id: cid, plan_id_after: after };
+  },
   async "project.stop"(tx, a) {
     const id = uuid(a.id); const reason = str(a.reason, 500);
     if (!reason) throw new HttpError(400, "멈추는 이유를 한 줄 적어 줘");
@@ -186,6 +358,17 @@ const parent: Record<string, (tx: Tx, a: Any) => Promise<unknown>> = {
     const to = { approved: "planning", revise: "proposal", rejected: "rejected", hold: "on_hold" }[decision];
     if (to !== p.status) { await tx`select set_config('lab.note', ${comment ?? ""}, true)`; await tx`update lab.projects set status = ${to} where id = ${pid}`; }
     return { ok: true, status: to };
+  },
+  async activities(tx) {
+    const rows = await tx`select a.*, p.title as project_title, m.goal as milestone_goal from lab.activities a join lab.projects p on p.id = a.project_id left join lab.milestones m on m.id = a.milestone_id order by a.activity_date desc, a.created_at desc limit 300`;
+    const files = await attachmentsFor(tx, "activity", rows.map((x: Any) => x.id));
+    return (rows as Any[]).map((x) => ({ ...x, files: files.filter((f: Any) => f.owner_id === x.id) }));
+  },
+  // 부모 개입 기록(평가가 아니라 어느 정도 도움이 있어야 혼자 하는지 보려는 것)
+  async "intervention.add"(tx, a) {
+    const kind = oneOf(a.kind, ["safety", "cost", "materials", "schedule", "direct_help", "advice"] as const, "개입 종류");
+    const pid = uuid(a.project_id, "project_id");
+    return (await tx`insert into lab.interventions (project_id, activity_id, kind, note) values (${pid}, ${a.activity_id ? uuid(a.activity_id) : null}, ${kind}, ${str(a.note, 1000)}) returning id`)[0];
   },
   async "note.add"(tx, a) {
     const body = str(a.body, 2000); if (!body) throw new HttpError(400, "메모 내용을 적어 주세요");

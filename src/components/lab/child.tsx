@@ -1,8 +1,10 @@
 "use client";
 // 시윤랩 아이 화면. 루틴 앱 메뉴는 하나도 없다. 문구는 친구 같은 반말.
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { CoachBox, Panel, Scale, Soon, StageBar, StatusChip, Title } from "./bits";
+import { ExecutionStage, LogTab, PlanStage } from "./work";
 import { Btn, Field, inputCls, Toast, useAsync } from "@/components/ui";
-import { ACTIVE, coachIdea, coachProposal, DECISION_LABEL, fmtDay, IDEA_STATUS, LAB_NAME, NEEDS, PROPOSAL_FIELDS, STAGES, STATUS_LABEL, STATUS_TONE, type Coach } from "@/lib/lab";
+import { ACTIVE, coachIdea, coachProposal, DECISION_LABEL, fmtDay, IDEA_STATUS, LAB_NAME, NEEDS, PROPOSAL_FIELDS, STATUS_LABEL } from "@/lib/lab";
 
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 type Api = (op: string, args?: Any) => Promise<Any>;
@@ -27,7 +29,7 @@ export function LabApp({ api }: { api: Api }) {
         {tab === "home" && <Home api={api} go={go} say={setMsg} />}
         {tab === "ideas" && <Ideas api={api} go={go} say={setMsg} />}
         {tab === "projects" && (openId ? <ProjectView id={openId} api={api} back={() => setOpenId(null)} say={setMsg} /> : <Projects api={api} open={(id) => setOpenId(id)} />)}
-        {tab === "log" && <Soon title="활동 기록" step="실행 계획을 세우고 나면 여기에 활동을 기록해. 다음 단계에서 열려." />}
+        {tab === "log" && <LogTab api={api} say={setMsg} open={(id) => go("projects", id)} />}
         {tab === "coach" && <Soon title="AI 코치" step="지금은 제안서를 쓸 때 옆에 나오는 질문 코치를 써. 질문을 남기면 나중에 답을 받는 AI 코치는 다음 단계에서 열려." />}
         {tab === "portfolio" && <Soon title="포트폴리오" step="프로젝트를 끝까지 완성하면 여기에 모여. 결과물 단계와 함께 열려." />}
       </main>
@@ -45,64 +47,14 @@ export function LabApp({ api }: { api: Api }) {
   );
 }
 
-// ---------- 공통 ----------
-function Panel({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <section className={`rounded-2xl border border-slate-200 bg-white p-5 shadow-sm ${className}`}>{children}</section>;
-}
-function Title({ children, right }: { children: ReactNode; right?: ReactNode }) {
-  return <div className="mb-3 mt-6 flex items-center gap-2"><h2 className="flex-1 text-lg font-bold tracking-tight text-slate-800">{children}</h2>{right}</div>;
-}
-function StatusChip({ s }: { s: string }) {
-  return <span className={`inline-flex whitespace-nowrap rounded-md px-2 py-0.5 text-sm font-semibold ${STATUS_TONE[s] ?? "bg-slate-100"}`}>{STATUS_LABEL[s] ?? s}</span>;
-}
-function Soon({ title, step }: { title: string; step: string }) {
-  return <Panel className="mt-2"><h1 className="mb-2 text-2xl font-extrabold">{title}</h1><p className="text-slate-600">{step}</p></Panel>;
-}
-function Scale({ value, onChange, labels }: { value: number | null; onChange: (v: number) => void; labels: [string, string] }) {
-  return (
-    <div>
-      <div className="flex gap-1.5">{[1, 2, 3, 4, 5].map((n) => <button key={n} onClick={() => onChange(n)} className={`min-h-11 flex-1 rounded-xl text-lg font-bold ${value === n ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600"}`}>{n}</button>)}</div>
-      <div className="mt-1 flex justify-between text-xs text-slate-500"><span>{labels[0]}</span><span>{labels[1]}</span></div>
-    </div>
-  );
-}
-// 규칙 코치: 질문을 한 번에 하나씩 보여 준다
-function CoachBox({ items, onFocus }: { items: Coach[]; onFocus?: (field?: string) => void }) {
-  const [i, setI] = useState(0);
-  if (!items.length) return <div className="rounded-2xl bg-teal-50 p-4 text-teal-900 ring-1 ring-teal-200"><b>질문 코치</b><p className="mt-1">지금은 더 물어볼 게 없어. 준비됐으면 내 봐.</p></div>;
-  const at = i % items.length;
-  const c = items[at];
-  return (
-    <div className="rounded-2xl bg-slate-900 p-4 text-white">
-      <div className="flex items-center gap-2 text-sm text-teal-300"><b>질문 코치</b><span className="text-slate-400">{at + 1} / {items.length}</span></div>
-      <p className="mt-1.5 text-lg font-semibold leading-snug">{c.q}</p>
-      {c.why && <p className="mt-1 text-sm text-slate-300">{c.why}</p>}
-      <div className="mt-3 flex gap-2">
-        {c.field && onFocus && <button onClick={() => onFocus(c.field)} className="min-h-10 rounded-xl bg-teal-400 px-3 font-semibold text-slate-900">그 칸으로 가기</button>}
-        {items.length > 1 && <button onClick={() => setI(at + 1)} className="min-h-10 rounded-xl bg-white/10 px-3 font-semibold">다른 질문</button>}
-      </div>
-    </div>
-  );
-}
-function StageBar({ status }: { status: string }) {
-  const map: Record<string, number> = { proposal: 1, approval: 2, on_hold: 2, rejected: 2, planning: 3, execution: 4, checkpoint: 5, finalization: 6, reflection: 7, done: 8, stopped: -1 };
-  const at = map[status] ?? 0;
-  return (
-    <ol className="flex gap-1 overflow-x-auto pb-1">
-      {STAGES.map(([k, l], n) => (
-        <li key={k} className={`flex min-w-16 flex-1 flex-col items-center rounded-lg px-1 py-1.5 text-center text-xs font-semibold ${n < at ? "bg-teal-100 text-teal-800" : n === at ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-400"}`}>{l}</li>
-      ))}
-    </ol>
-  );
-}
-
 // ---------- 대시보드 ----------
 function nextStep(p: Any): string {
   switch (p.status) {
     case "proposal": return p.last_decision === "revise" ? `부모님이 고쳐 달래: ${p.last_comment ?? ""}` : "제안서 마저 쓰고 내기";
     case "approval": return "부모님 확인 기다리는 중";
     case "on_hold": return `부모님이 잠깐 보류했어: ${p.last_comment ?? ""}`;
-    case "planning": return "승인됐어! 실행 계획 세우기 (다음 단계에서 열려)";
+    case "planning": return "승인됐어! 실행 계획 세우고 시작하기";
+    case "execution": return "오늘 한 걸 활동 기록에 남기기";
     default: return STATUS_LABEL[p.status] ?? "";
   }
 }
@@ -271,9 +223,13 @@ function ProjectView({ id, api, back, say }: { id: string; api: Api; back: () =>
       {last && last.decision !== "approved" && (p.status === "proposal" || p.status === "on_hold" || p.status === "rejected") && (
         <div className="mt-4 rounded-2xl bg-amber-50 p-4 text-amber-900 ring-1 ring-amber-200"><b>부모님 의견 ({DECISION_LABEL[last.decision]})</b><p className="mt-1 whitespace-pre-wrap">{last.comment}</p></div>
       )}
-      {p.status === "proposal" ? <ProposalEditor api={api} projectId={p.id} draft={d.proposals[0]} reload={load} say={say} /> : <ProposalRead pr={d.proposals.find((x: Any) => x.submitted_at) ?? d.proposals[0]} />}
+      {p.status === "proposal" && <ProposalEditor api={api} projectId={p.id} draft={d.proposals[0]} reload={load} say={say} />}
       {p.status === "approval" && <Panel className="mt-4"><p className="text-slate-700">부모님이 확인하고 있어. 그동안 다른 아이디어를 보관함에 넣어 둬도 좋아.</p></Panel>}
-      {p.status === "planning" && <Panel className="mt-4"><p className="text-slate-700">승인됐어! 실행 계획 세우기는 다음 단계에서 열려.</p></Panel>}
+      {p.status === "planning" && <PlanStage key={d.plans.length} api={api} d={d} reload={load} say={say} />}
+      {(["execution", "checkpoint", "finalization", "reflection", "done"].includes(p.status) || (p.status === "stopped" && d.plans.length > 0)) && <ExecutionStage api={api} d={d} reload={load} say={say} />}
+      {p.status !== "proposal" && (
+        <details className="mt-6"><summary className="cursor-pointer font-bold text-slate-700">승인받은 제안서 보기</summary><ProposalRead pr={d.proposals.find((x: Any) => x.submitted_at) ?? d.proposals[0]} /></details>
+      )}
       {p.status === "stopped" && <Panel className="mt-4"><p className="text-slate-700">멈춘 이유: {p.stopped_reason}</p><p className="text-sm text-slate-500">지금까지 쓴 기록은 그대로 남아 있어.</p></Panel>}
       <Title>지나온 길</Title>
       <Panel><ol className="grid gap-1.5">{d.history.map((h: Any, n: number) => <li key={n} className="flex gap-3 text-slate-700"><span className="w-12 shrink-0 text-slate-400">{fmtDay(h.created_at)}</span><span>{STATUS_LABEL[h.to_status] ?? h.to_status}{h.note ? ` · ${h.note}` : ""}</span></li>)}</ol></Panel>
