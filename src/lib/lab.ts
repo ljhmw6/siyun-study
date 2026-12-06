@@ -86,3 +86,49 @@ export function fmtDay(iso: string) {
   const d = new Date(iso);
   return `${d.getMonth() + 1}/${d.getDate()}`;
 }
+
+// ---------- 2단계: 실행 계획·활동 기록·중간 점검 ----------
+export const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+export const INTERVENTIONS: [key: string, label: string][] = [["safety", "안전 확인"], ["cost", "비용 승인"], ["materials", "준비물 지원"], ["schedule", "일정 알림"], ["direct_help", "직접 도움"], ["advice", "조언"]];
+// 활동 기록: 길게 쓰지 않게, '실제로 한 것' 하나만 꼭 쓰고 나머지는 펼쳐서
+export const ACTIVITY_MORE: [key: string, label: string, hint: string][] = [
+  ["observed", "관찰한 것", "본 그대로, 숫자가 있으면 아래 표에"],
+  ["learned", "새로 알게 된 것", "한 줄"],
+  ["surprise", "예상과 달랐던 것", "생각과 다르게 나온 것"],
+  ["difficulty", "막힌 곳", "어디서 멈췄어?"],
+  ["changed_condition", "바꾼 조건", "실험·만들기에서 바꾼 것"],
+];
+export const CHECKPOINT_FIELDS: [key: string, label: string, hint: string, required?: boolean][] = [
+  ["progress", "지금까지 한 것", "끝낸 단계, 만든 것", true],
+  ["plan_vs_actual", "계획과 실제 차이", "더 빨랐어? 더 걸렸어? 왜?"],
+  ["unexpected", "예상하지 못한 결과", ""],
+  ["problems", "어려웠던 점", ""],
+  ["changes", "바꿀 것", "계획을 바꾸면 이유가 돼"],
+  ["next_action", "다음에 할 행동 하나", "언제, 무엇을", true],
+];
+export function coachPlan(p: Record<string, any>): Coach[] { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const out: Coach[] = [];
+  const ms: Record<string, any>[] = p.milestones ?? []; // eslint-disable-line @typescript-eslint/no-explicit-any
+  const t = (v: unknown) => String(v ?? "").trim();
+  if (!t(p.final_goal)) out.push({ field: "final_goal", q: "이 계획이 끝나면 무엇이 완성돼 있어야 해?", why: "제안서의 '다 했다' 기준을 보고 한 문장으로." });
+  if (!p.planned_start) out.push({ field: "planned_start", q: "언제 처음 시작할 거야? 날짜를 정해 봐." });
+  if (ms.filter((m) => t(m.goal)).length < 2) out.push({ field: "m-0-goal", q: "한 번에 다 하긴 어려워. 2~5개 단계로 나눠 볼래? 첫 단계는 30분 안에 끝낼 만큼 작게.", why: "예: 재료 모으기 → 첫 실험 → 결과 표 만들기" });
+  ms.forEach((m, i) => {
+    if (out.length > 6) return;
+    if (t(m.goal) && ABSTRACT.test(t(m.goal))) out.push({ field: `m-${i}-goal`, q: `'${t(m.goal)}'에서 '${t(m.goal).match(ABSTRACT)![0]}' 대신 눈에 보이는 행동으로 바꿔 볼래?` });
+    else if (t(m.goal) && !t(m.done_criteria)) out.push({ field: `m-${i}-done_criteria`, q: `'${t(m.goal)}' 단계는 무엇을 보면 끝났다고 할 수 있어?` });
+    if (Number(m.est_minutes) > 180) out.push({ field: `m-${i}-est_minutes`, q: `'${t(m.goal)}'는 3시간이 넘어. 두 단계로 나눠 볼까?` });
+  });
+  if (ms.length && ms.every((m) => !m.target_date)) out.push({ field: "m-0-target_date", q: "단계마다 언제까지 할지 날짜를 정해 볼래? 대충이어도 괜찮아." });
+  if (ms.length && ms.every((m) => !t(m.risks))) out.push({ field: "m-0-risks", q: "막힐 것 같은 곳이 하나 있다면 어디야? 그때 어떻게 할지 미리 적어 두자." });
+  return out;
+}
+export function coachActivity(a: Record<string, any>): Coach[] { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const out: Coach[] = [];
+  const t = (k: string) => String(a[k] ?? "").trim();
+  if (!t("did")) out.push({ field: "did", q: "오늘 실제로 손으로 한 걸 한 줄로 적어 볼래?" });
+  else if (ABSTRACT.test(t("did"))) out.push({ field: "did", q: `'${t("did").match(ABSTRACT)![0]}' 말고, 무엇을 몇 번 했는지로 적어 볼래?` });
+  if (t("did") && !t("next_action")) out.push({ field: "next_action", q: "다음에 제일 먼저 할 행동 하나는 뭐야?", why: "다음에 시작할 때 바로 손이 가게." });
+  if (!out.length) out.push({ q: "숫자로 잴 수 있는 게 있었어? 있으면 표에 적거나 사진을 남겨 봐." });
+  return out;
+}
