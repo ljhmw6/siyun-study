@@ -1,6 +1,6 @@
 "use client";
 // 시윤랩 2단계: 실행 계획 · 활동 기록 · 사진 첨부 · 중간 점검 (아이 화면, 반말)
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Btn, Field, inputCls } from "@/components/ui";
 import { shrinkPhoto } from "@/lib/api";
 import { ACTIVITY_MORE, CHECKPOINT_FIELDS, coachActivity, coachPlan, fmtDay, localToday, STATUS_LABEL } from "@/lib/lab";
@@ -240,6 +240,7 @@ export function ExecutionStage({ api, d, reload, say }: { api: Api; d: Any; relo
   const [edit, setEdit] = useState<Any>(null);
   const [photoFor, setPhotoFor] = useState<string | null>(null);
   const [oldPlan, setOldPlan] = useState<number | null>(null);
+  const [tab, setTab] = useState("plan");
   const plan = d.plans[0];
   const ms = (plan?.milestones ?? []).map((m: Any) => ({ ...m, done: d.done_milestones.includes(m.id) }));
   const canLog = ["execution", "checkpoint", "finalization"].includes(d.project.status);
@@ -247,7 +248,6 @@ export function ExecutionStage({ api, d, reload, say }: { api: Api; d: Any; relo
   const msGoal = (id: string) => ms.find((m: Any) => m.id === id)?.goal ?? d.plans.flatMap((p: Any) => p.milestones).find((m: Any) => m.id === id)?.goal;
   return (
     <>
-      {plan && <PlanView plan={plan} done={d.done_milestones} project={d.project} />}
       {canLog && !mode && (
         <div className="sticky top-16 z-10 mt-4 flex flex-wrap gap-2 rounded-2xl bg-white/90 py-2 backdrop-blur">
           <Btn onClick={() => setMode("log")}>+ 오늘 활동 기록</Btn>
@@ -260,6 +260,17 @@ export function ExecutionStage({ api, d, reload, say }: { api: Api; d: Any; relo
         {mode === "check" && <CheckpointForm api={api} d={d} done={fin} close={() => setMode(null)} say={say} />}
         {mode === "plan" && <ReplanOnly api={api} d={d} done={fin} close={() => setMode(null)} say={say} />}
       </div>
+      <div className="mt-4 flex gap-1 overflow-x-auto rounded-2xl bg-slate-100 p-1">
+        {([["plan", <><span className="lg:hidden">계획</span><span className="hidden lg:inline">계획·활동 기록</span></>, ""], ["log", `활동 기록 ${d.activities.length}`, "lg:hidden"], ["check", `중간 점검 ${d.checkpoints.length}`, ""], ...(d.plans.length > 1 ? [["old", `예전 계획 ${d.plans.length - 1}`, ""]] : [])] as [string, ReactNode, string][]).map(([k, l, c]) => (
+          <button key={k} onClick={() => setTab(k)} className={`min-h-11 shrink-0 rounded-xl px-4 font-semibold ${c} ${tab === k ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"}`}>{l}</button>
+        ))}
+      </div>
+      {(tab === "plan" || tab === "log") && (
+        <div className="grid gap-x-5 lg:grid-cols-2 lg:items-start">
+          <div className={tab === "plan" ? "" : "hidden lg:block"}>
+    {plan && <PlanView plan={plan} done={d.done_milestones} project={d.project} />}
+          </div>
+          <div className={tab === "log" ? "" : "hidden lg:block"}>
       <Title>활동 기록 <span className="text-slate-400">{d.activities.length}</span></Title>
       {d.activities.length === 0 ? <Panel><p className="text-slate-600">아직 기록이 없어. 오늘 한 걸 한 줄로 남겨 봐.</p></Panel> : (
         <div className="grid gap-3">
@@ -271,9 +282,12 @@ export function ExecutionStage({ api, d, reload, say }: { api: Api; d: Any; relo
               </div>)}
         </div>
       )}
+          </div>
+        </div>
+      )}
+      {tab === "check" && (d.checkpoints.length === 0 ? <Panel className="mt-4"><p className="text-slate-600">아직 중간 점검을 안 했어. 실행하다가 계획이랑 달라지면 위의 &apos;중간 점검&apos;을 눌러.</p></Panel> : <div className="mt-4">
       {d.checkpoints.length > 0 && (
         <>
-          <Title>중간 점검</Title>
           <div className="grid gap-3">{d.checkpoints.map((c: Any) => (
             <Panel key={c.id}>
               <p className="text-sm text-slate-500">{fmtDay(c.created_at)}{c.plan_id_after && " · 계획을 새 버전으로 바꿈"}</p>
@@ -282,16 +296,19 @@ export function ExecutionStage({ api, d, reload, say }: { api: Api; d: Any; relo
           ))}</div>
         </>
       )}
+      </div>)}
+      {tab === "old" && <div className="mt-4">
       {d.plans.length > 1 && (
         <>
-          <Title>예전 계획</Title>
           <div className="flex flex-wrap gap-1.5">{d.plans.slice(1).map((p: Any) => <button key={p.id} onClick={() => setOldPlan(oldPlan === p.version ? null : p.version)} className={`rounded-lg px-3 py-1.5 font-semibold ${oldPlan === p.version ? "bg-slate-900 text-white" : "bg-slate-100"}`}>버전 {p.version}</button>)}</div>
           {oldPlan != null && (() => { const p = d.plans.find((x: Any) => x.version === oldPlan); const next = d.plans.find((x: Any) => x.version === oldPlan + 1); return <div className="opacity-80">{next?.change_reason && <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-amber-900">버전 {oldPlan + 1}로 바꾼 이유: {next.change_reason}</p>}<PlanView plan={p} done={d.done_milestones} /></div>; })()}
         </>
       )}
+      </div>}
     </>
   );
 }
+
 function ReplanOnly({ api, d, done, close, say }: { api: Api; d: Any; done: () => void; close: () => void; say: Say }) {
   const [v, setV] = useState<PlanDraft>(() => planFrom(d.plans[0], null));
   const coach = useMemo(() => coachPlan({ ...v, planned_start: "x" }), [v]);

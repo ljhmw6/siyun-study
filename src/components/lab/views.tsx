@@ -176,7 +176,7 @@ export function ActivityItem({ a, showProject, defaultOpen, actions, extra, onRe
 }
 
 // ---------- 날짜별 타임라인 ----------
-export function Timeline({ acts, render, empty }: { acts: Any[]; render: (a: Any) => ReactNode; empty?: ReactNode }) {
+export function Timeline({ acts, render, empty, rail = true }: { acts: Any[]; render: (a: Any) => ReactNode; empty?: ReactNode; rail?: boolean }) {
   const today = localToday();
   const days = useMemo(() => { const g: Record<string, Any[]> = {}; for (const a of acts) (g[ymdOf(a.activity_date)] ??= []).push(a); return Object.entries(g).sort((x, y) => y[0].localeCompare(x[0])); }, [acts]);
   const [limit, setLimit] = useState(7);
@@ -186,8 +186,8 @@ export function Timeline({ acts, render, empty }: { acts: Any[]; render: (a: Any
       {days.slice(0, limit).map(([d, items]) => {
         const m = items.reduce((s, a) => s + (a.minutes ?? 0), 0);
         return (
-          <section key={d} className="grid gap-2 md:grid-cols-[88px_minmax(0,1fr)] md:gap-3">
-            <div className="flex items-baseline gap-2 md:block md:pt-2">
+          <section key={d} className={`grid gap-2 ${rail ? "md:grid-cols-[88px_minmax(0,1fr)] md:gap-3" : ""}`}>
+            <div className={`flex items-baseline gap-2 ${rail ? "md:block md:pt-2" : ""}`}>
               <p className={`font-extrabold ${d === today ? "text-teal-700" : "text-slate-800"}`}>{dayLabel(d, today)}</p>
               <p className="text-sm text-slate-400">{items.length}개{m ? ` · ${m}분` : ""}</p>
             </div>
@@ -275,6 +275,33 @@ export function StageBoard({ projects, open }: { projects: Any[]; open: (id: str
           </div>
         );
       })}
+    </div>
+  );
+}
+
+// ---------- 프로젝트 상세 위쪽 요약: 핵심 질문 + 숫자 ----------
+export function ProjectSummary({ d, parent }: { d: Any; parent?: boolean }) {
+  const today = localToday();
+  const s = projectStats(d)!;
+  const pr = d.proposals?.find((x: Any) => x.submitted_at) ?? d.proposals?.[0];
+  const started = d.project.started_at ? ymdOf(new Date(d.project.started_at).toISOString()) : null;
+  const tiles: [string, ReactNode][] = [];
+  if (s.total > 0) tiles.push(["단계 목표", <>{s.done}<span className="text-base text-slate-400">/{s.total}</span></>]);
+  if (d.plans?.length) {
+    tiles.push([parent ? "활동 기록" : "기록", `${s.n}개`]);
+    tiles.push(["쓴 시간", s.mins >= 60 ? `${Math.floor(s.mins / 60)}시간${s.mins % 60 ? ` ${s.mins % 60}분` : ""}` : `${s.mins}분`]);
+    tiles.push(["마지막 기록", <span key="l" className={s.last && daysSince(s.last, today) >= 3 ? "text-amber-600" : ""}>{agoLabel(s.last, today)}</span>]);
+  }
+  if (started) tiles.push(["시작한 지", `${daysSince(started, today) + 1}일째`]);
+  return (
+    <div className="mt-3 grid gap-3">
+      {pr?.key_question && <p className="rounded-2xl bg-slate-900 px-4 py-3 text-white"><span className="text-sm font-semibold text-teal-300">{parent ? "핵심 질문" : "내 핵심 질문"}</span><br /><span className="text-lg font-semibold">{pr.key_question}</span></p>}
+      {tiles.length > 0 && (
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+          {tiles.map(([l, v]) => <div key={l} className="rounded-2xl border border-slate-200 bg-white px-4 py-2.5"><p className="text-xs font-semibold text-slate-500">{l}</p><p className="whitespace-nowrap text-xl font-extrabold">{v}</p></div>)}
+        </div>
+      )}
+      {s.cur && <p className="text-slate-600"><span className="font-semibold text-slate-800">{parent ? "지금 단계" : "지금 할 단계"}:</span> {s.cur}</p>}
     </div>
   );
 }
