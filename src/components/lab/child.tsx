@@ -5,6 +5,7 @@ import { CoachBox, Panel, Scale, Soon, StageBar, StatusChip, Title } from "./bit
 import { ExecutionStage, LogTab, PlanStage } from "./work";
 import { LabGuide } from "./guide";
 import { CoachTab } from "./coach";
+import { ProjectCard, ProjectSummary, useProjectDetails, WeekStrip } from "./views";
 import { Btn, Field, inputCls, Toast, useAsync } from "@/components/ui";
 import { ACTIVE, coachIdea, coachProposal, DECISION_LABEL, fmtDay, IDEA_STATUS, LAB_NAME, NEEDS, PROPOSAL_FIELDS, STATUS_LABEL } from "@/lib/lab";
 
@@ -63,32 +64,36 @@ function nextStep(p: Any): string {
 }
 function Home({ api, go, say }: { api: Api; go: (t: string, id?: string | null) => void; say: Say }) {
   const [d, setD] = useState<Any>(null);
-  useEffect(() => { api("home").then(setD).catch((e) => say(e.message)); }, [api, say]);
+  const [acts, setActs] = useState<Any[]>([]);
+  useEffect(() => { api("home").then(setD).catch((e) => say(e.message)); api("activity.list").then(setActs).catch(() => {}); }, [api, say]);
+  const details = useProjectDetails(api, "project.get", (d?.projects ?? []).map((p: Any) => p.id));
   if (!d) return <p className="p-8 text-center text-slate-400">불러오는 중…</p>;
   const count = (s: string) => d.counts.find((c: Any) => c.status === s)?.n ?? 0;
   return (
     <>
       <h1 className="text-2xl font-extrabold tracking-tight">오늘은 뭘 탐구해 볼까?</h1>
       {d.projects.length === 0 && <button onClick={() => go("guide")} className="mt-3 w-full rounded-2xl bg-slate-900 px-5 py-4 text-left text-white"><b className="text-teal-300">처음이야?</b> 시윤랩 가이드부터 읽어 봐. 어떻게 시작하는지 다 나와 있어 →</button>}
-      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {[["아이디어", d.ideas, "ideas"], ["진행 중", `${d.active} / ${d.limit}`, "projects"], ["승인 대기", count("approval"), "projects"], ["완료", count("done"), "projects"]].map(([l, v, t]) => (
-          <button key={l as string} onClick={() => go(t as string)} className="rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm"><p className="text-sm text-slate-500">{l}</p><p className="mt-1 text-3xl font-extrabold">{v}</p></button>
-        ))}
-      </div>
       {d.coach?.answered > 0 && <button onClick={() => go("coach")} className="mt-3 w-full rounded-2xl bg-violet-50 px-5 py-3 text-left text-violet-900 ring-1 ring-violet-200"><b>AI 코치 답이 왔어 ({d.coach.answered})</b> 보러 가기 →</button>}
-      <Title right={<Btn size="sm" onClick={() => go("ideas")}>+ 아이디어</Btn>}>지금 하고 있는 프로젝트</Title>
-      {d.projects.length === 0 ? <Panel><p className="text-slate-600">아직 없어. 떠오른 아이디어를 먼저 보관함에 넣어 봐.</p></Panel> : (
-        <div className="grid gap-3 md:grid-cols-2">
-          {d.projects.map((p: Any) => (
-            <button key={p.id} onClick={() => go("projects", p.id)} className="rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-teal-400">
-              <div className="flex items-start gap-2"><b className="flex-1 text-lg leading-snug">{p.title}</b><StatusChip s={p.status} /></div>
-              {p.category && <p className="text-sm text-slate-500">{p.category}</p>}
-              <p className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-slate-700">다음: {nextStep(p)}</p>
-            </button>
-          ))}
+      <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+        <div>
+          <div className="mb-3 flex items-center gap-2"><h2 className="flex-1 text-lg font-bold tracking-tight text-slate-800">지금 하고 있는 프로젝트 <span className="text-slate-400">{d.active} / {d.limit}</span></h2><Btn size="sm" kind="sub" onClick={() => go("ideas")}>+ 아이디어</Btn></div>
+          {d.projects.length === 0 ? <Panel><p className="text-slate-600">아직 없어. 떠오른 아이디어를 먼저 보관함에 넣어 봐.</p></Panel> : (
+            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+              {d.projects.map((p: Any) => <ProjectCard key={p.id} p={p} d={details[p.id]} next={nextStep(p)} onClick={() => go("projects", p.id)} />)}
+            </div>
+          )}
+          {d.active >= d.limit && <p className="mt-3 rounded-xl bg-amber-50 px-4 py-3 text-amber-900 ring-1 ring-amber-200">프로젝트는 동시에 2개까지야. 새 아이디어는 보관함에 넣어 두고, 하나를 끝내거나 멈춘 뒤에 시작하자.</p>}
         </div>
-      )}
-      {d.active >= d.limit && <p className="mt-3 rounded-xl bg-amber-50 px-4 py-3 text-amber-900 ring-1 ring-amber-200">프로젝트는 동시에 2개까지야. 새 아이디어는 보관함에 넣어 두고, 하나를 끝내거나 멈춘 뒤에 시작하자.</p>}
+        <div className="grid gap-3">
+          <WeekStrip acts={acts} title="최근 2주 탐구" />
+          <div className="grid grid-cols-3 gap-2">
+            {[["아이디어", d.ideas, "ideas"], ["승인 대기", count("approval"), "projects"], ["완료", count("done"), "projects"]].map(([l, v, t]) => (
+              <button key={l as string} onClick={() => go(t as string)} className="rounded-2xl border border-slate-200 bg-white px-3 py-3 text-left shadow-sm"><p className="text-xs font-semibold text-slate-500">{l}</p><p className="mt-0.5 text-2xl font-extrabold">{v}</p></button>
+            ))}
+          </div>
+          <button onClick={() => go("log")} className="rounded-2xl bg-teal-600 px-4 py-3 text-left font-semibold text-white">✎ 오늘 한 거 기록하러 가기 →</button>
+        </div>
+      </div>
     </>
   );
 }
@@ -131,35 +136,76 @@ function IdeaForm({ api, init, done, say }: { api: Api; init?: Any; done: () => 
     </Panel>
   );
 }
+const IDEA_TONE: Record<string, string> = { developing: "border-l-teal-400", kept: "border-l-sky-300", on_hold: "border-l-slate-300", converted: "border-l-emerald-300" };
+const IDEA_CHIP: Record<string, string> = { developing: "bg-teal-100 text-teal-800", kept: "bg-sky-100 text-sky-800", on_hold: "bg-slate-200 text-slate-600", converted: "bg-emerald-100 text-emerald-800" };
+const IDEA_MOVE: Record<string, string> = { developing: "발전", kept: "보관", on_hold: "보류" };
 function Ideas({ api, go, say }: { api: Api; go: (t: string, id?: string | null) => void; say: Say }) {
   const [list, setList] = useState<Any[] | null>(null);
   const [form, setForm] = useState<Any | null>(null);
   const [convert, setConvert] = useState<Any | null>(null);
+  const [quick, setQuick] = useState("");
+  const [tab, setTab] = useState("live");
+  const [cat, setCat] = useState("");
+  const [showDone, setShowDone] = useState(false);
   const load = useCallback(() => api("idea.list").then(setList).catch((e) => say(e.message)), [api, say]);
   useEffect(() => { load(); }, [load]);
+  const all = list ?? [];
+  const live = all.filter((i) => i.status !== "converted");
+  const converted = all.filter((i) => i.status === "converted");
+  const cats = [...new Set(live.map((i) => i.category).filter(Boolean))] as string[];
+  const order: Record<string, number> = { developing: 0, kept: 1, on_hold: 2 };
+  const shown = live.filter((i) => (tab === "live" ? i.status !== "on_hold" : i.status === tab) && (!cat || i.category === cat)).sort((x, y) => order[x.status] - order[y.status]);
+  const count = (s: string) => live.filter((i) => i.status === s).length;
+  const addQuick = async () => { if (!quick.trim()) return; try { await api("idea.save", { title: quick.trim() }); setQuick(""); say("보관함에 넣었어. 나중에 '고치기'로 더 적어도 돼"); load(); } catch (e) { say((e as Error).message); } };
+  const move = async (id: string, status: string) => { try { await api("idea.status", { id, status }); load(); } catch (e) { say((e as Error).message); } };
   return (
     <>
-      <div className="flex items-end gap-3"><div className="flex-1"><h1 className="text-2xl font-extrabold">아이디어 보관함</h1><p className="text-slate-500">떠오르면 일단 넣어 둬. 개수 제한 없어.</p></div>{!form && <Btn onClick={() => setForm({})}>+ 새 아이디어</Btn>}</div>
+      <div className="flex flex-wrap items-end gap-3"><div className="flex-1"><h1 className="text-2xl font-extrabold">아이디어 보관함</h1><p className="text-slate-500">떠오르면 일단 넣어 둬. 개수 제한 없어.</p></div>{!form && <Btn kind="sub" onClick={() => setForm({})}>자세히 쓰기</Btn>}</div>
+      {!form && (
+        <div className="mt-4 flex gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
+          <input className="min-h-12 flex-1 rounded-xl px-3 text-lg outline-none" value={quick} onChange={(e) => setQuick(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") addQuick(); }} placeholder="떠오른 거 한 줄로 바로 넣기 (예: 개미는 왜 줄 서서 갈까?)" />
+          <Btn disabled={!quick.trim()} onClick={addQuick}>넣기</Btn>
+        </div>
+      )}
       <div className="mt-4">{form && <IdeaForm api={api} init={form.id ? form : undefined} done={() => { setForm(null); load(); }} say={say} />}</div>
       {convert && <ConvertSheet api={api} idea={convert} close={() => setConvert(null)} done={(id) => { setConvert(null); go("projects", id); }} say={say} />}
-      {!list ? <p className="p-8 text-center text-slate-400">불러오는 중…</p> : list.length === 0 ? <Panel><p className="text-slate-600">아직 비어 있어.</p></Panel> : (
-        <div className="grid gap-3 md:grid-cols-2">
-          {list.map((i) => (
-            <Panel key={i.id} className={i.status === "converted" || i.status === "on_hold" ? "opacity-70" : ""}>
-              <div className="flex items-start gap-2"><b className="flex-1 text-lg">{i.title}</b><span className="rounded-md bg-slate-100 px-2 py-0.5 text-sm font-semibold text-slate-600">{IDEA_STATUS[i.status]}</span></div>
-              <p className="text-sm text-slate-500">{[i.category, fmtDay(i.created_at)].filter(Boolean).join(" · ")}</p>
-              {i.trigger_note && <p className="mt-2 text-slate-700"><span className="text-slate-400">계기 </span>{i.trigger_note}</p>}
-              {i.wonder && <p className="text-slate-700"><span className="text-slate-400">궁금 </span>{i.wonder}</p>}
-              {i.status === "converted" ? <button onClick={() => go("projects", i.project_id)} className="mt-3 font-semibold text-teal-700">프로젝트 보기 →</button> : (
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <Btn size="sm" onClick={() => setConvert(i)}>프로젝트로 만들기</Btn>
-                  <Btn size="sm" kind="sub" onClick={() => setForm(i)}>고치기</Btn>
-                  {(["kept", "developing", "on_hold"] as const).filter((s) => s !== i.status).map((s) => <Btn key={s} size="sm" kind="ghost" onClick={async () => { try { await api("idea.status", { id: i.id, status: s }); load(); } catch (e) { say((e as Error).message); } }}>{IDEA_STATUS[s]}로</Btn>)}
+      {!list ? <p className="p-8 text-center text-slate-400">불러오는 중…</p> : (
+        <>
+          <div className="mt-4 flex items-center gap-1.5 overflow-x-auto pb-1 [&>*]:shrink-0">
+            {([["live", `지금 아이디어 ${count("developing") + count("kept")}`], ["developing", `발전 중 ${count("developing")}`], ["on_hold", `보류 ${count("on_hold")}`]] as const).map(([k, l]) => (
+              <button key={k} onClick={() => setTab(k)} className={`min-h-10 rounded-xl px-3 text-sm font-semibold ${tab === k ? "bg-slate-900 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200"}`}>{l}</button>
+            ))}
+            {cats.length > 1 && <span className="mx-1 h-6 w-px bg-slate-300" />}
+            {cats.length > 1 && cats.map((c) => <button key={c} onClick={() => setCat(cat === c ? "" : c)} className={`min-h-10 rounded-xl px-3 text-sm ${cat === c ? "bg-teal-600 text-white" : "bg-white text-slate-500 ring-1 ring-slate-200"}`}>#{c}</button>)}
+          </div>
+          {shown.length === 0 ? <Panel className="mt-3"><p className="text-slate-600">{live.length === 0 ? "아직 비어 있어. 위 칸에 한 줄로 넣어 봐." : "여기는 비어 있어."}</p></Panel> : (
+            <div className="mt-3 grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
+              {shown.map((i) => (
+                <div key={i.id} className={`flex flex-col rounded-2xl border border-l-4 border-slate-200 bg-white p-4 shadow-sm ${IDEA_TONE[i.status]} ${i.status === "on_hold" ? "opacity-75" : ""}`}>
+                  <div className="flex items-start gap-2"><b className="flex-1 text-lg leading-snug">{i.title}</b><button onClick={() => setForm(i)} className="text-sm font-semibold text-slate-400">고치기</button></div>
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs"><span className={`rounded-md px-2 py-0.5 font-bold ${IDEA_CHIP[i.status]}`}>{IDEA_STATUS[i.status]}</span>{i.category && <span className="text-slate-500">#{i.category}</span>}<span className="text-slate-400">{fmtDay(i.created_at)}</span></div>
+                  {i.wonder && <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-amber-950">❓ {i.wonder}</p>}
+                  {i.trigger_note && <p className="mt-1.5 text-sm text-slate-500">계기: {i.trigger_note}</p>}
+                  {!i.wonder && !i.trigger_note && <p className="mt-2 text-sm text-slate-400">궁금한 점을 적어 두면 프로젝트로 키우기 쉬워.</p>}
+                  <div className="mt-auto pt-3">
+                    <div className="flex items-center gap-2">
+                      <Btn size="sm" className="whitespace-nowrap" onClick={() => setConvert(i)}>프로젝트로 →</Btn>
+                      <div className="ml-auto flex rounded-lg bg-slate-100 p-0.5">
+                        {(["developing", "kept", "on_hold"] as const).map((st) => <button key={st} onClick={() => st !== i.status && move(i.id, st)} className={`min-h-8 rounded-md px-2 text-xs font-semibold ${i.status === st ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"}`}>{IDEA_MOVE[st]}</button>)}
+                      </div>
+                    </div>
+                  </div>
                 </div>
-              )}
-            </Panel>
-          ))}
-        </div>
+              ))}
+            </div>
+          )}
+          {converted.length > 0 && (
+            <div className="mt-6">
+              <button onClick={() => setShowDone(!showDone)} className="font-bold text-slate-700">프로젝트가 된 아이디어 {converted.length} {showDone ? "▲" : "▼"}</button>
+              {showDone && <div className="mt-2 grid gap-2 md:grid-cols-2">{converted.map((i) => <button key={i.id} onClick={() => go("projects", i.project_id)} className="flex items-center gap-2 rounded-xl bg-white px-4 py-3 text-left ring-1 ring-slate-200"><span className="flex-1">{i.title}</span><span className="text-sm font-semibold text-teal-700">프로젝트 보기 →</span></button>)}</div>}
+            </div>
+          )}
+        </>
       )}
     </>
   );
@@ -190,24 +236,33 @@ function ConvertSheet({ api, idea, close, done, say }: { api: Api; idea: Any; cl
 function Projects({ api, open }: { api: Api; open: (id: string) => void }) {
   const [list, setList] = useState<Any[] | null>(null);
   useEffect(() => { api("project.list").then(setList).catch(() => setList([])); }, [api]);
+  const live = (list ?? []).filter((p) => p.status === "proposal" || ACTIVE.includes(p.status));
+  const details = useProjectDetails(api, "project.get", live.map((p) => p.id));
   if (!list) return <p className="p-8 text-center text-slate-400">불러오는 중…</p>;
-  const groups: [string, (p: Any) => boolean][] = [["진행 중", (p) => p.status === "proposal" || ACTIVE.includes(p.status)], ["완료", (p) => p.status === "done"], ["멈춤·반려", (p) => p.status === "stopped" || p.status === "rejected"]];
+  const done = list.filter((p) => p.status === "done");
+  const off = list.filter((p) => p.status === "stopped" || p.status === "rejected");
   return (
     <>
       <h1 className="text-2xl font-extrabold">프로젝트</h1>
       {list.length === 0 && <Panel className="mt-4"><p className="text-slate-600">아이디어 보관함에서 &apos;프로젝트로 만들기&apos;를 눌러 시작해.</p></Panel>}
-      {groups.map(([label, fn]) => {
-        const items = list.filter(fn);
-        if (!items.length) return null;
-        return (
-          <div key={label}>
-            <Title>{label} <span className="text-slate-400">{items.length}</span></Title>
-            <div className="grid gap-2">
-              {items.map((p) => <button key={p.id} onClick={() => open(p.id)} className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-left shadow-sm hover:border-teal-400"><b className="flex-1">{p.title}</b><span className="text-sm text-slate-400">{p.category}</span><StatusChip s={p.status} /></button>)}
-            </div>
-          </div>
-        );
-      })}
+      {live.length > 0 && (
+        <>
+          <Title>진행 중 <span className="text-slate-400">{live.length}</span></Title>
+          <div className="grid gap-3 md:grid-cols-2">{live.map((p) => <ProjectCard key={p.id} p={p} d={details[p.id]} next={nextStep({ ...p, last_decision: details[p.id]?.approvals?.[0]?.decision, last_comment: details[p.id]?.approvals?.[0]?.comment })} onClick={() => open(p.id)} />)}</div>
+        </>
+      )}
+      {done.length > 0 && (
+        <>
+          <Title>완료 <span className="text-slate-400">{done.length}</span></Title>
+          <div className="grid gap-3 md:grid-cols-2">{done.map((p) => <ProjectCard key={p.id} p={p} onClick={() => open(p.id)} />)}</div>
+        </>
+      )}
+      {off.length > 0 && (
+        <>
+          <Title>멈춤·반려 <span className="text-slate-400">{off.length}</span></Title>
+          <div className="grid gap-2 md:grid-cols-2">{off.map((p) => <button key={p.id} onClick={() => open(p.id)} className="flex items-center gap-3 rounded-xl bg-white px-4 py-3 text-left text-slate-600 ring-1 ring-slate-200"><span className="flex-1">{p.title}</span><StatusChip s={p.status} /></button>)}</div>
+        </>
+      )}
     </>
   );
 }
@@ -224,7 +279,9 @@ function ProjectView({ id, api, back, say }: { id: string; api: Api; back: () =>
     <>
       <button onClick={back} className="mb-2 font-semibold text-slate-500">← 프로젝트 목록</button>
       <div className="flex flex-wrap items-start gap-2"><h1 className="flex-1 text-2xl font-extrabold">{p.title}</h1><StatusChip s={p.status} /></div>
+      {p.category && <p className="text-slate-500">{p.category}</p>}
       <div className="mt-3"><StageBar status={p.status} /></div>
+      {!["proposal", "approval"].includes(p.status) && <ProjectSummary d={d} />}
       {last && last.decision !== "approved" && (p.status === "proposal" || p.status === "on_hold" || p.status === "rejected") && (
         <div className="mt-4 rounded-2xl bg-amber-50 p-4 text-amber-900 ring-1 ring-amber-200"><b>부모님 의견 ({DECISION_LABEL[last.decision]})</b><p className="mt-1 whitespace-pre-wrap">{last.comment}</p></div>
       )}
@@ -236,8 +293,9 @@ function ProjectView({ id, api, back, say }: { id: string; api: Api; back: () =>
         <details className="mt-6"><summary className="cursor-pointer font-bold text-slate-700">승인받은 제안서 보기</summary><ProposalRead pr={d.proposals.find((x: Any) => x.submitted_at) ?? d.proposals[0]} /></details>
       )}
       {p.status === "stopped" && <Panel className="mt-4"><p className="text-slate-700">멈춘 이유: {p.stopped_reason}</p><p className="text-sm text-slate-500">지금까지 쓴 기록은 그대로 남아 있어.</p></Panel>}
-      <Title>지나온 길</Title>
-      <Panel><ol className="grid gap-1.5">{d.history.map((h: Any, n: number) => <li key={n} className="flex gap-3 text-slate-700"><span className="w-12 shrink-0 text-slate-400">{fmtDay(h.created_at)}</span><span>{STATUS_LABEL[h.to_status] ?? h.to_status}{h.note ? ` · ${h.note}` : ""}</span></li>)}</ol></Panel>
+      <details className="mt-4"><summary className="cursor-pointer font-bold text-slate-700">지나온 길 ({d.history.length})</summary>
+        <ol className="mt-2 flex flex-wrap items-center gap-1.5">{d.history.map((h: Any, n: number) => <li key={n} className="flex items-center gap-1.5 text-sm">{n > 0 && <span className="text-slate-300">→</span>}<span className="rounded-lg bg-white px-2.5 py-1 ring-1 ring-slate-200"><span className="text-slate-400">{fmtDay(h.created_at)}</span> {STATUS_LABEL[h.to_status] ?? h.to_status}{h.note ? ` · ${h.note}` : ""}</span></li>)}</ol>
+      </details>
       {canStop && (
         <div className="mt-6">
           {!stopping ? <button onClick={() => setStopping(true)} className="text-slate-500 underline">이 프로젝트 멈추기</button> : (
