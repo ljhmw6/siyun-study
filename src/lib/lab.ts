@@ -1,0 +1,88 @@
+"use client";
+// 시윤랩(Siyun Lab): 루틴 앱과 따로 도는 lab 서버 함수를 부른다.
+const LAB_URL = process.env.NEXT_PUBLIC_LAB_URL ?? "https://xooszsltrpfzzksjnbbb.supabase.co/functions/v1/lab";
+export const LAB_NAME = "시윤랩";
+
+export async function labCall<T = any>(key: string, op: string, args: Record<string, unknown> = {}): Promise<T> { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const res = await fetch(LAB_URL, { method: "POST", headers: { "content-type": "application/json", "x-access-key": key }, body: JSON.stringify({ op, args }) });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(j.error ?? `오류 ${res.status}`);
+  return j.data as T;
+}
+
+// 9단계 흐름(지시서 5장). 화면의 단계 막대에 쓴다.
+export const STAGES: [key: string, label: string][] = [
+  ["idea", "아이디어"], ["proposal", "제안"], ["approval", "승인"], ["planning", "계획"], ["execution", "실행"],
+  ["checkpoint", "중간 점검"], ["finalization", "완성"], ["reflection", "회고"], ["done", "포트폴리오"],
+];
+export const STATUS_LABEL: Record<string, string> = {
+  proposal: "제안서 쓰는 중", approval: "승인 기다리는 중", on_hold: "보류", rejected: "반려", planning: "계획 세우기",
+  execution: "실행 중", checkpoint: "중간 점검", finalization: "결과물 완성", reflection: "회고", done: "완료", stopped: "멈춤",
+};
+export const STATUS_TONE: Record<string, string> = {
+  proposal: "bg-slate-100 text-slate-700", approval: "bg-amber-100 text-amber-800", on_hold: "bg-orange-100 text-orange-800",
+  rejected: "bg-rose-100 text-rose-700", planning: "bg-sky-100 text-sky-800", execution: "bg-teal-100 text-teal-800",
+  checkpoint: "bg-cyan-100 text-cyan-800", finalization: "bg-violet-100 text-violet-800", reflection: "bg-fuchsia-100 text-fuchsia-800",
+  done: "bg-emerald-100 text-emerald-800", stopped: "bg-zinc-200 text-zinc-700",
+};
+export const ACTIVE = ["approval", "on_hold", "planning", "execution", "checkpoint", "finalization", "reflection"];
+export const IDEA_STATUS: Record<string, string> = { kept: "보관", developing: "발전 중", converted: "프로젝트로 바뀜", on_hold: "보류" };
+export const DECISION_LABEL: Record<string, string> = { approved: "승인", revise: "수정 요청", rejected: "반려", hold: "보류" };
+export const NEEDS: [key: string, child: string, parent: string][] = [
+  ["purchase", "사야 할 게 있어", "구매 필요"],
+  ["outside", "밖에 나가서 해", "외부 활동"],
+  ["online", "인터넷 서비스·앱을 써", "온라인 서비스 이용"],
+  ["personal_info", "내 이름·사진·목소리를 올려", "개인정보 공개"],
+  ["danger", "불·칼·전기·약품 같은 걸 써", "위험할 수 있는 활동"],
+];
+export const CHECKS: [key: string, label: string][] = [
+  ["topic", "주제 적절성"], ["safety", "안전성"], ["cost", "비용"], ["materials", "준비물"],
+  ["outside", "외부 활동"], ["online", "온라인 서비스 이용"], ["privacy", "개인정보 위험"],
+];
+export const PROPOSAL_FIELDS: [key: string, label: string, hint: string, required?: boolean][] = [
+  ["title", "프로젝트 제목", "한 줄로", true],
+  ["why", "왜 시작하고 싶어?", "언제, 무엇을 보고 궁금해졌어?", true],
+  ["problem", "해결하고 싶은 문제", "불편하거나 이상하다고 느낀 점"],
+  ["key_question", "핵심 질문", "물음표로 끝나는 질문 하나", true],
+  ["expected_result", "어떤 결과가 나올 것 같아?", "틀려도 괜찮아. 예상만"],
+  ["activities", "직접 해보고 싶은 활동", "손으로 해 볼 일", true],
+  ["resources", "필요한 자료", "책, 영상, 사이트 등"],
+  ["materials", "준비물", "없으면 비워 둬"],
+  ["done_criteria", "언제 '다 했다'고 할 수 있어?", "다른 사람이 보고 확인할 수 있게", true],
+];
+
+// ---------- 규칙 코치: 한 번에 질문 하나. 답을 대신 써 주지 않는다 ----------
+const ABSTRACT = /(열심히|노력|최선|잘\s*하|꾸준히|많이|제대로)/;
+const MEASURABLE = /(\d|개|번|장|명|쪽|표|그래프|친구|가족|실행|보여|발표|사진|영상|버전|완성본|측정)/;
+export type Coach = { field?: string; q: string; why?: string };
+export function coachProposal(f: Record<string, any>): Coach[] { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const out: Coach[] = [];
+  const t = (k: string) => String(f[k] ?? "").trim();
+  if (!t("why")) out.push({ field: "why", q: "이 주제가 처음 궁금해진 순간이 언제였어?", why: "시작한 이유가 있으면 막힐 때 다시 힘이 나." });
+  if (!t("key_question")) out.push({ field: "key_question", q: "제일 알고 싶은 걸 물음표로 끝나는 질문 하나로 써 볼래?", why: "예: '얼음은 소금을 뿌리면 더 빨리 녹을까?'" });
+  else if (!/[?？]$/.test(t("key_question"))) out.push({ field: "key_question", q: "핵심 질문을 물음표로 끝나게 바꿔 볼래?" });
+  else if (t("key_question").length < 10 || /(모든|전부|다\s)/.test(t("key_question"))) out.push({ field: "key_question", q: "질문이 조금 넓어. 직접 확인할 수 있는 작은 질문으로 좁혀 볼까?" });
+  if (!t("activities")) out.push({ field: "activities", q: "직접 손으로 해 볼 일을 하나만 적어 볼래?" });
+  if (!t("done_criteria")) out.push({ field: "done_criteria", q: "어떤 상태가 되면 '다 했다'고 할 거야?", why: "예: '게임 만들기' 대신 '친구가 직접 해 볼 수 있는 첫 버전'" });
+  else if (!MEASURABLE.test(t("done_criteria"))) out.push({ field: "done_criteria", q: "다 했는지 다른 사람이 보고 확인할 수 있게 바꿔 볼래? 몇 개, 누가, 무엇을 보면 될까?" });
+  for (const k of ["why", "activities", "done_criteria", "key_question"]) {
+    if (ABSTRACT.test(t(k))) { out.push({ field: k, q: `'${t(k).match(ABSTRACT)![0]}' 대신 실제로 할 행동으로 바꿔 볼래? 무엇을, 몇 번, 언제?` }); break; }
+  }
+  if (!f.est_days) out.push({ field: "est_days", q: "며칠쯤 걸릴 것 같아?" });
+  else if (Number(f.est_days) > 30) out.push({ field: "est_days", q: "한 달이 넘으면 길어. 첫 버전은 2주 안에 끝나게 줄여 볼까?" });
+  if (!t("expected_result")) out.push({ field: "expected_result", q: "어떤 결과가 나올 것 같아? 틀려도 괜찮아, 예상만 적어 봐." });
+  if ((Number(f.est_cost) > 0 || f.needs?.purchase) && !t("materials")) out.push({ field: "materials", q: "살 게 있으면 무엇을, 얼마쯤에 살지 준비물 칸에 적어 줘. 부모님이 같이 확인해." });
+  if (!f.pre_difficulty || !f.pre_likelihood) out.push({ field: "pre", q: "시작하기 전에 예상해 보자. 얼마나 어려울 것 같아? 끝까지 만들 수 있을 것 같아?", why: "끝나고 실제와 비교해 볼 거야. 맞히는 게 목적이 아니야." });
+  return out;
+}
+export function coachIdea(i: Record<string, any>): Coach[] { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const out: Coach[] = [];
+  if (!String(i.wonder ?? "").trim()) out.push({ field: "wonder", q: "이 아이디어에서 제일 궁금한 게 뭐야?" });
+  if (!String(i.trigger_note ?? "").trim()) out.push({ field: "trigger_note", q: "어디서, 무엇을 보고 떠올랐어?" });
+  if (!out.length) out.push({ q: "그 궁금한 걸 직접 확인하려면 뭘 해 볼 수 있을까? 떠오르면 프로젝트로 만들어 봐." });
+  return out;
+}
+export function fmtDay(iso: string) {
+  const d = new Date(iso);
+  return `${d.getMonth() + 1}/${d.getDate()}`;
+}
