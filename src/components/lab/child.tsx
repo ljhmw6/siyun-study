@@ -5,6 +5,7 @@ import { CoachBox, Panel, Scale, Soon, StageBar, StatusChip, Title } from "./bit
 import { ExecutionStage, LogTab, PlanStage } from "./work";
 import { LabGuide } from "./guide";
 import { CoachTab } from "./coach";
+import { ProjectCard, useProjectDetails, WeekStrip } from "./views";
 import { Btn, Field, inputCls, Toast, useAsync } from "@/components/ui";
 import { ACTIVE, coachIdea, coachProposal, DECISION_LABEL, fmtDay, IDEA_STATUS, LAB_NAME, NEEDS, PROPOSAL_FIELDS, STATUS_LABEL } from "@/lib/lab";
 
@@ -63,32 +64,36 @@ function nextStep(p: Any): string {
 }
 function Home({ api, go, say }: { api: Api; go: (t: string, id?: string | null) => void; say: Say }) {
   const [d, setD] = useState<Any>(null);
-  useEffect(() => { api("home").then(setD).catch((e) => say(e.message)); }, [api, say]);
+  const [acts, setActs] = useState<Any[]>([]);
+  useEffect(() => { api("home").then(setD).catch((e) => say(e.message)); api("activity.list").then(setActs).catch(() => {}); }, [api, say]);
+  const details = useProjectDetails(api, "project.get", (d?.projects ?? []).map((p: Any) => p.id));
   if (!d) return <p className="p-8 text-center text-slate-400">불러오는 중…</p>;
   const count = (s: string) => d.counts.find((c: Any) => c.status === s)?.n ?? 0;
   return (
     <>
       <h1 className="text-2xl font-extrabold tracking-tight">오늘은 뭘 탐구해 볼까?</h1>
       {d.projects.length === 0 && <button onClick={() => go("guide")} className="mt-3 w-full rounded-2xl bg-slate-900 px-5 py-4 text-left text-white"><b className="text-teal-300">처음이야?</b> 시윤랩 가이드부터 읽어 봐. 어떻게 시작하는지 다 나와 있어 →</button>}
-      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {[["아이디어", d.ideas, "ideas"], ["진행 중", `${d.active} / ${d.limit}`, "projects"], ["승인 대기", count("approval"), "projects"], ["완료", count("done"), "projects"]].map(([l, v, t]) => (
-          <button key={l as string} onClick={() => go(t as string)} className="rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm"><p className="text-sm text-slate-500">{l}</p><p className="mt-1 text-3xl font-extrabold">{v}</p></button>
-        ))}
-      </div>
       {d.coach?.answered > 0 && <button onClick={() => go("coach")} className="mt-3 w-full rounded-2xl bg-violet-50 px-5 py-3 text-left text-violet-900 ring-1 ring-violet-200"><b>AI 코치 답이 왔어 ({d.coach.answered})</b> 보러 가기 →</button>}
-      <Title right={<Btn size="sm" onClick={() => go("ideas")}>+ 아이디어</Btn>}>지금 하고 있는 프로젝트</Title>
-      {d.projects.length === 0 ? <Panel><p className="text-slate-600">아직 없어. 떠오른 아이디어를 먼저 보관함에 넣어 봐.</p></Panel> : (
-        <div className="grid gap-3 md:grid-cols-2">
-          {d.projects.map((p: Any) => (
-            <button key={p.id} onClick={() => go("projects", p.id)} className="rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-teal-400">
-              <div className="flex items-start gap-2"><b className="flex-1 text-lg leading-snug">{p.title}</b><StatusChip s={p.status} /></div>
-              {p.category && <p className="text-sm text-slate-500">{p.category}</p>}
-              <p className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-slate-700">다음: {nextStep(p)}</p>
-            </button>
-          ))}
+      <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+        <div>
+          <div className="mb-3 flex items-center gap-2"><h2 className="flex-1 text-lg font-bold tracking-tight text-slate-800">지금 하고 있는 프로젝트 <span className="text-slate-400">{d.active} / {d.limit}</span></h2><Btn size="sm" kind="sub" onClick={() => go("ideas")}>+ 아이디어</Btn></div>
+          {d.projects.length === 0 ? <Panel><p className="text-slate-600">아직 없어. 떠오른 아이디어를 먼저 보관함에 넣어 봐.</p></Panel> : (
+            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+              {d.projects.map((p: Any) => <ProjectCard key={p.id} p={p} d={details[p.id]} next={nextStep(p)} onClick={() => go("projects", p.id)} />)}
+            </div>
+          )}
+          {d.active >= d.limit && <p className="mt-3 rounded-xl bg-amber-50 px-4 py-3 text-amber-900 ring-1 ring-amber-200">프로젝트는 동시에 2개까지야. 새 아이디어는 보관함에 넣어 두고, 하나를 끝내거나 멈춘 뒤에 시작하자.</p>}
         </div>
-      )}
-      {d.active >= d.limit && <p className="mt-3 rounded-xl bg-amber-50 px-4 py-3 text-amber-900 ring-1 ring-amber-200">프로젝트는 동시에 2개까지야. 새 아이디어는 보관함에 넣어 두고, 하나를 끝내거나 멈춘 뒤에 시작하자.</p>}
+        <div className="grid gap-3">
+          <WeekStrip acts={acts} title="최근 2주 탐구" />
+          <div className="grid grid-cols-3 gap-2">
+            {[["아이디어", d.ideas, "ideas"], ["승인 대기", count("approval"), "projects"], ["완료", count("done"), "projects"]].map(([l, v, t]) => (
+              <button key={l as string} onClick={() => go(t as string)} className="rounded-2xl border border-slate-200 bg-white px-3 py-3 text-left shadow-sm"><p className="text-xs font-semibold text-slate-500">{l}</p><p className="mt-0.5 text-2xl font-extrabold">{v}</p></button>
+            ))}
+          </div>
+          <button onClick={() => go("log")} className="rounded-2xl bg-teal-600 px-4 py-3 text-left font-semibold text-white">✎ 오늘 한 거 기록하러 가기 →</button>
+        </div>
+      </div>
     </>
   );
 }
@@ -190,24 +195,33 @@ function ConvertSheet({ api, idea, close, done, say }: { api: Api; idea: Any; cl
 function Projects({ api, open }: { api: Api; open: (id: string) => void }) {
   const [list, setList] = useState<Any[] | null>(null);
   useEffect(() => { api("project.list").then(setList).catch(() => setList([])); }, [api]);
+  const live = (list ?? []).filter((p) => p.status === "proposal" || ACTIVE.includes(p.status));
+  const details = useProjectDetails(api, "project.get", live.map((p) => p.id));
   if (!list) return <p className="p-8 text-center text-slate-400">불러오는 중…</p>;
-  const groups: [string, (p: Any) => boolean][] = [["진행 중", (p) => p.status === "proposal" || ACTIVE.includes(p.status)], ["완료", (p) => p.status === "done"], ["멈춤·반려", (p) => p.status === "stopped" || p.status === "rejected"]];
+  const done = list.filter((p) => p.status === "done");
+  const off = list.filter((p) => p.status === "stopped" || p.status === "rejected");
   return (
     <>
       <h1 className="text-2xl font-extrabold">프로젝트</h1>
       {list.length === 0 && <Panel className="mt-4"><p className="text-slate-600">아이디어 보관함에서 &apos;프로젝트로 만들기&apos;를 눌러 시작해.</p></Panel>}
-      {groups.map(([label, fn]) => {
-        const items = list.filter(fn);
-        if (!items.length) return null;
-        return (
-          <div key={label}>
-            <Title>{label} <span className="text-slate-400">{items.length}</span></Title>
-            <div className="grid gap-2">
-              {items.map((p) => <button key={p.id} onClick={() => open(p.id)} className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-left shadow-sm hover:border-teal-400"><b className="flex-1">{p.title}</b><span className="text-sm text-slate-400">{p.category}</span><StatusChip s={p.status} /></button>)}
-            </div>
-          </div>
-        );
-      })}
+      {live.length > 0 && (
+        <>
+          <Title>진행 중 <span className="text-slate-400">{live.length}</span></Title>
+          <div className="grid gap-3 md:grid-cols-2">{live.map((p) => <ProjectCard key={p.id} p={p} d={details[p.id]} next={nextStep({ ...p, last_decision: details[p.id]?.approvals?.[0]?.decision, last_comment: details[p.id]?.approvals?.[0]?.comment })} onClick={() => open(p.id)} />)}</div>
+        </>
+      )}
+      {done.length > 0 && (
+        <>
+          <Title>완료 <span className="text-slate-400">{done.length}</span></Title>
+          <div className="grid gap-3 md:grid-cols-2">{done.map((p) => <ProjectCard key={p.id} p={p} onClick={() => open(p.id)} />)}</div>
+        </>
+      )}
+      {off.length > 0 && (
+        <>
+          <Title>멈춤·반려 <span className="text-slate-400">{off.length}</span></Title>
+          <div className="grid gap-2 md:grid-cols-2">{off.map((p) => <button key={p.id} onClick={() => open(p.id)} className="flex items-center gap-3 rounded-xl bg-white px-4 py-3 text-left text-slate-600 ring-1 ring-slate-200"><span className="flex-1">{p.title}</span><StatusChip s={p.status} /></button>)}</div>
+        </>
+      )}
     </>
   );
 }

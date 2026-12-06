@@ -5,6 +5,7 @@ import { Btn, Field, inputCls } from "@/components/ui";
 import { shrinkPhoto } from "@/lib/api";
 import { ACTIVITY_MORE, CHECKPOINT_FIELDS, coachActivity, coachPlan, fmtDay, localToday, STATUS_LABEL } from "@/lib/lab";
 import { CoachBox, Panel, Title } from "./bits";
+import { ActivityItem, LogStats, ProjectFilter, Timeline, toneOf, WeekStrip } from "./views";
 
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 type Api = (op: string, args?: Any) => Promise<Any>;
@@ -194,36 +195,8 @@ export function ActivityForm({ api, projectId, milestones, init, done, close, sa
 
 export function ActivityCard({ a, onEdit, onAddFile, onRemoveFile, showProject }: { a: Any; onEdit?: () => void; onAddFile?: () => void; onRemoveFile?: (id: string) => void; showProject?: boolean }) {
   const editable = onEdit && withinWeek(a.created_at);
-  return (
-    <Panel>
-      <div className="flex flex-wrap items-center gap-2 text-sm text-slate-500">
-        <b className="text-slate-800">{fmtDay(a.activity_date)}</b>
-        {showProject && <span className="rounded-md bg-slate-100 px-2 font-semibold text-slate-700">{a.project_title}</span>}
-        {a.milestone_goal && <span>단계: {a.milestone_goal}</span>}
-        {a.milestone_done && <span className="rounded-md bg-teal-100 px-2 font-semibold text-teal-800">단계 끝</span>}
-        {a.minutes != null && <span>{a.minutes}분</span>}
-        {a.self_started === true && <span>내가 먼저 시작</span>}
-        {a.self_started === false && <span>알려줘서 시작</span>}
-      </div>
-      {a.today_goal && <p className="mt-1 text-slate-500">목표: {a.today_goal}</p>}
-      <p className="mt-1 text-lg font-semibold">{a.did}</p>
-      {ACTIVITY_MORE.map(([k, l]) => a[k] ? <p key={k} className="text-slate-700"><span className="text-slate-400">{l} </span>{a[k]}</p> : null)}
-      {a.next_action && <p className="text-slate-700"><span className="text-slate-400">다음 </span>{a.next_action}</p>}
-      {a.data?.length > 0 && <table className="mt-2 text-sm"><tbody>{a.data.map((r: Any, i: number) => <tr key={i} className="border-b border-slate-100"><td className="py-1 pr-4 text-slate-500">{r.label}</td><td className="py-1 font-semibold">{r.value}</td></tr>)}</tbody></table>}
-      {a.files?.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-2">
-          {a.files.map((f: Any) => (
-            <div key={f.id} className="relative">
-              {f.storage_path && f.mime?.startsWith("image/") ? <a href={f.url} target="_blank" rel="noreferrer"><img src={f.url} alt={f.caption ?? ""} className="h-24 w-24 rounded-xl object-cover" /></a>
-                : <a href={f.url} target="_blank" rel="noreferrer" className="flex h-10 items-center rounded-xl bg-slate-100 px-3 text-sm font-semibold text-teal-700">{f.link ? "링크 열기" : "파일 열기"}</a>}
-              {onRemoveFile && f.author === "child" && withinWeek(f.created_at) && <button onClick={() => onRemoveFile(f.id)} className="absolute -right-1 -top-1 h-6 w-6 rounded-full bg-slate-900 text-xs text-white">✕</button>}
-            </div>
-          ))}
-        </div>
-      )}
-      {(editable || onAddFile) && <div className="mt-2 flex gap-3 text-sm font-semibold text-slate-500">{editable && <button onClick={onEdit}>고치기</button>}{onAddFile && <button onClick={onAddFile}>사진 더하기</button>}</div>}
-    </Panel>
-  );
+  const actions = editable || onAddFile ? <>{editable && <Btn size="sm" kind="sub" onClick={onEdit}>고치기</Btn>}{onAddFile && <Btn size="sm" kind="sub" onClick={onAddFile}>사진 더하기</Btn>}</> : undefined;
+  return <ActivityItem a={a} showProject={showProject} actions={actions} onRemoveFile={onRemoveFile} removable={(f) => f.author === "child" && withinWeek(f.created_at)} />;
 }
 function AddPhoto({ api, ownerId, done, say }: { api: Api; ownerId: string; done: () => void; say: Say }) {
   return (
@@ -333,36 +306,59 @@ function ReplanOnly({ api, d, done, close, say }: { api: Api; d: Any; done: () =
   );
 }
 
-// ---------- 활동 기록 탭: 모든 프로젝트 기록을 날짜순으로, 여기서 바로 기록하기 ----------
+// ---------- 활동 기록 탭: 모든 프로젝트 기록을 날짜별 타임라인으로, 여기서 바로 기록하기 ----------
 export function LogTab({ api, say, open }: { api: Api; say: Say; open: (id: string) => void }) {
   const [list, setList] = useState<Any[] | null>(null);
   const [projects, setProjects] = useState<Any[]>([]);
+  const [adding, setAdding] = useState(false);
   const [pick, setPick] = useState<Any>(null);
+  const [filter, setFilter] = useState("");
   const load = useCallback(() => {
     api("activity.list").then(setList).catch(err(say));
     api("project.list").then((r: Any[]) => setProjects(r.filter((p) => ["planning", "execution", "checkpoint", "finalization"].includes(p.status)))).catch(() => {});
   }, [api, say]);
   useEffect(() => { load(); }, [load]);
   const choose = async (id: string) => { try { setPick(await api("project.get", { id })); } catch (e) { say((e as Error).message); } };
+  const startAdd = () => { setAdding(true); if (projects.length === 1) choose(projects[0].id); };
+  const closeAdd = () => { setAdding(false); setPick(null); };
   const ms = pick?.plans[0]?.milestones.map((m: Any) => ({ ...m, done: pick.done_milestones.includes(m.id) })) ?? [];
-  const days = useMemo(() => { const g: Record<string, Any[]> = {}; for (const a of list ?? []) (g[a.activity_date.slice(0, 10)] ??= []).push(a); return Object.entries(g); }, [list]);
+  const shown = (list ?? []).filter((a) => !filter || a.project_id === filter);
   return (
     <>
-      <h1 className="text-2xl font-extrabold">활동 기록</h1>
-      <p className="text-slate-500">길게 안 써도 돼. 한 줄, 사진, 숫자면 충분해.</p>
-      <div className="mt-4 flex flex-wrap gap-2">
-        {projects.length === 0 && <p className="rounded-xl bg-slate-100 px-4 py-3 text-slate-600">기록할 수 있는 프로젝트가 없어. 승인받고 실행 계획을 세우면 기록할 수 있어.</p>}
-        {projects.map((p) => <Btn key={p.id} kind={pick?.project.id === p.id ? "main" : "sub"} onClick={() => choose(p.id)}>+ {p.title} <span className="text-sm opacity-70">({STATUS_LABEL[p.status]})</span></Btn>)}
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="flex-1"><h1 className="text-2xl font-extrabold">활동 기록</h1><p className="text-slate-500">길게 안 써도 돼. 한 줄, 사진, 숫자면 충분해.</p></div>
+        {!adding && projects.length > 0 && <Btn onClick={startAdd}>+ 오늘 기록 남기기</Btn>}
       </div>
-      {pick && (pick.plans.length === 0
-        ? <Panel className="mt-3"><p>먼저 실행 계획을 세워야 해. <button onClick={() => open(pick.project.id)} className="font-semibold text-teal-700">계획 세우러 가기 →</button></p></Panel>
-        : <div className="mt-3"><ActivityForm api={api} projectId={pick.project.id} milestones={ms} done={() => { setPick(null); load(); }} close={() => setPick(null)} say={say} /></div>)}
-      {!list ? <p className="p-8 text-center text-slate-400">불러오는 중…</p> : list.length === 0 ? <Panel className="mt-4"><p className="text-slate-600">아직 기록이 없어.</p></Panel> : days.map(([day, items]) => (
-        <div key={day}>
-          <Title>{fmtDay(day)} <span className="text-slate-400">{items.reduce((s, a) => s + (a.minutes ?? 0), 0) || ""}{items.some((a) => a.minutes) ? "분" : ""}</span></Title>
-          <div className="grid gap-3">{items.map((a) => <button key={a.id} onClick={() => open(a.project_id)} className="text-left"><ActivityCard a={a} showProject /></button>)}</div>
+      {adding && (
+        <div className="mt-4">
+          {!pick && (
+            <Panel>
+              <p className="mb-2 font-bold">어떤 프로젝트 기록이야?</p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {projects.map((p) => <button key={p.id} onClick={() => choose(p.id)} className="flex min-h-14 items-center gap-2 rounded-xl bg-slate-50 px-4 text-left font-semibold ring-1 ring-slate-200 hover:ring-teal-400"><span className={`h-3 w-3 rounded-full ${toneOf(p.id).dot}`} /><span className="flex-1">{p.title}</span><span className="text-sm font-normal text-slate-500">{STATUS_LABEL[p.status]}</span></button>)}
+              </div>
+              <button onClick={closeAdd} className="mt-3 text-sm font-semibold text-slate-500">닫기</button>
+            </Panel>
+          )}
+          {pick && (pick.plans.length === 0
+            ? <Panel><p>먼저 실행 계획을 세워야 해. <button onClick={() => open(pick.project.id)} className="font-semibold text-teal-700">계획 세우러 가기 →</button></p><button onClick={closeAdd} className="mt-2 text-sm font-semibold text-slate-500">닫기</button></Panel>
+            : <><p className="mb-2 flex items-center gap-2 font-bold"><span className={`h-3 w-3 rounded-full ${toneOf(pick.project.id).dot}`} />{pick.project.title}</p><ActivityForm api={api} projectId={pick.project.id} milestones={ms} done={() => { closeAdd(); load(); }} close={closeAdd} say={say} /></>)}
         </div>
-      ))}
+      )}
+      {projects.length === 0 && <p className="mt-4 rounded-xl bg-slate-100 px-4 py-3 text-slate-600">기록할 수 있는 프로젝트가 없어. 승인받고 실행 계획을 세우면 기록할 수 있어.</p>}
+      {!list ? <p className="p-8 text-center text-slate-400">불러오는 중…</p> : (
+        <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+          <div className="grid gap-3 lg:sticky lg:top-20 lg:order-last">
+            <LogStats acts={list} />
+            <WeekStrip acts={list} />
+          </div>
+          <div>
+            <ProjectFilter acts={list} value={filter} onChange={setFilter} />
+            <Timeline acts={shown} empty={<Panel><p className="text-slate-600">아직 기록이 없어. 오늘 한 걸 한 줄로 남겨 봐.</p></Panel>}
+              render={(a) => <ActivityItem a={a} showProject actions={<Btn size="sm" kind="sub" onClick={() => open(a.project_id)}>프로젝트로 가기 →</Btn>} />} />
+          </div>
+        </div>
+      )}
     </>
   );
 }
