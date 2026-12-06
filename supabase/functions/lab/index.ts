@@ -372,7 +372,7 @@ const child: Record<string, (tx: Tx, a: Any) => Promise<unknown>> = {
     if (!sess) sess = (await tx`insert into lab.ai_sessions (project_id, idea_id, coach) values (${pid}, ${iid}, ${coach}) returning id`)[0];
     const body = thought ? `${q}\n\n내 생각: ${thought}` : q;
     const m = (await tx`insert into lab.ai_messages (session_id, role, body, status) values (${sess.id}, 'child', ${body}, 'waiting') returning id`)[0];
-    await tx`insert into lab.ai_messages (session_id, role, body) values (${sess.id}, 'rule', ${ruleReply(q, thought, coach)})`;
+    await tx`insert into lab.ai_messages (session_id, role, body, reply_to) values (${sess.id}, 'rule', ${ruleReply(q, thought, coach)}, ${m.id})`;
     return { id: m.id, session_id: sess.id };
   },
   async "project.stop"(tx, a) {
@@ -449,7 +449,7 @@ const parent: Record<string, (tx: Tx, a: Any) => Promise<unknown>> = {
       await tx`update lab.ai_messages set status = 'visible', approved_at = now(), body = ${body} where id = ${id}`;
     } else {
       await tx`update lab.ai_messages set status = 'rejected' where id = ${id}`;
-      await tx`insert into lab.ai_messages (session_id, role, body) values (${m.session_id}, 'rule', ${str(a.note, 500) ?? "이 질문은 부모님이 직접 이야기해 주실 거야."})`;
+      await tx`insert into lab.ai_messages (session_id, role, body, reply_to) values (${m.session_id}, 'rule', ${str(a.note, 500) ?? "이 질문은 부모님이 직접 이야기해 주실 거야."}, ${prev?.id ?? null})`;
     }
     if (prev) await tx`update lab.ai_messages set status = 'visible' where id = ${prev.id}`;
     return { ok: true };
