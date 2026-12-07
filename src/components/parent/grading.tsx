@@ -142,6 +142,10 @@ function AiView({ out }: { out: Any }) {
       {list("반복된 오답 유형", out.wrong_patterns)}
       {list("지난주보다 나아진 행동", out.improved)}
       {out.focus_next && <p className="mt-2 rounded bg-amber-50 p-2"><b>다음 주 집중할 행동</b> {out.focus_next}</p>}
+      {Array.isArray(out.trend) && out.trend.length > 0 && <div className="mt-2 overflow-x-auto"><b>주별 추세</b>
+        <table className="mt-1 w-full text-sm"><thead><tr className="text-left text-slate-500"><th className="pr-2">주</th><th className="pr-2">스스로 시작</th><th className="pr-2">개입 없이 끝냄</th><th className="pr-2">정답률</th><th>메모</th></tr></thead>
+          <tbody>{out.trend.map((t: Any, i: number) => <tr key={i} className="border-t border-slate-100"><td className="pr-2">{t.week}</td><td className="pr-2">{t.self_start ?? "-"}</td><td className="pr-2">{t.independent ?? "-"}</td><td className="pr-2">{t.accuracy ?? "-"}</td><td>{t.note ?? ""}</td></tr>)}</tbody></table></div>}
+      {list("다음 달 집중할 것", out.next_month)}
       {out.coach && <div className="mt-2 rounded bg-white p-2 ring-1 ring-indigo-100"><b>확인하면 시윤이 화면에 반영돼요</b>
         {Object.entries(out.coach.first_steps ?? {}).map(([k, v]) => <p key={k} className="text-sm">· {SUBJECT_LABEL[k] ?? k} 첫 행동 → {String(v)}</p>)}
         {(out.coach.questions ?? []).map((q: string, i: number) => <p key={i} className="text-sm">· 주간 돌아보기 질문: {q}</p>)}

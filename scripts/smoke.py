@@ -63,4 +63,14 @@ check("exec.stats 묶음(exec·learn·stages)", "weeks" in e and all(k in w for 
 s, r = call("child", "exec.stats"); check("아이는 실행 통계 불가", s in (400, 403, 404), s)
 s, r = call("child", "plan.save", {"id": "00000000-0000-0000-0000-000000000000", "why_diff": "x", "next_action": "y"}); check("plan.save 없는 일정 거부", s != 200, s)
 
+# 남은 작업(다음 일 고르기·시작 시각·새 단원 먼저·월간 보고서)
+s, t = call("child", "today"); d = t.get("data", {})
+check("today에 picked·first_up", "picked" in d and isinstance(d.get("first_up"), list), list(d.keys()))
+s, r = call("child", "times.get"); check("아이 times.get", s == 200 and "next_week" in r.get("data", {}), str(r)[:200])
+s, r = call("child", "item.pick_next", {"id": "00000000-0000-0000-0000-000000000000"}); check("없는 일정 고르기 거부", s == 400, s)
+s, r = call("child", "item.event", {"id": "00000000-0000-0000-0000-000000000000", "kind": "pick_next"}); check("item.event로 pick_next 불가", s == 400, s)
+s, r = call("parent", "exec.stats"); w = (r.get("data") or {}).get("weeks", [])
+check("exec.stats 5단계", all("s5" in x["stages"] for x in w) and len(w) == 4, str(w[:1])[:200])
+s, r = call("parent", "ai.request", {"feature": "nope", "target": {}}); check("알 수 없는 AI 기능 거부", s == 400, s)
+
 print(f"\n{ok}개 통과, {fail}개 실패"); sys.exit(1 if fail else 0)

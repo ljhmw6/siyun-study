@@ -143,7 +143,22 @@ async function buildSchedule(from: string, to: string) {
     if (wd === 0 && !keep.some((k) => k.kind === "reflection")) rows.push({ date, kind: "reflection", title: "이번 주 돌아보기", minutes: 15, seq: seq++, source: "rule" });
     if (rows.length) { must(await d().from("schedule_items").insert(rows)); created += rows.length; }
   }
+  await applyStudyTimes(from, to);
   return { created };
+}
+
+// 아이가 정한 요일별 공부 시작 시각을 그 날 첫 공부(기초연산 포함) 일정의 start_time으로 넣는다
+export async function applyStudyTimes(from: string, to: string) {
+  const weeks = new Set<string>();
+  for (let x = from; x <= to; x = addDays(x, 1)) weeks.add(mondayOf(x));
+  const st = must(await d().from("study_times").select("week_start,weekday,start_time").in("week_start", [...weeks])) as any[];
+  if (!st.length) return;
+  const items = must(await d().from("schedule_items").select("id,date,seq,status").gte("date", from).lte("date", to).in("kind", ["study", "arith"]).order("seq")) as any[];
+  for (let x = from; x <= to; x = addDays(x, 1)) {
+    const t = st.find((r) => r.week_start === mondayOf(x) && r.weekday === weekday(x));
+    const first = items.find((i) => i.date === x);
+    if (t && first && first.status === "planned") must(await d().from("schedule_items").update({ start_time: t.start_time }).eq("id", first.id));
+  }
 }
 
 async function unitMetrics(unitId: string) {

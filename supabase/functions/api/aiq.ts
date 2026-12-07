@@ -4,7 +4,7 @@ import { addDays, db, HttpError, must, req } from "./shared.ts";
 type H = (b: any) => Promise<unknown>;
 const d = () => db();
 const now = () => new Date().toISOString();
-export const FEATURES = ["photo_assist", "essay_assist", "similar_gen", "weekly_report"];
+export const FEATURES = ["photo_assist", "essay_assist", "similar_gen", "weekly_report", "monthly_report"];
 
 async function signed(attemptIds: string[]) {
   if (!attemptIds.length) return [];
@@ -15,6 +15,24 @@ async function signed(attemptIds: string[]) {
     out.push({ attempt_id: p.attempt_id, url: s.data?.signedUrl ?? null });
   }
   return out;
+}
+
+// 기간 자료 묶음(주간·월간 보고서 공통)
+async function rangeData(start: string, end: string) {
+    const q = (tb: string, col: string, sel = "*") => d().from(tb).select(sel).gte(col, start).lte(col, end);
+    const [items, rl, el, ar, mood, ef, refl, checks, wl, props, notes, evs, plans] = await Promise.all([
+      q("schedule_items", "date", "id,date,kind,subject,title,status,start_time,started_at,completed_at,self_started,est_minutes,est_correct"),
+      q("routine_logs", "date"), q("english_logs", "date"), q("arith_sessions", "date", "date,level,total,correct,first_try_correct,seconds,completed"),
+      q("mood_logs", "date"), q("ef_observations", "date"),
+      d().from("reflections").select("*").eq("period", "weekly").gte("period_start", addDays(start, -7)).lte("period_start", end),
+      d().from("checkins").select("*").gte("created_at", start).lte("created_at", end + "T23:59:59"),
+      d().from("wrong_status_log").select("*, wrong_items(subject,question_id)").gte("at", start).lte("at", end + "T23:59:59"),
+      d().from("progress_proposals").select("*").gte("created_at", start).lte("created_at", end + "T23:59:59"),
+      q("daily_notes", "date"),
+      d().from("item_events").select("schedule_item_id,kind,by,at,data").gte("at", start).lte("at", end + "T23:59:59").order("at"),
+      d().from("action_plans").select("*").gte("created_at", start).lte("created_at", end + "T23:59:59"),
+    ]);
+    return { from: start, to: end, items: items.data, routine_logs: rl.data, english_logs: el.data, arith: ar.data, mood: mood.data, ef: ef.data, reflections: refl.data, checkins: checks.data, wrong_log: wl.data, progress_proposals: props.data, parent_daily_notes: notes.data, item_events: evs.data, action_plans: plans.data };
 }
 
 // 요청 하나를 처리하는 데 필요한 자료 묶음
@@ -43,21 +61,18 @@ async function jobData(r: any) {
     return { wrong: w, question: q, unit, concept, causes, first_answer: first?.answer ?? null, photos: first ? await signed([first.attempt_id]) : [], count: t.n ?? 2 };
   }
   if (r.feature === "weekly_report") {
-    const start = req(t.week_start, "week_start"), end = addDays(start, 6);
-    const q = (tb: string, col: string, sel = "*") => d().from(tb).select(sel).gte(col, start).lte(col, end);
-    const [items, rl, el, ar, mood, ef, refl, checks, wl, props, notes, evs, plans] = await Promise.all([
-      q("schedule_items", "date", "id,date,kind,subject,title,status,start_time,started_at,completed_at,self_started,est_minutes,est_correct"),
-      q("routine_logs", "date"), q("english_logs", "date"), q("arith_sessions", "date", "date,level,total,correct,first_try_correct,seconds,completed"),
-      q("mood_logs", "date"), q("ef_observations", "date"),
-      d().from("reflections").select("*").eq("period", "weekly").in("period_start", [start, addDays(start, -7)]),
-      d().from("checkins").select("*").gte("created_at", start).lte("created_at", end + "T23:59:59"),
-      d().from("wrong_status_log").select("*, wrong_items(subject,question_id)").gte("at", start).lte("at", end + "T23:59:59"),
-      d().from("progress_proposals").select("*").gte("created_at", start).lte("created_at", end + "T23:59:59"),
-      q("daily_notes", "date"),
-      d().from("item_events").select("schedule_item_id,kind,by,at,data").gte("at", start).lte("at", end + "T23:59:59").order("at"),
-      d().from("action_plans").select("*").gte("created_at", start).lte("created_at", end + "T23:59:59"),
-    ]);
-    return { week_start: start, week_end: end, items: items.data, routine_logs: rl.data, english_logs: el.data, arith: ar.data, mood: mood.data, ef: ef.data, reflections: refl.data, checkins: checks.data, wrong_log: wl.data, progress_proposals: props.data, parent_daily_notes: notes.data, item_events: evs.data, action_plans: plans.data };
+    const start = req(t.week_start, "week_start");
+    return { week_start: start, week_end: addDays(start, 6), ...(await rangeData(start, addDays(start, 6))) };
+  }
+  if (r.feature === "monthly_report") {
+    // 한 달(4~5주) 추세: 같은 자료 + 그 달에 승인된 주간 보고서
+    const m = String(req(t.month, "month"));
+    if (!/^\d{4}-\d{2}$/.test(m)) throw new HttpError(400, "month는 YYYY-MM 형식이에요");
+    const start = `${m}-01`;
+    const nm = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 1));
+    const end = addDays(nm.toISOString().slice(0, 10), -1);
+    const weekly = must(await d().from("ai_outputs").select("output,edited_output,target,created_at").eq("feature", "weekly_report").eq("status", "approved").gte("created_at", start).lte("created_at", addDays(end, 7) + "T23:59:59")) as any[];
+    return { month: m, month_start: start, month_end: end, ...(await rangeData(start, end)), weekly_reports: weekly.map((w) => ({ target: w.target, report: w.edited_output ?? w.output })) };
   }
   throw new HttpError(400, "알 수 없는 요청 종류예요");
 }
@@ -142,6 +157,7 @@ export const worker: Record<string, H> = {
   // output 형식: photo_assist/essay_assist {items:[{question_id?,number?,suggest_correct,confidence,reason,cause?}], causes?, summary}
   // similar_gen {questions:[{prompt,qtype,choices?,data?,difficulty,answer,explanation,intent,auto_gradable}]}
   // weekly_report {summary, learning_change, behavior_change, self_started[], unfinished[], needed_help[], wrong_patterns[], improved[], focus_next, mood_signals[], progress_check, suggestions[], coach:{first_steps:{subject:text}, questions[], focus}}
+  // monthly_report: weekly_report와 같은 칸(coach 제외) + trend[{week, self_start, independent, accuracy, note}] (주별 추세, 숫자는 자료에서 계산), next_month[] (다음 달 집중할 것)
   async submit(b) {
     const r = must(await d().from("ai_requests").select("*").eq("id", req(b.request_id, "request_id")).single()) as any;
     if (r.status !== "pending") throw new HttpError(409, "이미 처리된 요청이에요");

@@ -2,6 +2,7 @@
 import { addDays, CAUSES, CHILD_EVENTS, db, HttpError, mondayOf, must, req, seoulToday, weekday, WRONG_OPEN } from "./shared.ts";
 import { activeMinutes, afterGraded, applyRetryResult, assertChildCanSee, autoGrade, awardXp, coinNote, openWrong, Q_PUBLIC, selfStartOk, setWrongStatus, withImages } from "./domain.ts";
 import { makeSet } from "./arith.ts";
+import { applyStudyTimes } from "./progress.ts";
 
 type H = (b: any) => Promise<unknown>;
 const d = () => db();
@@ -51,6 +52,9 @@ export const child: Record<string, H> = {
       return { ...i, first_step: ss.find((x) => x.subject === i.subject)?.first_step ?? null, q_count: asg.find((a) => a.id === i.assignment_id)?.question_ids?.length ?? null, paused: lastPR?.kind === "pause", help_waiting: lastH?.kind === "help", last_plan: lp ? { id: lp.id, action: lp.next_action } : null };
     });
     await weeklyCoins(today);
+    // 다음 할 일: 오늘 아이가 고른 것(아직 안 끝난 것)
+    const picks = iids.length ? must(await d().from("item_events").select("schedule_item_id,at").in("schedule_item_id", iids).eq("kind", "pick_next").gte("at", `${today}T00:00:00+09:00`).order("at", { ascending: false })) as any[] : [];
+    const picked = picks.find((p) => items0.some((i) => i.id === p.schedule_item_id && i.status !== "done"))?.schedule_item_id ?? null;
     const arith = must(await d().from("arith_sessions").select("id,level,total,correct,completed").eq("date", today).order("created_at", { ascending: false }).limit(1)) as any[];
     const reviewDue = must(await d().from("wrong_items").select("id").eq("status", "resolved").lte("next_review_date", today)) as any[];
     const wrongOpen = must(await d().from("wrong_items").select("id,status").in("status", ["wrong_confirmed", "retry_waiting", "remedial_needed", "reviewing"])) as any[];
@@ -66,6 +70,7 @@ export const child: Record<string, H> = {
       mood, weeklyReflectionDone: !!weekly, weekStart, carried: late.length,
       review: (await reviewReady(today)).slice(0, 3),
       polish: (must(await d().from("polish_items").select("id").eq("status", "open")) as any[]).length,
+      picked, first_up: await firstUp(items0),
       xp: await xpTotal(),
     };
   },
@@ -126,6 +131,41 @@ export const child: Record<string, H> = {
       if (up.length && data.followed) got.push(["action_followed", await awardXp("action_followed", data.plan_id)]);
     }
     return { ok: true, coins: await coinNote(got) };
+  },
+
+  // 5단계: 남은 공부 중 다음에 할 것을 아이가 고른다(순서만 바뀌고 빼기는 못 함)
+  async "item.pick_next"(b) {
+    const today = seoulToday();
+    const it = must(await d().from("schedule_items").select("id,date,kind,status").eq("id", req(b.id, "id")).maybeSingle()) as any;
+    if (!it || it.status === "done" || it.date > today || it.date < addDays(today, -14) || !["study", "arith", "wrong_review"].includes(it.kind)) throw new HttpError(400, "이건 고를 수 없어");
+    must(await d().from("item_events").insert({ schedule_item_id: it.id, kind: "pick_next", by: "child" }));
+    return { ok: true, coins: await coinNote([["pick_next", await awardXp("pick_next", today)]]) };
+  },
+
+  // 주말(토·일)에 다음 주 요일별 공부 시작 시각을 아이가 정한다
+  async "times.get"() {
+    const today = seoulToday();
+    const mon = mondayOf(today), next = addDays(mon, 7);
+    const rows = must(await d().from("study_times").select("week_start,weekday,start_time").in("week_start", [mon, next])) as any[];
+    const pick = (w: string) => Object.fromEntries(rows.filter((r) => r.week_start === w).map((r) => [r.weekday, String(r.start_time).slice(0, 5)]));
+    return { this_week: mon, next_week: next, current: pick(mon), next: pick(next), can_edit: [6, 0].includes(weekday(today)) };
+  },
+  async "times.save"(b) {
+    const today = seoulToday();
+    if (![6, 0].includes(weekday(today))) throw new HttpError(400, "다음 주 시작 시각은 토요일이나 일요일에 정하자");
+    const next = addDays(mondayOf(today), 7);
+    const times = req(b.times, "times") as Record<string, string>;
+    const rows: any[] = [];
+    for (const [k, v] of Object.entries(times)) {
+      const wd = Number(k);
+      if (!Number.isInteger(wd) || wd < 0 || wd > 6) continue;
+      if (!v) { must(await d().from("study_times").delete().eq("week_start", next).eq("weekday", wd)); continue; }
+      if (!/^\d{2}:\d{2}$/.test(v) || v < "06:00" || v > "21:00") throw new HttpError(400, "시각은 06:00부터 21:00 사이로 정하자");
+      rows.push({ week_start: next, weekday: wd, start_time: v, updated_at: new Date().toISOString() });
+    }
+    if (rows.length) must(await d().from("study_times").upsert(rows, { onConflict: "week_start,weekday" }));
+    await applyStudyTimes(next, addDays(next, 6));
+    return { ok: true };
   },
 
   async "item.complete"(b) {
@@ -595,4 +635,17 @@ async function weeklyCoins(today: string) {
     const a = rate(addDays(mon, -7), addDays(mon, -1)), b = rate(mon, sun);
     if (a !== null && b !== null && b > a) await awardXp("better_week", ref, today);
   }
+}
+
+// 새 단원 첫날인데 같은 과목의 보완·안 끝난 오답이 남아 있으면 그것부터 하자고 알려 준다
+async function firstUp(items: any[]) {
+  const cand = items.filter((i) => i.kind === "study" && i.unit_id && i.status !== "done");
+  if (!cand.length) return [];
+  const prev = must(await d().from("schedule_items").select("id,unit_id,date").in("unit_id", [...new Set(cand.map((i) => i.unit_id))])) as any[];
+  const fresh = cand.filter((i) => !prev.some((p) => p.unit_id === i.unit_id && p.id !== i.id && p.date < i.date));
+  if (!fresh.length) return [];
+  const subs = [...new Set(fresh.map((i) => i.subject))];
+  const pol = must(await d().from("polish_items").select("subject").eq("status", "open").in("subject", subs)) as any[];
+  const wr = must(await d().from("wrong_items").select("subject").in("status", WRONG_OPEN).in("subject", subs)) as any[];
+  return fresh.map((i) => ({ item_id: i.id, subject: i.subject, title: i.title, polish: pol.filter((p) => p.subject === i.subject).length, wrong: wr.filter((w) => w.subject === i.subject).length })).filter((x) => x.polish + x.wrong > 0);
 }

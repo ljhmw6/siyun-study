@@ -458,7 +458,8 @@ export const parent: Record<string, H> = {
     const mon0 = mondayOf(today);
     const weeks = [3, 2, 1, 0].map((k) => addDays(mon0, -7 * k));
     const from = weeks[0];
-    const items = must(await d().from("schedule_items").select("id,date,kind,subject,title,status,start_time,started_at,completed_at,self_started,est_correct,est_minutes,assignment_id").gte("date", from).lte("date", today).in("kind", ["study", "arith"])) as any[];
+    const items = must(await d().from("schedule_items").select("id,date,kind,subject,title,status,start_time,started_at,completed_at,self_started,est_correct,est_minutes,assignment_id,seq").gte("date", from).lte("date", today).in("kind", ["study", "arith"]).order("seq")) as any[];
+    const stimes = must(await d().from("study_times").select("week_start,weekday").gte("week_start", from)) as any[];
     const ids = items.map((i) => i.id);
     const evs = ids.length ? must(await d().from("item_events").select("schedule_item_id,kind,by,data,at").in("schedule_item_id", ids)) as any[] : [];
     const aids = [...new Set(items.map((i) => i.assignment_id).filter(Boolean))];
@@ -516,6 +517,12 @@ export const parent: Record<string, H> = {
       const cd: Record<string, Record<string, number>> = {};
       for (const c of wc) { cd[c.by] ??= {}; cd[c.by][c.cause] = (cd[c.by][c.cause] ?? 0) + 1; }
       const rw = rl.filter((r) => r.date >= w && r.date <= end && r.parent_confirmed && r.confirm_kind);
+      // 5단계: 남은 공부가 2개 이상인 날 중 다음 할 일을 스스로 고른 날, 내가 정한 시각에 시작한 날
+      const days = [...new Set(its.map((i) => i.date))];
+      const multi = days.filter((dt) => its.filter((i) => i.date === dt).length >= 2);
+      const pickDays = multi.filter((dt) => its.some((i) => i.date === dt && ev(i).some((e) => e.kind === "pick_next")));
+      const setDays = days.filter((dt) => dt < today && stimes.some((t) => t.week_start === w && t.weekday === new Date(dt + "T00:00:00Z").getUTCDay()));
+      const keptDays = setDays.filter((dt) => { const f = its.find((i) => i.date === dt); return f && f.started_at && selfStartOk(f); });
       return {
         week: w, current: w === mon0,
         exec: {
@@ -531,6 +538,7 @@ export const parent: Record<string, H> = {
           s2: { v: pct(started.filter((i) => selfStartOk(i)).length, its.length), n: its.length },
           s3: { v: pct(pausedBack.length, paused.length), n: paused.length },
           s4: { v: pct(checked.length, submitItems.length), n: submitItems.length, agree: pct(pairs.filter((p) => p.child === p.parent).length, pairs.length), pairs: pairs.length },
+          s5: { v: pct(pickDays.length, multi.length), n: multi.length, kept: pct(keptDays.length, setDays.length), kept_n: setDays.length },
         },
         learn: {
           accuracy: { v: pct(ok.length, fa.length), n: fa.length },
