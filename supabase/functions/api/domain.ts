@@ -137,3 +137,59 @@ export function assertChildCanSee(q: any) {
 
 // 아이에게 보여도 되는 문제 필드만
 export const Q_PUBLIC = "id,subject,unit_id,stage,qtype,skill,prompt,choices,data,origin,material_id,page,number,difficulty,review_status";
+
+// ---------- 실행 기록 도우미 ----------
+// 한국 시각 "HH:MM"
+export function kstHM(ts: string): string {
+  return new Date(new Date(ts).getTime() + 9 * 3600_000).toISOString().slice(11, 16);
+}
+export function kstDate(ts: string): string {
+  return new Date(new Date(ts).getTime() + 9 * 3600_000).toISOString().slice(0, 10);
+}
+// 시작 지연(분): 실제 시작 − 계획 시각. 계획 시각이 없으면 null
+export function startDelay(it: { date: string; start_time?: string | null; started_at?: string | null }): number | null {
+  if (!it.start_time || !it.started_at) return null;
+  const plan = new Date(`${it.date}T${String(it.start_time).slice(0, 5)}:00+09:00`).getTime();
+  return Math.round((new Date(it.started_at).getTime() - plan) / 60000);
+}
+// 실제 걸린 시간(분): 시작~끝에서 멈춘 시간을 뺀다
+export function activeMinutes(it: { started_at?: string | null; completed_at?: string | null }, evs: { kind: string; at: string }[]): number | null {
+  if (!it.started_at || !it.completed_at) return null;
+  let ms = new Date(it.completed_at).getTime() - new Date(it.started_at).getTime();
+  let pausedAt: number | null = null;
+  for (const e of [...evs].sort((a, b) => a.at.localeCompare(b.at))) {
+    if (e.kind === "pause" && pausedAt === null) pausedAt = new Date(e.at).getTime();
+    if (e.kind === "resume" && pausedAt !== null) { ms -= new Date(e.at).getTime() - pausedAt; pausedAt = null; }
+  }
+  return Math.max(1, Math.round(ms / 60000));
+}
+
+// 스스로 시작: 재촉 없이, 그날 안에, 계획 시각 15분 안에 시작(계획 시각이 없으면 그날 안이면 됨)
+export function selfStartOk(it: { date: string; start_time?: string | null; started_at?: string | null; self_started?: boolean | null }) {
+  if (!it.self_started || !it.started_at) return false;
+  if (kstDate(it.started_at) !== it.date) return false;
+  const dl = startDelay(it);
+  return dl === null || dl <= 15;
+}
+
+// 채점이 끝났을 때: 제출 전 확인에서 고친 답이 있다고 했고 맞힌 문제가 있으면 '스스로 찾은 실수'
+export async function afterGraded(attemptId: string) {
+  const d = db();
+  const att = must(await d.from("attempts").select("id,assignment_id,kind").eq("id", attemptId).single()) as any;
+  if (att.kind !== "first" || !att.assignment_id) return;
+  const items = must(await d.from("schedule_items").select("id,date").eq("assignment_id", att.assignment_id)) as any[];
+  if (!items.length) return;
+  const sc = must(await d.from("item_events").select("data").in("schedule_item_id", items.map((i) => i.id)).eq("kind", "self_check").order("at", { ascending: false }).limit(1)) as any[];
+  const fixed = sc[0]?.data?.fixed;
+  if (!fixed || fixed === "없어") return;
+  const ok = must(await d.from("attempt_answers").select("id").eq("attempt_id", attemptId).eq("final_correct", true).limit(1)) as any[];
+  if (ok.length) await awardXp("self_found", attemptId, items[0].date);
+}
+
+// 코인 이유를 아이에게 함께 보여 주기 위한 이름
+export async function coinNote(list: [string, number][]) {
+  const got = list.filter(([, x]) => x > 0);
+  if (!got.length) return [];
+  const rules = must(await db().from("xp_rules").select("code,label").in("code", got.map(([c]) => c))) as any[];
+  return got.map(([c, x]) => ({ label: rules.find((r) => r.code === c)?.label ?? c, xp: x }));
+}

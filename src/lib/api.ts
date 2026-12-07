@@ -66,3 +66,18 @@ export const SUBJECT_TONE: Record<string, { bar: string; bg: string; text: strin
 export const ITEM_STATUS: Record<string, string> = { planned: "예정", in_progress: "하는 중", done: "끝", skipped: "건너뜀" };
 export const STAGE_LABEL: Record<string, string> = { diagnostic: "진단", prereq: "선수", concept_check: "개념 확인", basic: "기본", applied: "응용", advanced: "심화", top: "최상위", descriptive: "서술형", unit_eval: "단원 평가", review: "복습", remedial: "보충", similar: "유사" };
 export const QTYPE_LABEL: Record<string, string> = { mc: "객관식", short: "단답", choice: "고르기", sentence: "문장", essay: "서술", data: "자료 해석", steps: "단계", classify: "분류", paper: "교재(종이)" };
+
+// 맞았지만 보완: 부모가 고르는 이유와 아이 화면 문구
+export const POLISH_REASONS: [string, string, string][] = [
+  ["no_basis", "근거 없음", "왜 그런지 이유를 더 써 줘"],
+  ["no_condition", "조건 확인 없음", "문제 조건을 어떻게 썼는지 적어 줘"],
+  ["no_verify", "검산 없음", "답이 맞는지 확인한 방법을 적어 줘"],
+  ["format", "답 형식", "단위나 답 쓰는 형식을 고쳐서 다시 써 줘"],
+];
+// 채점 뒤 돌아보기 보기
+export const WHY_DIFF = ["예상이 맞았어", "조건을 놓쳤어", "검토를 안 했어", "개념이 헷갈렸어", "생각보다 어려웠어", "생각보다 쉬웠어"];
+export const NEXT_ACTIONS = ["문제 조건에 밑줄 긋기", "내기 전에 한 번 더 풀기", "단위 확인하기", "모르면 바로 도움 요청하기"];
+// 코인을 받을 때 이유를 같이 보여 준다: "스스로 시작 +3"
+export function coinText(coins?: { label: string; xp: number }[]): string | null {
+  return coins?.length ? coins.map((c) => `${c.label} +${c.xp}`).join(" · ") : null;
+}

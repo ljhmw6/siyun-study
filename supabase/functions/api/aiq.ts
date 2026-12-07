@@ -45,7 +45,7 @@ async function jobData(r: any) {
   if (r.feature === "weekly_report") {
     const start = req(t.week_start, "week_start"), end = addDays(start, 6);
     const q = (tb: string, col: string, sel = "*") => d().from(tb).select(sel).gte(col, start).lte(col, end);
-    const [items, rl, el, ar, mood, ef, refl, checks, wl, props, notes, evs] = await Promise.all([
+    const [items, rl, el, ar, mood, ef, refl, checks, wl, props, notes, evs, plans] = await Promise.all([
       q("schedule_items", "date", "id,date,kind,subject,title,status,start_time,started_at,completed_at,self_started,est_minutes,est_correct"),
       q("routine_logs", "date"), q("english_logs", "date"), q("arith_sessions", "date", "date,level,total,correct,first_try_correct,seconds,completed"),
       q("mood_logs", "date"), q("ef_observations", "date"),
@@ -55,8 +55,9 @@ async function jobData(r: any) {
       d().from("progress_proposals").select("*").gte("created_at", start).lte("created_at", end + "T23:59:59"),
       q("daily_notes", "date"),
       d().from("item_events").select("schedule_item_id,kind,by,at,data").gte("at", start).lte("at", end + "T23:59:59").order("at"),
+      d().from("action_plans").select("*").gte("created_at", start).lte("created_at", end + "T23:59:59"),
     ]);
-    return { week_start: start, week_end: end, items: items.data, routine_logs: rl.data, english_logs: el.data, arith: ar.data, mood: mood.data, ef: ef.data, reflections: refl.data, checkins: checks.data, wrong_log: wl.data, progress_proposals: props.data, parent_daily_notes: notes.data, item_events: evs.data };
+    return { week_start: start, week_end: end, items: items.data, routine_logs: rl.data, english_logs: el.data, arith: ar.data, mood: mood.data, ef: ef.data, reflections: refl.data, checkins: checks.data, wrong_log: wl.data, progress_proposals: props.data, parent_daily_notes: notes.data, item_events: evs.data, action_plans: plans.data };
   }
   throw new HttpError(400, "알 수 없는 요청 종류예요");
 }
@@ -103,6 +104,15 @@ export const parentAi: Record<string, H> = {
         must(await d().from("questions").update({ review_status: "rejected" }).in("id", all));
       }
     }
+    if (o.feature === "weekly_report" && status === "approved") {
+      // AI 코치 문구: 부모가 승인한 보고서의 첫 행동 문구·돌아보기 질문·다음 주 집중 행동을 아이 화면에 반영
+      const coach = (b.edited_output ?? o.output)?.coach;
+      if (coach) {
+        for (const [subj, text] of Object.entries(coach.first_steps ?? {})) if (typeof text === "string" && text.trim()) must(await d().from("subject_settings").update({ first_step: text.trim().slice(0, 200) }).eq("subject", subj));
+        const qs = Array.isArray(coach.questions) ? coach.questions.map((x: unknown) => String(x).slice(0, 200)).slice(0, 3) : [];
+        must(await d().from("app_settings").upsert({ key: "coach", value: { week_start: o.target?.week_start ?? null, questions: qs, focus: coach.focus ? String(coach.focus).slice(0, 200) : null }, updated_at: now() }));
+      }
+    }
     if (o.feature === "essay_assist" || o.feature === "photo_assist") {
       // AI가 고른 오답 원인은 부모가 승인했을 때만 기록(부모 판단과 별도 칸)
       if (status === "approved") for (const c of (b.edited_output ?? o.output)?.causes ?? []) {
@@ -131,7 +141,7 @@ export const worker: Record<string, H> = {
   },
   // output 형식: photo_assist/essay_assist {items:[{question_id?,number?,suggest_correct,confidence,reason,cause?}], causes?, summary}
   // similar_gen {questions:[{prompt,qtype,choices?,data?,difficulty,answer,explanation,intent,auto_gradable}]}
-  // weekly_report {summary, highlights[], concerns[], mood_signals[], progress_check, suggestions[]}
+  // weekly_report {summary, learning_change, behavior_change, self_started[], unfinished[], needed_help[], wrong_patterns[], improved[], focus_next, mood_signals[], progress_check, suggestions[], coach:{first_steps:{subject:text}, questions[], focus}}
   async submit(b) {
     const r = must(await d().from("ai_requests").select("*").eq("id", req(b.request_id, "request_id")).single()) as any;
     if (r.status !== "pending") throw new HttpError(409, "이미 처리된 요청이에요");
