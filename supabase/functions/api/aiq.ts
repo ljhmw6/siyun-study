@@ -45,7 +45,7 @@ async function jobData(r: any) {
   if (r.feature === "weekly_report") {
     const start = req(t.week_start, "week_start"), end = addDays(start, 6);
     const q = (tb: string, col: string, sel = "*") => d().from(tb).select(sel).gte(col, start).lte(col, end);
-    const [items, rl, el, ar, mood, ef, refl, checks, wl, props] = await Promise.all([
+    const [items, rl, el, ar, mood, ef, refl, checks, wl, props, notes] = await Promise.all([
       q("schedule_items", "date", "date,kind,subject,title,status,started_at,completed_at,start_time"),
       q("routine_logs", "date"), q("english_logs", "date"), q("arith_sessions", "date", "date,level,total,correct,first_try_correct,seconds,completed"),
       q("mood_logs", "date"), q("ef_observations", "date"),
@@ -53,8 +53,9 @@ async function jobData(r: any) {
       d().from("checkins").select("*").gte("created_at", start).lte("created_at", end + "T23:59:59"),
       d().from("wrong_status_log").select("*, wrong_items(subject,question_id)").gte("at", start).lte("at", end + "T23:59:59"),
       d().from("progress_proposals").select("*").gte("created_at", start).lte("created_at", end + "T23:59:59"),
+      q("daily_notes", "date"),
     ]);
-    return { week_start: start, week_end: end, items: items.data, routine_logs: rl.data, english_logs: el.data, arith: ar.data, mood: mood.data, ef: ef.data, reflections: refl.data, checkins: checks.data, wrong_log: wl.data, progress_proposals: props.data };
+    return { week_start: start, week_end: end, items: items.data, routine_logs: rl.data, english_logs: el.data, arith: ar.data, mood: mood.data, ef: ef.data, reflections: refl.data, checkins: checks.data, wrong_log: wl.data, progress_proposals: props.data, parent_daily_notes: notes.data };
   }
   throw new HttpError(400, "알 수 없는 요청 종류예요");
 }
