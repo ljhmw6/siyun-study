@@ -193,6 +193,7 @@ function Exec({ x }: { x: Any }) {
         ["2. 직접 착수", (w) => cell(w.stages.s2), "재촉 없이 15분 안에 시작 ÷ 전체 과제"],
         ["3. 진행 중 점검", (w) => cell(w.stages.s3), "멈춘 뒤 재촉 없이 다시 이어간 비율"],
         ["4. 결과 점검", (w) => <>{cell(w.stages.s4)}<p className="text-xs text-slate-500">원인 일치 {w.stages.s4.pairs >= 5 ? `${w.stages.s4.agree}%` : `부족(${w.stages.s4.pairs})`}</p></>, "제출 전 확인을 한 과제 ÷ 제출 과제"],
+        ["5. 다음 일 선택", (w) => <>{cell(w.stages.s5 ?? { v: null, n: 0 })}<p className="text-xs text-slate-500">정한 시각 지킴 {w.stages.s5?.kept_n >= 3 ? `${w.stages.s5.kept}%` : `부족(${w.stages.s5?.kept_n ?? 0})`}</p></>, "공부가 2개 이상인 날 중 다음 할 일을 스스로 고른 날"],
       ]} />
       <H>학습 수행</H>
       <Table rows={[

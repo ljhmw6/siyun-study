@@ -98,6 +98,8 @@ function Today({ k, t, api, reload, setOpen, setTab, say }: Any) {
   const dayStr = new Date(t.date + "T00:00:00").toLocaleDateString("ko-KR", { month: "long", day: "numeric", weekday: "long" });
   async function toggle(op: string, field: string, id: string, done: boolean) { await api(op, { [field]: id, done }); reload(); }
   const study = t.items.filter((i: Any) => i.kind !== "english");
+  const pickable = study.filter((i: Any) => i.status === "planned" && PICK_KINDS.includes(i.kind)).length;
+  const ordered = t.picked ? [...study.filter((i: Any) => i.id === t.picked), ...study.filter((i: Any) => i.id !== t.picked)] : study;
   const total = study.length + t.routines.length + t.english.length;
   const doneN = study.filter((i: Any) => i.status === "done").length + t.routines.filter((r: Any) => r.done).length + t.english.filter((e: Any) => e.done).length;
   const hour = new Date().getHours();
@@ -139,7 +141,9 @@ function Today({ k, t, api, reload, setOpen, setTab, say }: Any) {
         {t.carried > 0 && <p className="rounded-2xl bg-amber-50 px-4 py-3 text-base font-semibold text-amber-800 ring-1 ring-amber-100">{t.weekday === 0 ? `오늘은 일요일! 이번 주에 밀린 거 ${t.carried}개 끝내는 날이야 💪` : `전에 못 한 거 ${t.carried}개가 같이 있어. 먼저 끝내 보자!`}</p>}
         {(t.review ?? []).map((r: Any) => <ReviewCard key={r.id} r={r} api={api} reload={reload} say={say} />)}
         {t.polish > 0 && <button onClick={() => setTab("wrong")} className="rounded-2xl bg-sky-50 px-4 py-3 text-left text-base font-semibold text-sky-800 ring-1 ring-sky-100">✍️ 맞았지만 조금 더 채우면 좋은 답이 {t.polish}개 있어. 오답 탭에서 보완하자</button>}
-        {study.map((i: Any) => <Item key={i.id} i={i} api={api} reload={reload} setOpen={setOpen} setTab={setTab} say={say} />)}
+        {(t.first_up ?? []).map((f: Any) => <button key={f.item_id} onClick={() => setTab("wrong")} className="rounded-2xl bg-rose-50 px-4 py-3 text-left text-base font-semibold text-rose-800 ring-1 ring-rose-100">🧹 &lsquo;{f.title}&rsquo;는 새 단원이야. 들어가기 전에 {SUBJECT_LABEL[f.subject] ?? ""} {[f.wrong ? `오답 ${f.wrong}개` : "", f.polish ? `보완 ${f.polish}개` : ""].filter(Boolean).join(", ")}부터 끝내자</button>)}
+        {pickable >= 2 && !t.picked && <p className="px-1 text-sm text-slate-500">👉 남은 것 중에 다음에 뭘 할지 네가 골라도 돼. 순서만 바뀌고 빠지는 건 없어.</p>}
+        {ordered.map((i: Any) => <Item key={i.id} i={i} api={api} reload={reload} setOpen={setOpen} setTab={setTab} say={say} picked={t.picked === i.id} canPick={pickable >= 2 && t.picked !== i.id && i.status === "planned" && PICK_KINDS.includes(i.kind)} />)}
         {!study.length && <Empty icon="📅">오늘 공부 일정이 아직 없어. 부모님께 만들어 달라고 하자.</Empty>}
       </div>
       </section>
@@ -156,6 +160,7 @@ function Today({ k, t, api, reload, setOpen, setTab, say }: Any) {
       </>)}
       </section>
       <section className="lg:col-start-2 lg:row-start-3">
+      {(t.weekday === 6 || t.weekday === 0) && <StudyTimes api={api} say={say} />}
       <MoodEnd t={t} api={api} reload={reload} say={say} />
       </section>
       </div>
@@ -204,7 +209,29 @@ function MoodEnd({ t, api, reload, say }: Any) {
   );
 }
 
-function Item({ i, api, reload, setOpen, setTab, say }: Any) {
+const PICK_KINDS = ["study", "arith", "wrong_review"];
+const WD = ["일", "월", "화", "수", "목", "금", "토"];
+// 주말: 다음 주 요일별 공부 시작 시각을 내가 정한다
+function StudyTimes({ api, say }: Any) {
+  const [d, setD] = useState<Any>(null);
+  const [v, setV] = useState<Record<string, string>>({});
+  const [edit, setEdit] = useState(false);
+  useEffect(() => { api("times.get").then((r: Any) => { setD(r); setV(r.next ?? {}); }).catch(() => {}); }, [api]);
+  if (!d || !d.can_edit) return null;
+  const has = Object.keys(d.next ?? {}).length > 0;
+  const order = [1, 2, 3, 4, 5, 6, 0];
+  if (has && !edit) return <Card className="mt-6 flex flex-wrap items-center gap-3"><span className="text-2xl">⏰</span><span className="flex-1"><b>다음 주 공부 시작 시각을 정했어</b><span className="block text-sm text-slate-500">{order.filter((w) => d.next[w]).map((w) => `${WD[w]} ${d.next[w]}`).join(" · ")}</span></span><Btn kind="ghost" onClick={() => setEdit(true)}>바꾸기</Btn></Card>;
+  return (
+    <Card className="mt-6">
+      <p className="text-lg font-bold">⏰ 다음 주에 공부를 몇 시에 시작할래?</p>
+      <p className="mb-3 text-sm text-slate-500">요일마다 네가 정해. 정한 시각에 스스로 시작하면 코인이 있어. 비워 두면 그날은 정하지 않은 거야.</p>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{order.map((w) => <label key={w} className="flex items-center gap-2 rounded-2xl bg-slate-50 px-3 py-2"><b className="w-6">{WD[w]}</b><input type="time" step={600} min="06:00" max="21:00" className="min-w-0 flex-1 bg-transparent text-lg" value={v[w] ?? ""} onChange={(e) => setV({ ...v, [w]: e.target.value })} /></label>)}</div>
+      <div className="mt-3 flex gap-2"><Btn onClick={async () => { try { const times: Record<string, string> = {}; for (const w of order) times[w] = v[w] ?? ""; await api("times.save", { times }); const r = await api("times.get"); setD(r); setEdit(false); say("다음 주 시작 시각을 정했어"); } catch (e) { say((e as Error).message); } }}>정하기</Btn>{has && <Btn kind="ghost" onClick={() => setEdit(false)}>그대로 둘래</Btn>}</div>
+    </Card>
+  );
+}
+
+function Item({ i, api, reload, setOpen, setTab, say, picked, canPick }: Any) {
   const done = i.status === "done";
   async function start() {
     if (i.status === "planned") { const r = await api("item.start", { id: i.id }); const c = coinText(r?.coins); if (c) say(c); }
@@ -223,10 +250,11 @@ function Item({ i, api, reload, setOpen, setTab, say }: Any) {
         <div className="min-w-0 flex-1">
           <p className={`text-lg font-bold ${done ? "text-slate-500" : ""}`}>{i.title}</p>
           {i.detail && <p className="text-slate-600">{i.detail}</p>}
-          <div className="mt-1 flex flex-wrap gap-1.5">{i.subject && <Pill tone="none" className={`${tone.bg} ${tone.text}`}>{SUBJECT_LABEL[i.subject]}</Pill>}{i.minutes && <Pill>⏱ 약 {i.minutes}분</Pill>}{i.carried && <Pill tone="rose">밀린 거 · {Number(i.date.slice(5, 7))}/{Number(i.date.slice(8))}</Pill>}{i.status === "in_progress" && <Pill tone="amber">{i.paused ? "잠깐 멈춤" : "하는 중"}</Pill>}{i.help_waiting && <Pill tone="rose">🙋 도움 기다리는 중</Pill>}</div>
+          <div className="mt-1 flex flex-wrap gap-1.5">{i.subject && <Pill tone="none" className={`${tone.bg} ${tone.text}`}>{SUBJECT_LABEL[i.subject]}</Pill>}{i.minutes && <Pill>⏱ 약 {i.minutes}분</Pill>}{i.carried && <Pill tone="rose">밀린 거 · {Number(i.date.slice(5, 7))}/{Number(i.date.slice(8))}</Pill>}{i.status === "in_progress" && <Pill tone="amber">{i.paused ? "잠깐 멈춤" : "하는 중"}</Pill>}{i.help_waiting && <Pill tone="rose">🙋 도움 기다리는 중</Pill>}{!done && i.start_time && <Pill tone="none" className="bg-indigo-50 text-indigo-700">⏰ {i.start_time.slice(0, 5)} 시작</Pill>}{picked && !done && <Pill tone="none" className="bg-violet-100 text-violet-700">👉 내가 고른 다음 거</Pill>}</div>
           {!done && i.first_step && <p className="mt-1.5 text-sm text-slate-500">👣 첫 행동: {i.first_step}</p>}
           {!done && i.last_plan && <p className="mt-0.5 text-sm text-indigo-600">🎯 지난번에 정한 것: {i.last_plan.action}</p>}
         </div>
+        {canPick && <Btn kind="ghost" onClick={async () => { const r = await api("item.pick_next", { id: i.id }); const c = coinText(r?.coins); say(c ? `다음엔 이거! · ${c}` : "다음엔 이거!"); reload(); }}>다음에 이거</Btn>}
         {done ? <span className="rounded-full bg-emerald-500 px-4 py-2 text-lg font-bold text-white">끝! ✓</span> : <Btn size="lg" onClick={start}>{i.status === "in_progress" ? "이어서 ▶" : "시작 ▶"}</Btn>}
         {!done && i.kind !== "study" && i.kind !== "arith" && i.kind !== "wrong_review" && i.kind !== "reflection" && <Btn kind="sub" onClick={async () => { const r = await api("item.complete", { id: i.id }); const c = coinText(r?.coins); if (c) say(c); reload(); }}>했어</Btn>}
       </div>
