@@ -118,15 +118,22 @@ export const parent: Record<string, H> = {
   // ---------- 확인(루틴·영어) ----------
   async "day.view"(b) {
     const date = b.date ?? seoulToday();
-    const [r, rl, e, el, it, ef] = await Promise.all([
+    const [r, rl, e, el, it, ef, dn] = await Promise.all([
       d().from("routines").select("*").eq("active", true).order("seq"),
       d().from("routine_logs").select("*").eq("date", date),
       d().from("english_activities").select("*").eq("active", true).order("seq"),
       d().from("english_logs").select("*").eq("date", date),
       d().from("schedule_items").select("*").eq("date", date).order("seq"),
       d().from("ef_observations").select("*").eq("date", date).order("created_at"),
+      d().from("daily_notes").select("*").eq("date", date).maybeSingle(),
     ]);
-    return { date, routines: r.data, routineLogs: rl.data, english: e.data, englishLogs: el.data, items: it.data, ef: ef.data };
+    return { date, routines: r.data, routineLogs: rl.data, english: e.data, englishLogs: el.data, items: it.data, ef: ef.data, note: dn.data ?? null };
+  },
+  // 부모의 하루 행동 기록(아이 화면에는 보내지 않음)
+  async "day.note.save"(b) {
+    const cut = (x: unknown, n: number) => (x == null || String(x).trim() === "" ? null : String(x).slice(0, n));
+    const tags = Array.isArray(b.tags) ? b.tags.map((t: unknown) => String(t).slice(0, 40)).slice(0, 30) : [];
+    return must(await d().from("daily_notes").upsert({ date: req(b.date, "date"), tags, good: cut(b.good, 2000), hard: cut(b.hard, 2000), note: cut(b.note, 4000), updated_at: now() }).select("*").single());
   },
   async "routine.confirm"(b) {
     must(await d().from("routine_logs").upsert({ routine_id: req(b.routine_id, "routine_id"), date: b.date ?? seoulToday(), parent_confirmed: !!b.confirmed, ...(b.done !== undefined ? { done: !!b.done } : {}) }, { onConflict: "routine_id,date" }));

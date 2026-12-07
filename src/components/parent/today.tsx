@@ -96,6 +96,31 @@ const DOMAINS: [string, string][] = [["initiation", "시작하기"], ["planning"
 const LEVELS = ["", "스스로 시작하고 완료", "한 번 알림 후 실행", "한 번 지시 후 실행", "반복 재촉 후 실행", "부모의 직접 도움 필요", "미완료"];
 const INTERV: [string, string][] = [["none", "없음"], ["reminder", "알림"], ["instruction", "지시"], ["repeated", "반복 재촉"], ["direct_help", "직접 도움"]];
 
+// 부모의 하루 행동 기록: 빠른 선택 + 짧은 글. 시윤이에게는 보이지 않고, 주간 보고서 AI 분석에 함께 쓰인다
+const NOTE_TAGS: [string, string[]][] = [
+  ["시작·집중", ["스스로 시작함", "시작을 미룸", "집중을 오래 유지함", "자주 딴짓함", "중간에 자리를 뜸"]],
+  ["마무리·태도", ["끝까지 마무리함", "포기하려 함", "도움을 스스로 요청함", "검토를 스스로 함", "서두르다 실수함"]],
+  ["마음·컨디션", ["기분 좋아 보임", "짜증·속상함을 보임", "피곤해 보임", "칭찬에 반응이 좋음", "잔소리에 예민함"]],
+];
+function DayNote({ date, note, api, say, reload }: P & { date: string; note: Any; reload: () => void }) {
+  const [f, setF] = useState({ tags: (note?.tags ?? []) as string[], good: note?.good ?? "", hard: note?.hard ?? "", note: note?.note ?? "" });
+  const [busy, setBusy] = useState(false);
+  const toggle = (t: string) => setF({ ...f, tags: f.tags.includes(t) ? f.tags.filter((x) => x !== t) : [...f.tags, t] });
+  return (
+    <Card className="mt-3">
+      <h3 className="text-lg font-bold">📝 오늘 시윤이 행동 기록</h3>
+      <p className="mb-3 text-sm text-slate-500">본 것만 골라 주고 짧게 적어 주세요. 시윤이에게는 보이지 않고, 주간 보고서를 만들 때 AI가 함께 참고해요.{note?.updated_at ? ` · 마지막 저장 ${new Date(note.updated_at).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}` : ""}</p>
+      {NOTE_TAGS.map(([g, ts]) => <div key={g} className="mb-2"><p className="mb-1 text-sm font-semibold text-slate-600">{g}</p><div className="flex flex-wrap gap-1.5">{ts.map((t) => <button key={t} onClick={() => toggle(t)} className={`min-h-10 rounded-full px-3 text-sm font-semibold ${f.tags.includes(t) ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}>{t}</button>)}</div></div>)}
+      <div className="mt-2 grid gap-2 md:grid-cols-2">
+        <Field label="잘한 점·좋았던 장면"><textarea rows={3} className={inputCls} value={f.good} onChange={(e) => setF({ ...f, good: e.target.value })} placeholder="예: 수학 사진을 말하기 전에 스스로 올림" /></Field>
+        <Field label="어려웠던 점·걱정되는 장면"><textarea rows={3} className={inputCls} value={f.hard} onChange={(e) => setF({ ...f, hard: e.target.value })} placeholder="예: 사회 시작 전에 20분 넘게 미룸" /></Field>
+      </div>
+      <Field label="그 밖에 (상황·맥락)"><textarea rows={2} className={inputCls} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="예: 학원 늦게 끝나서 피곤했음" /></Field>
+      <Btn disabled={busy} onClick={async () => { setBusy(true); try { await api("day.note.save", { date, ...f }); say("행동 기록을 저장했어요"); reload(); } catch (e: Any) { say(e.message); } finally { setBusy(false); } }}>저장</Btn>
+    </Card>
+  );
+}
+
 export function DayCheck({ api, say }: P) {
   const [date, setDate] = useState(new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10));
   const [v, setV] = useState<Any>(null);
@@ -114,6 +139,7 @@ export function DayCheck({ api, say }: P) {
         {v.english.filter((a: Any) => !a.days || a.days.includes(new Date(date + "T00:00:00").getDay())).map((a: Any) => { const l = elog(a.id); return <Card key={a.id} className="flex items-center gap-2"><span className="flex-1"><b>🇬🇧 {a.name}</b> <Pill tone={l?.done ? "green" : "slate"}>{l?.done ? "했어요" : "아직"}</Pill></span><Btn kind={l?.parent_confirmed ? "main" : "sub"} onClick={async () => { await api("english.confirm", { activity_id: a.id, date, confirmed: !l?.parent_confirmed }); load(); }}>{l?.parent_confirmed ? "확인함" : "확인"}</Btn></Card>; })}
         {v.items.filter((i: Any) => i.kind !== "english").map((i: Any) => <Card key={i.id} className="flex items-center gap-2"><span className="flex-1"><b>{i.title}</b> <Pill tone={i.status === "done" ? "green" : "slate"}>{ITEM_STATUS[i.status] ?? STATUS_LABEL[i.status]}</Pill></span><Btn kind="ghost" onClick={() => setEf({ date, schedule_item_id: i.id, domain: "initiation", planned_start: i.start_time?.slice(0, 5), actual_start: i.started_at ? new Date(i.started_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Seoul" }) : "", completed_time: i.completed_at ? new Date(i.completed_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Seoul" }) : "" })}>관찰 기록</Btn></Card>)}
       </div>
+      <DayNote key={date} date={date} note={v.note} api={api} say={say} reload={load} />
       {v.ef.length > 0 && <p className="mt-2 text-slate-600">이 날 관찰 기록 {v.ef.length}건 · {v.ef.map((e: Any) => `${DOMAINS.find((d) => d[0] === e.domain)?.[1]} ${e.level ?? "-"}`).join(", ")}</p>}
       {ef && (
         <div className={overlayCls}><div className={sheetCls + " max-w-xl"}>
