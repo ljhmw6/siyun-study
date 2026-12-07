@@ -2,7 +2,7 @@
 import { answerText } from "./content";
 import { useCallback, useEffect, useState } from "react";
 import { Btn, Card, inputCls, Pill } from "../ui";
-import { CAUSE_LABEL, STATUS_LABEL, SUBJECT_LABEL } from "@/lib/api";
+import { CAUSE_LABEL, POLISH_REASONS, STATUS_LABEL, SUBJECT_LABEL } from "@/lib/api";
 
 type Any = any;
 type P = { api: (op: string, a?: Any) => Promise<Any>; say: (m: string) => void };
@@ -19,6 +19,7 @@ export function WrongMgr({ api, say }: P) {
         <select className={inputCls + " max-w-48"} value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}><option value="">모든 상태</option>{Object.entries(STATUS_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
         <select className={inputCls + " max-w-40"} value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })}><option value="">모든 과목</option>{["math", "science", "social", "vocab", "writing"].map((k) => <option key={k} value={k}>{SUBJECT_LABEL[k]}</option>)}</select>
       </div>
+      <PolishMgr api={api} say={say} />
       {list?.map((w) => <One key={w.id} w={w} api={api} say={say} reload={load} />)}
       {list && !list.length && <Card>해당하는 오답이 없어요.</Card>}
     </>
@@ -65,4 +66,30 @@ function useSims(api: P["api"], open: boolean, qid: string) {
   const [s, setS] = useState<Any[]>([]);
   useEffect(() => { if (open) api("crud.list", { table: "questions", eq: { similar_of: qid, review_status: "approved" } }).then(setS).catch(() => {}); }, [open, qid, api]);
   return s;
+}
+
+// 맞았지만 보완: 시윤이가 보완해서 낸 것 확인
+function PolishMgr({ api, say }: P) {
+  const [list, setList] = useState<Any[]>([]);
+  const [fb, setFb] = useState<Record<string, string>>({});
+  const load = useCallback(() => api("polish.list", {}).then(setList), [api]);
+  useEffect(() => { load(); }, [load]);
+  if (!list.length) return null;
+  const sub = list.filter((p) => p.status === "submitted"), open = list.filter((p) => p.status === "open");
+  return (
+    <div className="mb-4">
+      <h2 className="mb-2 text-lg font-bold">맞았지만 보완 <span className="text-sm font-medium text-slate-500">보완해서 낸 것 {sub.length} · 시윤이가 채우는 중 {open.length}</span></h2>
+      {sub.map((p) => (
+        <Card key={p.id} className="mb-2">
+          <p className="font-semibold">{SUBJECT_LABEL[p.subject] ?? ""} · {p.question?.image_url ? "" : p.question?.prompt}</p>
+          {p.question?.image_url && <img src={p.question.image_url} alt="문제" className="mt-1 w-full max-w-xl rounded-lg ring-1 ring-slate-200" />}
+          <p className="mt-1 text-sm text-slate-500">보완할 점: {(p.reasons ?? []).map((r: string) => POLISH_REASONS.find((x) => x[0] === r)?.[1] ?? r).join(", ")}</p>
+          <p className="mt-2 whitespace-pre-wrap rounded-lg bg-slate-50 p-2">{p.child_text}</p>
+          <input className={inputCls + " mt-2"} placeholder="시윤이에게 한마디(선택)" value={fb[p.id] ?? ""} onChange={(e) => setFb({ ...fb, [p.id]: e.target.value })} />
+          <div className="mt-2 flex gap-2"><Btn onClick={async () => { await api("polish.done", { id: p.id, feedback: fb[p.id] || undefined }); say("보완 확인했어요"); load(); }}>충분해요</Btn><Btn kind="sub" onClick={async () => { await api("polish.done", { id: p.id, again: true, feedback: fb[p.id] || undefined }); say("다시 보완하도록 돌려보냈어요"); load(); }}>한 번 더</Btn></div>
+        </Card>
+      ))}
+      {open.length > 0 && <p className="text-sm text-slate-500">시윤이가 채우는 중: {open.map((p) => `${SUBJECT_LABEL[p.subject] ?? ""} ${p.question?.number ? p.question.number + "번" : ""}`).join(", ")}</p>}
+    </div>
+  );
 }

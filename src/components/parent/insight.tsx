@@ -9,16 +9,18 @@ type P = { api: (op: string, a?: Any) => Promise<Any>; say: (m: string) => void 
 const DOM: Record<string, string> = { initiation: "시작하기", planning: "계획·순서", focus: "집중 유지", persistence: "과제 지속", completion: "마무리", self_check: "자기 점검", error_fix: "오류 수정", independence: "독립 수행" };
 
 export function Insight({ api }: P) {
-  const [sub, setSub] = useState("stats");
+  const [sub, setSub] = useState("exec");
   const [s, setS] = useState<Any>(null), [c, setC] = useState<Any>(null), [r, setR] = useState<Any>(null), [ef, setEf] = useState<Any[]>([]), [pr, setPr] = useState<Any[]>([]);
-  const load = useCallback(async () => { setS(await api("stats")); setC(await api("compare")); setR(await api("reflect.view")); setEf(await api("ef.list")); setPr(await api("crud.list", { table: "reflection_prompts" })); }, [api]);
+  const [x, setX] = useState<Any>(null);
+  const load = useCallback(async () => { setX(await api("exec.stats")); setS(await api("stats")); setC(await api("compare")); setR(await api("reflect.view")); setEf(await api("ef.list")); setPr(await api("crud.list", { table: "reflection_prompts" })); }, [api]);
   useEffect(() => { load(); }, [load]);
   if (!s) return <Loading />;
   const bar = (v: number | null) => <div className="h-3 w-40 rounded bg-slate-200"><div className="h-3 rounded bg-indigo-500" style={{ width: `${v ?? 0}%` }} /></div>;
   return (
     <>
-      <Segmented items={[["stats", "학습·오답 통계"], ["ef", "실행기능"], ["meta", "성찰·자기평가 비교"]] as [string, string][]} active={sub} onChange={setSub} />
+      <Segmented items={[["exec", "실행 행동·학습 수행"], ["stats", "학습·오답 통계"], ["ef", "실행기능"], ["meta", "성찰·자기평가 비교"]] as [string, string][]} active={sub} onChange={setSub} />
       <p className="mb-2 text-sm text-slate-500">{s.from} ~ {s.to} · 시윤이의 능력을 점수로 매기는 용도가 아니라 지켜보는 용도예요.</p>
+      {sub === "exec" && x && <Exec x={x} />}
       {sub === "stats" && (<>
         <H>하루하루 흐름 <span className="text-base font-medium text-slate-400">막대나 점을 누르면 그날 값이 보여요</span></H>
         <div className="grid gap-3 md:grid-cols-2">
@@ -147,6 +149,63 @@ function Meta({ c, r, pr }: { c: Any; r: Any; pr: Any[] }) {
         </details>
       )) : <Card>아직 돌아보기가 없어요</Card>}
       {(r.revisions ?? []).length > 0 && <details className="mt-4 text-slate-600"><summary className="cursor-pointer">고쳐 쓴 기록 {r.revisions.length}개</summary>{r.revisions.slice(0, 10).map((x: Any) => <Card key={x.id} className="mb-1 mt-1 text-sm">{x.revised_at.slice(0, 16).replace("T", " ")}<QA answers={x.previous} prompts={pr} /></Card>)}</details>}
+    </>
+  );
+}
+
+// ---------- 실행 행동 / 학습 수행: 이번 주·지난주·4주 추이. 기록이 5번 미만이면 숫자 대신 '관찰 데이터 부족' ----------
+function Exec({ x }: { x: Any }) {
+  const ws: Any[] = x.weeks;
+  const label = (w: Any) => (w.current ? "이번 주" : w.week.slice(5).replace("-", "/"));
+  const cell = (m: { v: number | null; n: number } | undefined, unit = "%", sign = false) => {
+    if (!m || m.n < 5 || m.v == null) return <span className="text-sm text-slate-400">관찰 데이터 부족{m ? `(${m.n}번)` : ""}</span>;
+    return <><b>{sign && m.v > 0 ? "+" : ""}{m.v}{unit}</b> <span className="text-xs text-slate-400">n={m.n}</span></>;
+  };
+  const Table = ({ rows }: { rows: [string, (w: Any) => Any, string?][] }) => (
+    <Card className="overflow-x-auto">
+      <table className="w-full min-w-[720px] text-left text-base">
+        <thead><tr className="text-sm text-slate-500"><th className="py-1">지표</th>{ws.map((w) => <th key={w.week} className={w.current ? "text-indigo-700" : ""}>{label(w)}</th>)}</tr></thead>
+        <tbody>{rows.map(([name, f, hint]) => <tr key={name} className="border-t align-top"><td className="py-2 pr-2 font-semibold">{name}{hint && <p className="text-xs font-normal text-slate-400">{hint}</p>}</td>{ws.map((w) => <td key={w.week} className="py-2">{f(w)}</td>)}</tr>)}</tbody>
+      </table>
+    </Card>
+  );
+  const cd = (w: Any, by: string) => { const d = w.learn.causes?.[by] ?? {}; const e = Object.entries(d).sort((a: Any, b: Any) => b[1] - a[1]); return e.length ? <span className="text-sm">{e.slice(0, 3).map(([k, v]) => `${CAUSE_LABEL[k] ?? k} ${v}`).join(", ")}</span> : <span className="text-sm text-slate-400">-</span>; };
+  return (
+    <>
+      {x.tips.length > 0 && <Card className="mb-3 bg-emerald-50 ring-emerald-100"><b>도움을 줄여 볼 때예요 (제안일 뿐, 바뀌는 건 없어요)</b>{x.tips.map((t: string, i: number) => <p key={i} className="mt-1">· {t}</p>)}</Card>}
+      <div className="mb-3 grid gap-3 md:grid-cols-2">
+        <MiniChart title="자발적 착수 비율" kind="line" points={ws.map((w) => ({ label: label(w), value: w.exec.self_start.n >= 5 ? w.exec.self_start.v : null, tip: `n=${w.exec.self_start.n}` }))} empty="시작 기록이 쌓이면 보여요" />
+        <MiniChart title="독립 수행 비율" kind="line" points={ws.map((w) => ({ label: label(w), value: w.exec.independent.n >= 5 ? w.exec.independent.v : null, tip: `n=${w.exec.independent.n}` }))} empty="완료 기록이 쌓이면 보여요" />
+      </div>
+      <H>실행 행동</H>
+      <Table rows={[
+        ["자발적 착수 비율", (w) => cell(w.exec.self_start), "재촉 없이 계획 시각 15분 안에 시작 ÷ 시작한 과제"],
+        ["평균 착수 지연", (w) => cell(w.exec.delay, "분", true), "시작 시각 − 계획 시각의 중간값"],
+        ["과제 완료율", (w) => <>{cell(w.exec.completion)}{w.exec.completion.late_done > 0 && <p className="text-xs text-slate-500">밀린 뒤 끝냄 {w.exec.completion.late_done}</p>}</>],
+        ["독립 수행 비율", (w) => cell(w.exec.independent), "부모 개입 버튼이 없는 과제 ÷ 완료 과제"],
+        ["부모 개입 횟수", (w) => <span className="text-sm">시작 재촉 {w.exec.interventions.prompt_start} · 도움 {w.exec.interventions.parent_help} · 대신 함 {w.exec.interventions.parent_did}</span>],
+        ["반복 과제 지속률", (w) => cell(w.exec.daily), "기초연산·어휘·영작을 다 한 날 ÷ 있었던 날"],
+        ["루틴 스스로 한 비율", (w) => cell(w.exec.routine_self), "말하기 전에 했음 ÷ 확인한 루틴"],
+      ]} />
+      <H>단계별 혼자 해낸 비율</H>
+      <Table rows={[
+        ["1. 할 일 확인", () => <span className="text-sm text-slate-400">앱이 보여 줌</span>],
+        ["2. 직접 착수", (w) => cell(w.stages.s2), "재촉 없이 15분 안에 시작 ÷ 전체 과제"],
+        ["3. 진행 중 점검", (w) => cell(w.stages.s3), "멈춘 뒤 재촉 없이 다시 이어간 비율"],
+        ["4. 결과 점검", (w) => <>{cell(w.stages.s4)}<p className="text-xs text-slate-500">원인 일치 {w.stages.s4.pairs >= 5 ? `${w.stages.s4.agree}%` : `부족(${w.stages.s4.pairs})`}</p></>, "제출 전 확인을 한 과제 ÷ 제출 과제"],
+      ]} />
+      <H>학습 수행</H>
+      <Table rows={[
+        ["처음 정답률", (w) => cell(w.learn.accuracy), "처음 답 기준"],
+        ["완성 답안 비율", (w) => cell(w.learn.complete), "맞음 중 '보완'이 없는 비율"],
+        ["오답 재도전율", (w) => cell(w.learn.retry), "다시 푼 오답 ÷ 생긴 오답"],
+        ["재도전 후 정답률", (w) => cell(w.learn.retry_ok)],
+        ["예상 − 실제 (개수)", (w) => cell(w.learn.pred_gap, "개", true), "+면 실제보다 크게 예상"],
+        ["예상 − 실제 (시간)", (w) => cell(w.learn.time_gap, "분", true), "−면 예상보다 오래 걸림"],
+        ["오답 원인 (시윤이)", (w) => cd(w, "child")],
+        ["오답 원인 (부모)", (w) => cd(w, "parent")],
+      ]} />
+      <p className="mt-2 text-sm text-slate-500">5번 미만인 칸은 판단하지 않아요. 변화는 2주 이상 추세로만 봐 주세요.</p>
     </>
   );
 }

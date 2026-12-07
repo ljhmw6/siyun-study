@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { Btn, Card, H, inputCls, Pill, Loading } from "../ui";
-import { SUBJECT_LABEL } from "@/lib/api";
+import { POLISH_REASONS, SUBJECT_LABEL } from "@/lib/api";
 import { answerText } from "./content";
 
 type Any = any;
@@ -26,6 +26,7 @@ function Attempt({ a, photos, api, say, reload }: P & { a: Any; photos: Any[]; r
   const [wrong, setWrong] = useState<{ page: string; number: string; note: string }[]>([]);
   const [sum, setSum] = useState({ total: "", correct: "", memo: "" });
   const [picked, setPicked] = useState<string[]>([]);
+  const [more, setMore] = useState<Record<string, string[]>>({});
   const kindLabel = { first: "처음 풀이", retry: "재풀이", remedial: "보충 문제", review: "누적 복습" }[a.kind as string];
   return (
     <Card className="mt-3">
@@ -54,7 +55,11 @@ function Attempt({ a, photos, api, say, reload }: P & { a: Any; photos: Any[]; r
                       </div>
                       {qp.length > 0 && <div className="flex flex-wrap content-start gap-2">{qp.map((p, j) => p.url && <a key={j} href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt="풀이 사진" className="max-h-72 rounded-lg ring-1 ring-slate-300" /></a>)}</div>}
                     </div>
-                    <button onClick={() => setPicked(on ? picked.filter((x) => x !== qq.id) : [...picked, qq.id])} className={`mt-2 w-full rounded-lg py-2 text-base font-bold ring-1 ${on ? "bg-rose-500 text-white ring-rose-500" : "bg-slate-50 text-slate-600 ring-slate-300"}`}>{on ? "❌ 틀림으로 표시함 (다시 누르면 취소)" : "틀렸으면 눌러요"}</button>
+                    <div className="mt-2 flex gap-2">
+                      <button onClick={() => { setPicked(on ? picked.filter((x) => x !== qq.id) : [...picked, qq.id]); if (!on) { const m = { ...more }; delete m[qq.id]; setMore(m); } }} className={`flex-1 rounded-lg py-2 text-base font-bold ring-1 ${on ? "bg-rose-500 text-white ring-rose-500" : "bg-slate-50 text-slate-600 ring-slate-300"}`}>{on ? "❌ 틀림 (다시 누르면 취소)" : "틀렸으면 눌러요"}</button>
+                      {!on && <button onClick={() => { const m = { ...more }; if (m[qq.id]) delete m[qq.id]; else m[qq.id] = []; setMore(m); }} className={`flex-1 rounded-lg py-2 text-base font-bold ring-1 ${more[qq.id] ? "bg-sky-500 text-white ring-sky-500" : "bg-slate-50 text-slate-600 ring-slate-300"}`}>{more[qq.id] ? "⭕ 맞았지만 보완 (취소)" : "맞았지만 보완"}</button>}
+                    </div>
+                    {more[qq.id] && <ReasonChips v={more[qq.id]} set={(v) => setMore({ ...more, [qq.id]: v })} />}
                   </div>
                 );
               })}</div>
@@ -66,7 +71,7 @@ function Attempt({ a, photos, api, say, reload }: P & { a: Any; photos: Any[]; r
           {wrong.map((w, i) => <div key={i} className="mb-2 flex gap-2"><input className={inputCls + " w-24"} placeholder="쪽" value={w.page} onChange={(e) => setWrong(wrong.map((x, j) => j === i ? { ...x, page: e.target.value } : x))} /><input className={inputCls + " w-28"} placeholder="번호" value={w.number} onChange={(e) => setWrong(wrong.map((x, j) => j === i ? { ...x, number: e.target.value } : x))} /><input className={inputCls} placeholder="메모(나만 봐요)" value={w.note} onChange={(e) => setWrong(wrong.map((x, j) => j === i ? { ...x, note: e.target.value } : x))} /><Btn kind="ghost" onClick={() => setWrong(wrong.filter((_, j) => j !== i))}>×</Btn></div>)}
           <Btn kind="sub" onClick={() => setWrong([...wrong, { page: "", number: "", note: "" }])}>＋ 틀린 문제 추가</Btn>
           <div className="mt-3 flex gap-2"><input className={inputCls + " w-28"} placeholder="총 문제 수" value={sum.total} onChange={(e) => setSum({ ...sum, total: e.target.value })} /><input className={inputCls + " w-28"} placeholder="맞은 수" value={sum.correct} onChange={(e) => setSum({ ...sum, correct: e.target.value })} /><input className={inputCls} placeholder="총평 메모" value={sum.memo} onChange={(e) => setSum({ ...sum, memo: e.target.value })} /></div>
-          <div className="mt-3"><Btn onClick={async () => { const r = await api("grading.paper", { attempt_id: a.id, subject: a.assignment?.subject, wrong: [...picked.map((id) => ({ question_id: id })), ...wrong.filter((w) => w.number).map((w) => ({ page: w.page ? Number(w.page) : undefined, number: w.number, note: w.note || undefined }))], summary: sum }); say(`채점 완료, 오답 ${r.wrong_items.length}개를 시윤이에게 보여요`); reload(); }}>채점 완료</Btn></div>
+          <div className="mt-3"><Btn disabled={Object.values(more).some((v) => !v.length)} onClick={async () => { const r = await api("grading.paper", { attempt_id: a.id, subject: a.assignment?.subject, wrong: [...picked.map((id) => ({ question_id: id })), ...wrong.filter((w) => w.number).map((w) => ({ page: w.page ? Number(w.page) : undefined, number: w.number, note: w.note || undefined }))], more: Object.entries(more).map(([question_id, reasons]) => ({ question_id, reasons })), summary: sum }); say(`채점 완료, 오답 ${r.wrong_items.length}개를 시윤이에게 보여요`); reload(); }}>채점 완료</Btn></div>
         </div>
       ) : (
         <div className="mt-3 grid gap-3">{a.answers.filter((x: Any) => x.final_correct === null).map((x: Any) => <Answer key={x.id} x={x} a={a} api={api} say={say} reload={reload} />)}</div>
@@ -79,9 +84,10 @@ function Attempt({ a, photos, api, say, reload }: P & { a: Any; photos: Any[]; r
 
 function Answer({ x, a, api, say, reload }: P & { x: Any; a: Any; reload: () => void }) {
   const [fb, setFb] = useState(""), [note, setNote] = useState("");
+  const [more, setMore] = useState<string[] | null>(null);
   const k = x.question?.question_keys;
   const key = Array.isArray(k) ? k[0] : k;
-  async function g(correct: boolean) { await api("grading.answer", { attempt_answer_id: x.id, correct, feedback: fb || undefined, note: note || undefined }); say(correct ? "맞음으로 기록" : "틀림으로 기록, 시윤이에게 오답이 보여요"); reload(); }
+  async function g(correct: boolean, reasons?: string[]) { await api("grading.answer", { attempt_answer_id: x.id, correct, more_reasons: reasons, feedback: fb || undefined, note: note || undefined }); say(reasons ? "맞았지만 보완으로 기록, 시윤이가 보완해서 다시 내요" : correct ? "맞음으로 기록" : "틀림으로 기록, 시윤이에게 오답이 보여요"); reload(); }
   return (
     <div className="rounded-xl bg-slate-50 p-3">
       <p className="font-semibold">{x.question?.prompt ?? `${x.question?.page ?? ""}쪽 ${x.question?.number ?? ""}번`}</p>
@@ -92,7 +98,8 @@ function Answer({ x, a, api, say, reload }: P & { x: Any; a: Any; reload: () => 
       {key?.explanation && <p className="text-sm text-slate-600">풀이: {key.explanation}</p>}
       <input className={inputCls + " mt-2"} placeholder="시윤이에게 보여줄 한마디(선택)" value={fb} onChange={(e) => setFb(e.target.value)} />
       <input className={inputCls + " mt-2"} placeholder="나만 보는 채점 메모(선택)" value={note} onChange={(e) => setNote(e.target.value)} />
-      <div className="mt-2 flex gap-2"><Btn onClick={() => g(true)}>⭕ 맞음</Btn><Btn kind="warn" onClick={() => g(false)}>❌ 틀림</Btn></div>
+      <div className="mt-2 flex flex-wrap gap-2"><Btn onClick={() => g(true)}>⭕ 맞음</Btn><Btn kind="sub" onClick={() => setMore(more ? null : [])}>맞았지만 보완</Btn><Btn kind="warn" onClick={() => g(false)}>❌ 틀림</Btn></div>
+      {more && <div className="mt-2 rounded-lg bg-sky-50 p-2"><ReasonChips v={more} set={setMore} /><Btn className="mt-2" disabled={!more.length} onClick={() => g(true, more)}>보완으로 기록</Btn></div>}
     </div>
   );
 }
@@ -127,11 +134,32 @@ function AiView({ out }: { out: Any }) {
         ))}</div>
       )}
       {out.tip && <p className="text-sm text-slate-600">💡 {out.tip}</p>}
+      {out.learning_change && <p className="mt-2"><b>학습 능력 변화</b> {out.learning_change}</p>}
+      {out.behavior_change && <p className="mt-1"><b>실행 행동 변화</b> {out.behavior_change}</p>}
+      {list("스스로 시작한 과제", out.self_started)}
+      {list("시작했지만 끝내지 못한 과제", out.unfinished)}
+      {list("부모 개입이 필요했던 과제", out.needed_help)}
+      {list("반복된 오답 유형", out.wrong_patterns)}
+      {list("지난주보다 나아진 행동", out.improved)}
+      {out.focus_next && <p className="mt-2 rounded bg-amber-50 p-2"><b>다음 주 집중할 행동</b> {out.focus_next}</p>}
+      {out.coach && <div className="mt-2 rounded bg-white p-2 ring-1 ring-indigo-100"><b>확인하면 시윤이 화면에 반영돼요</b>
+        {Object.entries(out.coach.first_steps ?? {}).map(([k, v]) => <p key={k} className="text-sm">· {SUBJECT_LABEL[k] ?? k} 첫 행동 → {String(v)}</p>)}
+        {(out.coach.questions ?? []).map((q: string, i: number) => <p key={i} className="text-sm">· 주간 돌아보기 질문: {q}</p>)}
+        {out.coach.focus && <p className="text-sm">· 이번 주 집중할 행동: {out.coach.focus}</p>}</div>}
       {list("좋았던 점", out.highlights)}
       {list("살펴볼 점", out.concerns)}
       {list("마음 신호", out.mood_signals)}
       {out.progress_check && <p className="mt-2"><b>진도 점검</b> {out.progress_check}</p>}
       {list("제안", out.suggestions)}
+    </div>
+  );
+}
+
+// 맞았지만 보완 이유(하나 이상)
+function ReasonChips({ v, set }: { v: string[]; set: (v: string[]) => void }) {
+  return (
+    <div className="mt-2"><p className="mb-1 text-sm text-slate-600">무엇이 부족한가요? (정답으로 세고, 시윤이는 이 부분을 채워서 다시 내요. 처음 정답 코인은 반만)</p>
+      <div className="flex flex-wrap gap-1.5">{POLISH_REASONS.map(([k, l]) => <button key={k} onClick={() => set(v.includes(k) ? v.filter((x) => x !== k) : [...v, k])} className={`min-h-9 rounded-full px-3 text-sm font-semibold ${v.includes(k) ? "bg-sky-600 text-white" : "bg-white ring-1 ring-slate-300"}`}>{l}</button>)}</div>
     </div>
   );
 }

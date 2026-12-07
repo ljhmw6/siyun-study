@@ -99,8 +99,8 @@ const INTERV: [string, string][] = [["none", "없음"], ["reminder", "알림"], 
 // 부모의 하루 행동 기록: 빠른 선택 + 짧은 글. 시윤이에게는 보이지 않고, 주간 보고서 AI 분석에 함께 쓰인다
 const NOTE_TAGS: [string, string[]][] = [
   ["시작·집중", ["스스로 시작함", "시작을 미룸", "집중을 오래 유지함", "자주 딴짓함", "중간에 자리를 뜸"]],
-  ["마무리·태도", ["끝까지 마무리함", "포기하려 함", "도움을 스스로 요청함", "검토를 스스로 함", "서두르다 실수함"]],
-  ["마음·컨디션", ["기분 좋아 보임", "짜증·속상함을 보임", "피곤해 보임", "칭찬에 반응이 좋음", "잔소리에 예민함"]],
+  ["마무리·태도", ["끝까지 마무리함", "마무리 못함", "밍기적거림", "포기하려 함", "도움을 스스로 요청함", "검토를 스스로 함", "서두르다 실수함"]],
+  ["마음·컨디션", ["기분 좋아 보임", "하기 싫어함", "아무 생각이 없음", "짜증·속상함을 보임", "피곤해 보임", "칭찬에 반응이 좋음", "잔소리에 예민함"]],
 ];
 function DayNote({ date, note, api, say, reload }: P & { date: string; note: Any; reload: () => void }) {
   const [f, setF] = useState({ tags: (note?.tags ?? []) as string[], good: note?.good ?? "", hard: note?.hard ?? "", note: note?.note ?? "" });
@@ -135,7 +135,7 @@ export function DayCheck({ api, say }: P) {
       <H>하루 확인 · 관찰</H>
       <input type="date" className={inputCls + " mb-2 max-w-xs"} value={date} onChange={(e) => setDate(e.target.value)} />
       <div className="grid gap-2 md:grid-cols-2">
-        {v.routines.filter((r: Any) => !r.days || r.days.includes(new Date(date + "T00:00:00").getDay())).map((r: Any) => { const l = log(r.id); return <Card key={r.id} className="flex items-center gap-2"><span className="flex-1"><b>{r.name}</b> <Pill tone={l?.done ? "green" : "slate"}>{l?.done ? "했어요" : "아직"}</Pill></span><Btn kind={l?.parent_confirmed ? "main" : "sub"} onClick={async () => { await api("routine.confirm", { routine_id: r.id, date, confirmed: !l?.parent_confirmed }); load(); }}>{l?.parent_confirmed ? "확인함" : "확인"}</Btn><Btn kind="ghost" onClick={() => setEf({ date, routine_id: r.id, domain: "initiation" })}>관찰</Btn></Card>; })}
+        {v.routines.filter((r: Any) => !r.days || r.days.includes(new Date(date + "T00:00:00").getDay())).map((r: Any) => { const l = log(r.id); return <Card key={r.id} className="flex items-center gap-2"><span className="flex-1"><b>{r.name}</b> <Pill tone={l?.done ? "green" : "slate"}>{l?.done ? "했어요" : "아직"}</Pill></span>{([["self", "말하기 전에 했음"], ["told", "말하고 했음"]] as [string, string][]).map(([k, lb]) => { const on = l?.parent_confirmed && l?.confirm_kind === k; return <Btn key={k} size="sm" kind={on ? "main" : "sub"} onClick={async () => { await api("routine.confirm", { routine_id: r.id, date, kind: on ? null : k }); load(); }}>{lb}</Btn>; })}<Btn kind="ghost" onClick={() => setEf({ date, routine_id: r.id, domain: "initiation" })}>관찰</Btn></Card>; })}
         {v.english.filter((a: Any) => !a.days || a.days.includes(new Date(date + "T00:00:00").getDay())).map((a: Any) => { const l = elog(a.id); return <Card key={a.id} className="flex items-center gap-2"><span className="flex-1"><b>🇬🇧 {a.name}</b> <Pill tone={l?.done ? "green" : "slate"}>{l?.done ? "했어요" : "아직"}</Pill></span><Btn kind={l?.parent_confirmed ? "main" : "sub"} onClick={async () => { await api("english.confirm", { activity_id: a.id, date, confirmed: !l?.parent_confirmed }); load(); }}>{l?.parent_confirmed ? "확인함" : "확인"}</Btn></Card>; })}
         {v.items.filter((i: Any) => i.kind !== "english").map((i: Any) => <Card key={i.id} className="flex items-center gap-2"><span className="flex-1"><b>{i.title}</b> <Pill tone={i.status === "done" ? "green" : "slate"}>{ITEM_STATUS[i.status] ?? STATUS_LABEL[i.status]}</Pill></span><Btn kind="ghost" onClick={() => setEf({ date, schedule_item_id: i.id, domain: "initiation", planned_start: i.start_time?.slice(0, 5), actual_start: i.started_at ? new Date(i.started_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Seoul" }) : "", completed_time: i.completed_at ? new Date(i.completed_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Seoul" }) : "" })}>관찰 기록</Btn></Card>)}
       </div>

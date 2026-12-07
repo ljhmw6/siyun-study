@@ -49,4 +49,18 @@ s, r = call("child", "wrong.list")
 for w in r.get("data", [])[:5]:
     s2, sol = call("child", "wrong.solution", {"wrong_id": w["id"]})
     check(f"찾아보기 응답 {w['id'][:8]}", s2 == 200 and "explain" in sol.get("data", {}), sol)
+# 2·3단계
+s, t = call("child", "today"); d = t.get("data", {})
+check("today에 지난 계획·돌아보기·보완 필드", "review" in d and "polish" in d and all("last_plan" in i for i in d.get("items", [])), list(d.keys()))
+for op in ["polish.list", "mystats"]:
+    s, r = call("child", op); check(f"아이 {op}", s == 200, str(r)[:200])
+    check(f"아이 {op}에 정답·부모 기록 없음", not any(x in json.dumps(r, ensure_ascii=False) for x in SECRET + ["daily_notes", "parent_help", "parent_did"]))
+s, r = call("child", "reflection.get", {"period": "day"}); check("아이 reflection.get에 coach", s == 200 and "coach" in r.get("data", {}), str(r)[:200])
+for op in ["exec.stats", "polish.list"]:
+    s, r = call("parent", op); check(f"부모 {op}", s == 200, str(r)[:200])
+s, r = call("parent", "exec.stats"); e = r.get("data", {})
+check("exec.stats 묶음(exec·learn·stages)", "weeks" in e and all(k in w for w in e["weeks"] for k in ("exec", "learn")), str(e)[:300])
+s, r = call("child", "exec.stats"); check("아이는 실행 통계 불가", s in (400, 403, 404), s)
+s, r = call("child", "plan.save", {"id": "00000000-0000-0000-0000-000000000000", "why_diff": "x", "next_action": "y"}); check("plan.save 없는 일정 거부", s != 200, s)
+
 print(f"\n{ok}개 통과, {fail}개 실패"); sys.exit(1 if fail else 0)

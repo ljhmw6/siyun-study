@@ -1,21 +1,24 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { enablePush, pushState, refreshPush, type PushState } from "@/lib/push";
-import { call, CAUSE_PICK, CHILD_CAUSE, loadKey, shrinkPhoto, STATUS_LABEL, SUBJECT_ICON, SUBJECT_LABEL, SUBJECT_TONE } from "@/lib/api";
+import { call, CAUSE_PICK, CHILD_CAUSE, coinText, loadKey, NEXT_ACTIONS, POLISH_REASONS, shrinkPhoto, STATUS_LABEL, SUBJECT_ICON, SUBJECT_LABEL, SUBJECT_TONE, WHY_DIFF } from "@/lib/api";
 import { BottomNav, Btn, Card, Empty, Field, H, inputCls, Loading, Pill, Progress, Toast, useAsync, type Tab } from "@/components/ui";
 
 type Any = any;
 // 지금 열려 있는 일정(행동 기록: 제출 전 검토·멈춤·도움 요청에 쓰임)
-const ItemCtx = createContext<string | null>(null);
+type ItemC = { id: string; plan: { id: string; action: string } | null; say: (m: string) => void };
+const ItemCtx = createContext<ItemC | null>(null);
 
 // 제출 전 스스로 검토: 한 것만 체크하고 내면 기록이 남는다
 const CHECKS = ["문제 조건에 표시하고 다시 읽었어", "답의 단위와 형식을 확인했어", "한 문제 이상 다시 풀어 봤어"];
 function useSelfCheck(api: Any) {
-  const itemId = useContext(ItemCtx);
+  const ctx = useContext(ItemCtx);
+  const plan = ctx?.plan ?? null;
   const [pending, setPending] = useState<null | (() => Promise<void>)>(null);
   const [checks, setChecks] = useState<string[]>([]);
   const [fixed, setFixed] = useState<string>("");
-  const ask = (fn: () => Promise<void>) => { setChecks([]); setFixed(""); setPending(() => fn); };
+  const [followed, setFollowed] = useState<boolean | null>(null);
+  const ask = (fn: () => Promise<void>) => { setChecks([]); setFixed(""); setFollowed(null); setPending(() => fn); };
   const ui = pending ? (
     <div className="fixed inset-0 z-40 flex items-end justify-center bg-slate-900/40 p-3 backdrop-blur-sm sm:items-center">
       <div className="w-full max-w-lg rounded-3xl bg-white p-5 shadow-2xl">
@@ -24,8 +27,10 @@ function useSelfCheck(api: Any) {
         <div className="grid gap-2">{CHECKS.map((c) => <button key={c} onClick={() => setChecks(checks.includes(c) ? checks.filter((x) => x !== c) : [...checks, c])} className={`flex min-h-14 items-center gap-3 rounded-2xl px-4 text-left text-lg ring-1 ${checks.includes(c) ? "bg-emerald-50 ring-emerald-300" : "bg-white ring-slate-200"}`}><span className={`flex h-8 w-8 items-center justify-center rounded-full ${checks.includes(c) ? "bg-emerald-500 text-white" : "border-2 border-slate-300"}`}>{checks.includes(c) ? "✓" : ""}</span>{c}</button>)}</div>
         <p className="mb-2 mt-4 font-semibold">확인하다가 고친 답이 있어?</p>
         <div className="flex gap-2">{["없어", "1개", "2개 이상"].map((v) => <button key={v} onClick={() => setFixed(v)} className={`min-h-12 flex-1 rounded-2xl font-semibold ${fixed === v ? "bg-indigo-600 text-white" : "bg-slate-100"}`}>{v}</button>)}</div>
+        {plan && <><p className="mb-2 mt-4 font-semibold">지난번에 정한 것: <span className="text-indigo-700">{plan.action}</span>, 이번에 했어?</p>
+        <div className="flex gap-2">{([[true, "했어"], [false, "못 했어"]] as [boolean, string][]).map(([v, l]) => <button key={l} onClick={() => setFollowed(v)} className={`min-h-12 flex-1 rounded-2xl font-semibold ${followed === v ? "bg-indigo-600 text-white" : "bg-slate-100"}`}>{l}</button>)}</div></>}
         <div className="mt-4 flex gap-2">
-          <Btn size="lg" className="flex-1" disabled={!fixed} onClick={async () => { const fn = pending; setPending(null); if (itemId) await api("item.event", { id: itemId, kind: "self_check", data: { checks, fixed } }).catch(() => {}); await fn(); }}>제출하기</Btn>
+          <Btn size="lg" className="flex-1" disabled={!fixed || (!!plan && followed === null)} onClick={async () => { const fn = pending; setPending(null); if (ctx) { const r = await api("item.event", { id: ctx.id, kind: "self_check", data: { checks, fixed, ...(plan ? { plan_id: plan.id, followed } : {}) } }).catch(() => null); const c = coinText(r?.coins); if (c) ctx.say(c); } await fn(); }}>제출하기</Btn>
           <Btn kind="sub" size="lg" onClick={() => setPending(null)}>더 볼래</Btn>
         </div>
       </div>
@@ -50,12 +55,13 @@ export default function Child() {
   if (key === undefined) return null;
   if (!key) return <main className="p-8 text-center text-lg">시윤이 전용 주소로 들어와 줘.</main>;
 
-  const tabs: Tab[] = [["today", "오늘", "🏠"], ["wrong", "오답", "🔁"], ["reflect", "돌아보기", "💭"], ["rewards", "보상", "🎁"]];
+  const tabs: Tab[] = [["today", "오늘", "🏠"], ["wrong", "오답", "🔁"], ["mine", "내 기록", "📈"], ["reflect", "돌아보기", "💭"], ["rewards", "보상", "🎁"]];
   return (
     <div className="min-h-screen pb-32 lg:pb-10">
       <div className="mx-auto max-w-3xl px-4 pt-5 lg:ml-24 lg:mr-0 lg:max-w-none lg:px-8">
         {tab === "today" && (open ? <Open open={open} api={api} onClose={() => { setOpen(null); reload(); }} say={setMsg} /> : <Today k={key} t={today} api={api} reload={reload} setOpen={setOpen} setTab={setTab} say={setMsg} />)}
         {tab === "wrong" && <Wrong api={api} say={setMsg} reload={reload} />}
+        {tab === "mine" && <Mine api={api} />}
         {tab === "reflect" && <Reflect api={api} say={setMsg} />}
         {tab === "rewards" && <Rewards api={api} say={setMsg} />}
       </div>
@@ -78,7 +84,7 @@ function routineGroup(time: string | null) { if (!time) return "any"; return Num
 const HELLO = {
   morning: ["좋은 아침!", "오늘도 반가워!", "상쾌하게 시작해 보자", "오늘은 뭘 알게 될까?", "천천히 하나씩 해 보자", "어제보다 한 걸음만 더!", "잘 잤어? 오늘도 파이팅"],
   day: ["오늘도 힘내!", "지금까지 잘하고 있어", "조금만 더 하면 끝이야", "모르는 건 표시해 두면 돼", "집중하는 모습 멋지다", "쉬엄쉬엄, 그래도 끝까지!", "하나씩 해내는 중이야"],
-  evening: ["오늘 하루 수고했어", "오늘도 정말 잘했어", "남은 것만 마무리하자", "오늘 배운 거 하나 떠올려 볼까?", "푹 쉬고 내일 또 만나", "끝까지 해낸 시윤이 최고야", "오늘의 나에게 박수!"],
+  evening: ["오늘 하루 수고했어", "오늘도 여기까지 왔어", "남은 것만 마무리하자", "오늘 배운 거 하나 떠올려 볼까?", "푹 쉬고 내일 또 만나", "오늘 끝낸 것 하나 떠올려 볼까?", "내일 할 첫 행동을 생각해 두자"],
 };
 function greeting(date: string, hour: number) {
   const list = hour < 12 ? HELLO.morning : hour < 18 ? HELLO.day : HELLO.evening;
@@ -105,7 +111,7 @@ function Today({ k, t, api, reload, setOpen, setTab, say }: Any) {
         </div>
         <div className="mt-3 grid gap-3 lg:grid-cols-2 lg:gap-6">
         <GoalBar xp={t.xp} light />
-        {total > 0 && <div><div className="mb-1.5 flex justify-between text-sm text-indigo-100"><span>오늘 할 일</span><span className="font-bold text-white">{doneN} / {total}</span></div><div className="h-3 overflow-hidden rounded-full bg-white/25"><div className="h-full rounded-full bg-white transition-all" style={{ width: `${Math.round((doneN / total) * 100)}%` }} /></div>{doneN === total && <p className="mt-1 font-bold">🎉 오늘 할 일 다 했다!</p>}</div>}
+        {total > 0 && <div><div className="mb-1.5 flex justify-between text-sm text-indigo-100"><span>오늘 할 일</span><span className="font-bold text-white">{doneN} / {total}</span></div><div className="h-3 overflow-hidden rounded-full bg-white/25"><div className="h-full rounded-full bg-white transition-all" style={{ width: `${Math.round((doneN / total) * 100)}%` }} /></div>{doneN === total && <p className="mt-1 font-bold">오늘 할 일 {total}개를 다 끝냈어</p>}</div>}
         </div>
       </div>
       <div className="flex flex-col lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:grid-rows-[auto_auto_auto_1fr] lg:items-start lg:gap-x-8">
@@ -131,7 +137,9 @@ function Today({ k, t, api, reload, setOpen, setTab, say }: Any) {
       <H>오늘 공부</H>
       <div className="grid gap-3">
         {t.carried > 0 && <p className="rounded-2xl bg-amber-50 px-4 py-3 text-base font-semibold text-amber-800 ring-1 ring-amber-100">{t.weekday === 0 ? `오늘은 일요일! 이번 주에 밀린 거 ${t.carried}개 끝내는 날이야 💪` : `전에 못 한 거 ${t.carried}개가 같이 있어. 먼저 끝내 보자!`}</p>}
-        {study.map((i: Any) => <Item key={i.id} i={i} api={api} reload={reload} setOpen={setOpen} setTab={setTab} />)}
+        {(t.review ?? []).map((r: Any) => <ReviewCard key={r.id} r={r} api={api} reload={reload} say={say} />)}
+        {t.polish > 0 && <button onClick={() => setTab("wrong")} className="rounded-2xl bg-sky-50 px-4 py-3 text-left text-base font-semibold text-sky-800 ring-1 ring-sky-100">✍️ 맞았지만 조금 더 채우면 좋은 답이 {t.polish}개 있어. 오답 탭에서 보완하자</button>}
+        {study.map((i: Any) => <Item key={i.id} i={i} api={api} reload={reload} setOpen={setOpen} setTab={setTab} say={say} />)}
         {!study.length && <Empty icon="📅">오늘 공부 일정이 아직 없어. 부모님께 만들어 달라고 하자.</Empty>}
       </div>
       </section>
@@ -196,10 +204,10 @@ function MoodEnd({ t, api, reload, say }: Any) {
   );
 }
 
-function Item({ i, api, reload, setOpen, setTab }: Any) {
+function Item({ i, api, reload, setOpen, setTab, say }: Any) {
   const done = i.status === "done";
   async function start() {
-    if (i.status === "planned") await api("item.start", { id: i.id });
+    if (i.status === "planned") { const r = await api("item.start", { id: i.id }); const c = coinText(r?.coins); if (c) say(c); }
     if (i.kind === "arith") return setOpen({ type: "arith", item: i });
     if (i.kind === "wrong_review") return setTab("wrong");
     if (i.kind === "reflection") return setTab("reflect");
@@ -217,9 +225,10 @@ function Item({ i, api, reload, setOpen, setTab }: Any) {
           {i.detail && <p className="text-slate-600">{i.detail}</p>}
           <div className="mt-1 flex flex-wrap gap-1.5">{i.subject && <Pill tone="none" className={`${tone.bg} ${tone.text}`}>{SUBJECT_LABEL[i.subject]}</Pill>}{i.minutes && <Pill>⏱ 약 {i.minutes}분</Pill>}{i.carried && <Pill tone="rose">밀린 거 · {Number(i.date.slice(5, 7))}/{Number(i.date.slice(8))}</Pill>}{i.status === "in_progress" && <Pill tone="amber">{i.paused ? "잠깐 멈춤" : "하는 중"}</Pill>}{i.help_waiting && <Pill tone="rose">🙋 도움 기다리는 중</Pill>}</div>
           {!done && i.first_step && <p className="mt-1.5 text-sm text-slate-500">👣 첫 행동: {i.first_step}</p>}
+          {!done && i.last_plan && <p className="mt-0.5 text-sm text-indigo-600">🎯 지난번에 정한 것: {i.last_plan.action}</p>}
         </div>
         {done ? <span className="rounded-full bg-emerald-500 px-4 py-2 text-lg font-bold text-white">끝! ✓</span> : <Btn size="lg" onClick={start}>{i.status === "in_progress" ? "이어서 ▶" : "시작 ▶"}</Btn>}
-        {!done && i.kind !== "study" && i.kind !== "arith" && i.kind !== "wrong_review" && i.kind !== "reflection" && <Btn kind="sub" onClick={async () => { await api("item.complete", { id: i.id }); reload(); }}>했어</Btn>}
+        {!done && i.kind !== "study" && i.kind !== "arith" && i.kind !== "wrong_review" && i.kind !== "reflection" && <Btn kind="sub" onClick={async () => { const r = await api("item.complete", { id: i.id }); const c = coinText(r?.coins); if (c) say(c); reload(); }}>했어</Btn>}
       </div>
     </Card>
   );
@@ -231,8 +240,9 @@ function Open({ open, api, onClose, say }: Any) {
   const item = open.item;
   if (stage === "before") return <Checkin phase="before" item={item} api={api} onDone={() => setStage("work")} />;
   if (stage === "work") return <Work item={item} api={api} onFinish={() => setStage("after")} onClose={onClose} say={say} />;
-  if (stage === "after") return <Checkin phase="after" item={item} api={api} onDone={async () => { await api("item.complete", { id: item.id }); say("오늘 공부 끝! 멋지다"); onClose(); }} />;
-  if (stage === "arith") return <Arith item={item} api={api} onClose={async (finished: boolean) => { if (finished) await api("item.complete", { id: item.id }); onClose(); }} />;
+  const complete = async () => { const r = await api("item.complete", { id: item.id }); return coinText(r?.coins); };
+  if (stage === "after") return <Checkin phase="after" item={item} api={api} onDone={async () => { const c = await complete(); say(c ? `끝까지 했어 · ${c}` : "끝까지 했어"); onClose(); }} />;
+  if (stage === "arith") return <Arith item={item} api={api} onClose={async (finished: boolean) => { if (finished) { const c = await complete(); if (c) say(c); } onClose(); }} />;
   return null;
 }
 
@@ -253,6 +263,7 @@ function Checkin({ phase, item, api, onDone }: Any) {
       <h2 className="mb-1 text-3xl font-extrabold">{phase === "before" ? "🚀 " : "🏁 "}{title}</h2>
       <p className="mb-4 text-slate-500">{phase === "before" ? "예상해 보고 시작하자. 끝나고 실제랑 비교해 볼 거야." : "골라서 답하면 오늘 공부가 끝나."}</p>
       {phase === "before" && item.first_step && <Card className="mb-3 bg-indigo-50 ring-indigo-100"><p className="text-lg">👣 <b>첫 행동</b>: {item.first_step}</p></Card>}
+      {phase === "before" && item.last_plan && <Card className="mb-3 bg-amber-50 ring-amber-100"><p className="text-lg">🎯 <b>지난번에 정한 것</b>: {item.last_plan.action}</p><p className="text-sm text-slate-500">이번에 해 보고, 내기 전에 했는지 체크하자.</p></Card>}
       {prompts.map((p) => (
         <Card key={p.code} className="mb-3">
           <p className="mb-2 text-lg font-semibold">{p.text}</p>
@@ -276,7 +287,7 @@ function Work({ item, api, onFinish, onClose, say }: Any) {
   const submitted = !item.assignment_id || (a?.attempts ?? []).some((t: Any) => t.status === "submitted" || t.status === "graded");
   // 수학(사진 제출)은 제출하면 바로 오늘 공부 완료(따로 '다 했어요' 없음)
   const mathMode = a?.assignment?.subject === "math" && a?.assignment?.mode === "online" && (a?.questions?.length ?? 0) > 0;
-  const finishMath = async () => { await api("item.complete", { id: item.id }); onClose(); };
+  const finishMath = async () => { const r = await api("item.complete", { id: item.id }); const c = coinText(r?.coins); if (c) say(c); onClose(); };
   const [helpOpen, setHelpOpen] = useState(false);
   const [helped, setHelped] = useState<boolean>(!!item.help_waiting);
   // 다른 앱으로 5분 넘게 나갔다 오면 '자리 비움'으로 기록(점수에 쓰지 않고 관찰용)
@@ -292,7 +303,7 @@ function Work({ item, api, onFinish, onClose, say }: Any) {
   const later = async () => { await api("item.event", { id: item.id, kind: "pause" }).catch(() => {}); onClose(); };
   const askHelp = async (where: string) => { setHelpOpen(false); await api("item.event", { id: item.id, kind: "help", data: { where } }).catch(() => {}); setHelped(true); say("부모님께 알렸어. 기다리는 동안 할 수 있는 문제부터 해 보자"); };
   return (
-    <ItemCtx.Provider value={item.id}>
+    <ItemCtx.Provider value={{ id: item.id, plan: item.last_plan ?? null, say }}>
     <div>
       <div className="mb-4 flex items-center gap-3"><span className={`flex h-14 w-14 items-center justify-center rounded-2xl text-3xl ${(SUBJECT_TONE[item.subject] ?? { bg: "bg-slate-50" }).bg}`}>{SUBJECT_ICON[item.subject ?? item.kind] ?? "📌"}</span><div><h2 className="text-2xl font-extrabold">{item.title}</h2>{item.detail && <p className="text-lg text-slate-600">{item.detail}</p>}</div></div>
       {item.assignment_id && !a && <Loading />}
@@ -302,7 +313,7 @@ function Work({ item, api, onFinish, onClose, say }: Any) {
       {helpOpen && <div className="fixed inset-0 z-40 flex items-end justify-center bg-slate-900/40 p-3 backdrop-blur-sm sm:items-center" onClick={() => setHelpOpen(false)}>
         <div className="w-full max-w-lg rounded-3xl bg-white p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
           <h2 className="mb-1 text-2xl font-extrabold">🙋 어디서 막혔어?</h2>
-          <p className="mb-3 text-slate-500">고르면 부모님께 알려 줄게.</p>
+          <p className="mb-3 text-slate-500">고르면 부모님께 알려 줄게. 막혔을 때 바로 도움을 요청하는 것도 혼자 해내는 방법이야.</p>
           <div className="grid gap-2">{["문제가 무슨 말인지 모르겠어", "어떻게 풀지 모르겠어", "사진 올리기나 앱이 이상해", "다른 거"].map((w) => <button key={w} onClick={() => askHelp(w)} className="min-h-14 rounded-2xl bg-slate-50 px-4 text-left text-lg font-semibold ring-1 ring-slate-200 hover:bg-indigo-50">{w}</button>)}</div>
           <Btn kind="sub" className="mt-3 w-full" onClick={() => setHelpOpen(false)}>괜찮아, 혼자 해 볼게</Btn>
         </div>
@@ -574,6 +585,7 @@ function Wrong({ api, say, reload }: Any) {
     <>
       <h1 className="text-3xl font-extrabold">🔁 틀린 문제 다시 보기</h1>
       <p className="mb-4 mt-1 text-slate-500">틀려도 괜찮아. 왜 틀렸는지 알고 고치면 실력이 쑥 커져.</p>
+      <Polish api={api} say={say} />
       {!todo.length && !waiting.length && <Empty icon="🎉">지금 다시 볼 문제가 없어.</Empty>}
       <div className="grid items-start lg:grid-cols-2 lg:gap-x-4">{todo.map((w) => <WrongCard key={w.id} w={w} api={api} say={say} reload={() => { load(); reload(); }} />)}</div>
       {waiting.length > 0 && <><H>부모님이 확인하는 중</H>{waiting.map((w) => <Card key={w.id} className="mb-2">{w.question?.prompt ?? "문제"} <Pill tone="amber">확인 중</Pill></Card>)}</>}
@@ -642,7 +654,7 @@ function WrongCard({ w, api, say, reload }: Any) {
       <div className="mt-3">
         <p className="mb-1 font-semibold">왜 틀렸다고 생각해?</p>
         <div className="flex flex-wrap gap-2">{CAUSE_PICK.map((k) => [k, CHILD_CAUSE[k]]).map(([k, l]) => <button key={k} onClick={() => setCause(k)} className={`min-h-11 rounded-full px-3 ${cause === k ? "bg-indigo-600 text-white" : "bg-slate-100"}`}>{l}</button>)}</div>
-        {cause && cause !== w.my_cause?.cause && <div className="mt-2 flex gap-2"><input className={inputCls} placeholder="한마디 (안 써도 돼)" value={memo} onChange={(e) => setMemo(e.target.value)} /><Btn kind="sub" onClick={async () => { await api("wrong.cause", { wrong_id: w.id, cause, memo: memo || null }); say("기록했어"); reload(); }}>저장</Btn></div>}
+        {cause && cause !== w.my_cause?.cause && <div className="mt-2 flex gap-2"><input className={inputCls} placeholder="한마디 (안 써도 돼)" value={memo} onChange={(e) => setMemo(e.target.value)} /><Btn kind="sub" onClick={async () => { const r = await api("wrong.cause", { wrong_id: w.id, cause, memo: memo || null }); say(coinText(r?.coins) ?? "기록했어"); reload(); }}>저장</Btn></div>}
       </div>
       {(w.concepts ?? []).length > 0 && <details className="mt-3"><summary className="cursor-pointer text-lg font-semibold text-indigo-700">📘 개념 카드 다시 보기</summary><div className="mt-2"><ConceptCards cards={w.concepts} /></div></details>}
       <div className="mt-3">{!sol ? <Btn kind="sub" onClick={async () => setSol(await api("wrong.solution", { wrong_id: w.id }))}>📖 어디를 찾아볼까?</Btn> : <>
@@ -686,8 +698,10 @@ function Reflect({ api, say }: Any) {
     <>
       <h1 className="mb-3 text-3xl font-extrabold">💭 돌아보기</h1>
       <div className="mb-4 inline-flex gap-1 rounded-2xl bg-slate-200/60 p-1">{(["weekly", "monthly"] as const).map((k) => <button key={k} onClick={() => setPeriod(k)} className={`min-h-11 rounded-xl px-5 font-semibold ${period === k ? "bg-white text-indigo-700 shadow-sm" : "text-slate-600"}`}>{k === "weekly" ? "이번 주" : "이번 달"}</button>)}</div>
+      {period === "weekly" && <Card className="mb-3 bg-indigo-50 ring-indigo-100 text-lg leading-relaxed">잘할 거라고 생각하는 것과 실제로 해내는 건 달라. 계획한 걸 하고, 결과를 확인하고, 모자란 걸 고치는 게 실력이야.</Card>}
       {cur && <p className="mb-2 text-slate-600">{cur.reflection ? "써 둔 걸 고칠 수 있어. 고치기 전 글도 남아 있어." : "생각나는 것만 짧게 써도 돼."}</p>}
       {prompts.map((p) => <Field key={p.code} label={p.text}><textarea rows={2} className={inputCls} value={ans[p.code] ?? ""} onChange={(e) => setAns({ ...ans, [p.code]: e.target.value })} /></Field>)}
+      {period === "weekly" && (cur?.coach?.questions ?? []).map((q: string, i: number) => <Field key={"coach" + i} label={`💡 ${q}`}><textarea rows={2} className={inputCls} value={ans[`coach_${i + 1}`] ?? ""} onChange={(e) => setAns({ ...ans, [`coach_${i + 1}`]: e.target.value })} /></Field>)}
       <Btn disabled={!Object.values(ans).some((v) => v?.trim())} onClick={async () => { await api("reflection.save", { period, period_start: cur.period_start, answers: ans }); say("저장했어"); load(); }}>저장</Btn>
       {past.length > 0 && <><H>지난 기록</H>{past.map((r) => <Card key={r.id} className="mb-2"><p className="font-semibold">{r.period_start}</p>{Object.entries(r.answers).map(([k, v]) => v ? <p key={k} className="text-slate-700">· {prompts.find((p) => p.code === k)?.text ?? ""} → {String(v)}</p> : null)}</Card>)}</>}
     </>
@@ -783,5 +797,101 @@ function SayWord({ word }: Any) {
       <button type="button" onClick={() => say(0.9)} className="min-h-12 rounded-2xl bg-teal-100 px-4 font-semibold text-teal-800 active:scale-95">🔊 발음 듣기</button>
       <button type="button" onClick={() => say(0.55)} className="min-h-12 rounded-2xl bg-slate-100 px-4 font-semibold text-slate-700 active:scale-95">🐢 천천히</button>
     </div>
+  );
+}
+
+// 채점이 끝난 공부: 예상과 실제를 나란히 보고, 달랐던 이유와 다음에 바꿀 행동 하나를 고른다
+function ReviewCard({ r, api, reload, say }: Any) {
+  const [why, setWhy] = useState("");
+  const [act, setAct] = useState("");
+  const [own, setOwn] = useState("");
+  const pair = (label: string, est: number | null, real: number | null, unit: string, max: number) => (
+    <div className="rounded-2xl bg-white p-3 ring-1 ring-slate-100">
+      <p className="mb-2 font-semibold">{label}</p>
+      {[["예상", est, "bg-slate-300"], ["실제", real, "bg-indigo-500"]].map(([l, v, c]) => (
+        <div key={l as string} className="mb-1 flex items-center gap-2"><span className="w-10 text-sm text-slate-500">{l as string}</span><div className="h-4 flex-1 rounded-full bg-slate-100"><div className={`h-4 rounded-full ${c}`} style={{ width: `${v == null ? 0 : Math.min(100, Math.round(((v as number) / Math.max(1, max)) * 100))}%` }} /></div><b className="w-16 text-right">{v == null ? "-" : `${v}${unit}`}</b></div>
+      ))}
+    </div>
+  );
+  const next = act === "직접 쓰기" ? own.trim() : act;
+  return (
+    <Card className="bg-violet-50/60 ring-violet-100">
+      <p className="text-sm font-semibold text-violet-700">채점 결과 돌아보기 · {SUBJECT_LABEL[r.subject] ?? ""}</p>
+      <p className="mb-2 text-lg font-bold">{r.title}</p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {pair("맞힌 개수", r.est_correct, r.correct, "개", r.total)}
+        {pair("걸린 시간", r.est_minutes, r.minutes, "분", Math.max(r.est_minutes ?? 0, r.minutes ?? 0, 10))}
+      </div>
+      <p className="mt-2 text-slate-600">{r.est_correct != null ? `예상 ${r.est_correct}개 → 실제 ${r.correct}개` : `${r.total}문제 중 ${r.correct}개`}{r.est_minutes != null && r.minutes != null ? ` · 예상 ${r.est_minutes}분 → 실제 ${r.minutes}분` : ""}</p>
+      <p className="mb-1 mt-3 font-semibold">예상과 달랐던 이유는?</p>
+      <div className="flex flex-wrap gap-2">{WHY_DIFF.map((w) => <button key={w} onClick={() => setWhy(w)} className={`min-h-11 rounded-full px-3 ${why === w ? "bg-indigo-600 text-white" : "bg-white ring-1 ring-slate-200"}`}>{w}</button>)}</div>
+      <p className="mb-1 mt-3 font-semibold">다음에 바꿀 행동 하나</p>
+      <div className="flex flex-wrap gap-2">{[...NEXT_ACTIONS, "직접 쓰기"].map((w) => <button key={w} onClick={() => setAct(w)} className={`min-h-11 rounded-full px-3 ${act === w ? "bg-indigo-600 text-white" : "bg-white ring-1 ring-slate-200"}`}>{w}</button>)}</div>
+      {act === "직접 쓰기" && <input className={inputCls + " mt-2"} value={own} onChange={(e) => setOwn(e.target.value)} placeholder="다음엔 이렇게 해 볼래" />}
+      <div className="mt-3"><Btn disabled={!why || !next} onClick={async () => { await api("plan.save", { id: r.id, why_diff: why, next_action: next }); say("정했어. 다음 같은 과목 할 때 다시 보여 줄게"); reload(); }}>정했어</Btn></div>
+    </Card>
+  );
+}
+
+// 맞았지만 보완: 이유를 더 써서 다시 내기
+function Polish({ api, say }: Any) {
+  const [list, setList] = useState<Any[] | null>(null);
+  const [txt, setTxt] = useState<Record<string, string>>({});
+  const load = useCallback(() => api("polish.list").then(setList), [api]);
+  useEffect(() => { load(); }, [load]);
+  if (!list?.length) return null;
+  return (
+    <>
+      <H>✍️ 맞았지만 조금 더 채우기</H>
+      <div className="grid items-start lg:grid-cols-2 lg:gap-x-4">{list.map((p) => (
+        <Card key={p.id} className="mb-3">
+          <div className="mb-1 flex items-center justify-between"><Pill tone={p.status === "open" ? "indigo" : "amber"}>{p.status === "open" ? "보완하기" : "부모님이 보는 중"}</Pill><span className="text-slate-500">{SUBJECT_LABEL[p.subject] ?? ""}</span></div>
+          {p.question?.image_url ? <QImage url={p.question.image_url} /> : <p className="text-lg font-semibold">{p.question?.prompt ?? "문제"}</p>}
+          <p className="mt-2 rounded-xl bg-emerald-50 p-2">⭕ 답은 맞았어. 이것만 더 채우자:</p>
+          <ul className="ml-5 mt-1 list-disc text-lg">{(p.reasons ?? []).map((r: string) => <li key={r}>{POLISH_REASONS.find((x) => x[0] === r)?.[2] ?? r}</li>)}</ul>
+          {(p.feedback ?? []).map((f: string, i: number) => <p key={i} className="mt-2 rounded-lg bg-amber-50 p-2">💬 {f}</p>)}
+          {p.status === "open" && <><textarea rows={3} className={inputCls + " mt-2"} value={txt[p.id] ?? ""} onChange={(e) => setTxt({ ...txt, [p.id]: e.target.value })} placeholder="여기에 써 줘" />
+          <div className="mt-2"><Btn disabled={(txt[p.id] ?? "").trim().length < 2} onClick={async () => { const r = await api("polish.submit", { id: p.id, text: txt[p.id] }); say(coinText(r?.coins) ?? "냈어"); load(); }}>보완해서 내기</Btn></div></>}
+        </Card>
+      ))}</div>
+    </>
+  );
+}
+
+// 내 기록: 지난주의 나와만 비교. 점수·등급 없음
+function Mine({ api }: Any) {
+  const [m, setM] = useState<Any>(null);
+  useEffect(() => { api("mystats").then(setM); }, [api]);
+  if (!m) return <Loading />;
+  const row = (label: string, a: number, b: number, unit = "번") => (
+    <div className="flex items-center gap-3 border-t py-3 first:border-t-0"><span className="flex-1 text-lg">{label}</span><span className="w-24 text-center text-slate-500">{b}{unit}</span><b className="w-24 text-center text-xl text-indigo-700">{a}{unit}</b></div>
+  );
+  const tw = m.this_week, lw = m.last_week;
+  const gaps = m.recent.filter((p: Any) => p.est_correct != null && p.actual_correct != null).map((p: Any) => p.est_correct - p.actual_correct);
+  return (
+    <>
+      <h1 className="text-3xl font-extrabold">📈 내 기록</h1>
+      <p className="mb-4 mt-1 text-slate-500">다른 사람이 아니라 지난주의 나랑만 비교해.</p>
+      {m.focus && <Card className="mb-3 bg-amber-50 ring-amber-100 text-lg">🎯 이번 주에 집중할 행동: <b>{m.focus}</b></Card>}
+      <Card>
+        <div className="flex items-center gap-3 pb-2 text-sm text-slate-500"><span className="flex-1" /><span className="w-24 text-center">지난주</span><span className="w-24 text-center">이번 주</span></div>
+        {row("스스로 시작한 공부", tw.self, lw.self)}
+        {row("끝낸 공부", tw.done, lw.done)}
+        {row("지난번에 정한 행동 실천", tw.followed, lw.followed)}
+        {row("채점 뒤 돌아보기", tw.plans, lw.plans)}
+      </Card>
+      <H>예상 vs 실제 (최근 {m.recent.length}번)</H>
+      {!m.recent.length && <Empty icon="🔮">시작 전에 예상하고, 채점 뒤 돌아보기를 하면 여기에 쌓여.</Empty>}
+      {m.recent.length > 0 && <Card>
+        <div className="mb-3 flex items-end gap-2" style={{ height: 120 }}>{m.recent.slice().reverse().map((p: Any, i: number) => {
+          const g = p.est_correct != null && p.actual_correct != null ? p.est_correct - p.actual_correct : null;
+          const h = g == null ? 4 : Math.min(50, Math.abs(g) * 12 + 4);
+          return <div key={i} className="flex flex-1 flex-col items-center justify-center" style={{ height: 120 }} title={`예상 ${p.est_correct ?? "-"} / 실제 ${p.actual_correct ?? "-"}`}><div style={{ height: g != null && g > 0 ? h : 0 }} className="w-3 rounded-t bg-amber-400" /><div className="h-0.5 w-full bg-slate-300" /><div style={{ height: g != null && g < 0 ? h : 0 }} className="w-3 rounded-b bg-sky-400" /></div>;
+        })}</div>
+        <p className="text-sm text-slate-500">가운데 줄이 예상과 실제가 같은 거야. 위로 길면 예상이 더 컸고, 아래로 길면 실제가 더 잘했어. 막대가 짧아질수록 나를 정확히 알고 있는 거야.</p>
+        {gaps.length > 0 && <p className="mt-2 text-lg">평균 차이: <b>{Math.round((gaps.reduce((a: number, b: number) => a + Math.abs(b), 0) / gaps.length) * 10) / 10}개</b></p>}
+        <div className="mt-3 grid gap-1">{m.recent.map((p: Any, i: number) => <p key={i} className="text-slate-700">{p.created_at.slice(5, 10).replace("-", "/")} · {SUBJECT_LABEL[p.subject] ?? ""} · 예상 {p.est_correct ?? "-"}개 → 실제 {p.actual_correct ?? "-"}개{p.est_minutes != null && p.actual_minutes != null ? ` · ${p.est_minutes}분 → ${p.actual_minutes}분` : ""}{p.next_action ? ` · 다음엔: ${p.next_action}` : ""}</p>)}</div>
+      </Card>}
+    </>
   );
 }

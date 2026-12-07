@@ -1,6 +1,6 @@
 // 아이 화면용 API. 정답·해설(조건부)·부모 메모·관찰 기록은 절대 내보내지 않는다.
 import { addDays, CAUSES, CHILD_EVENTS, db, HttpError, mondayOf, must, req, seoulToday, weekday, WRONG_OPEN } from "./shared.ts";
-import { applyRetryResult, assertChildCanSee, autoGrade, awardXp, openWrong, Q_PUBLIC, setWrongStatus, withImages } from "./domain.ts";
+import { activeMinutes, afterGraded, applyRetryResult, assertChildCanSee, autoGrade, awardXp, coinNote, openWrong, Q_PUBLIC, selfStartOk, setWrongStatus, withImages } from "./domain.ts";
 import { makeSet } from "./arith.ts";
 
 type H = (b: any) => Promise<unknown>;
@@ -41,12 +41,16 @@ export const child: Record<string, H> = {
     const asg = aids.length ? must(await d().from("assignments").select("id,question_ids").in("id", aids)) as any[] : [];
     const iids = items0.map((i) => i.id);
     const evs = iids.length ? must(await d().from("item_events").select("schedule_item_id,kind,at").in("schedule_item_id", iids).in("kind", ["pause", "resume", "help", "parent_help"]).order("at")) as any[] : [];
+    // 지난번에 정한 행동(같은 과목, 아직 실천 확인 전)
+    const plans = must(await d().from("action_plans").select("id,subject,next_action,schedule_item_id,created_at").is("followed", null).not("next_action", "is", null).order("created_at", { ascending: false }).limit(30)) as any[];
     const items = items0.map((i) => {
       const e = evs.filter((x) => x.schedule_item_id === i.id);
       const lastPR = [...e].reverse().find((x) => x.kind === "pause" || x.kind === "resume");
       const lastH = [...e].reverse().find((x) => x.kind === "help" || x.kind === "parent_help");
-      return { ...i, first_step: ss.find((x) => x.subject === i.subject)?.first_step ?? null, q_count: asg.find((a) => a.id === i.assignment_id)?.question_ids?.length ?? null, paused: lastPR?.kind === "pause", help_waiting: lastH?.kind === "help" };
+      const lp = i.status !== "done" ? plans.find((p) => p.subject === i.subject && p.schedule_item_id !== i.id) : null;
+      return { ...i, first_step: ss.find((x) => x.subject === i.subject)?.first_step ?? null, q_count: asg.find((a) => a.id === i.assignment_id)?.question_ids?.length ?? null, paused: lastPR?.kind === "pause", help_waiting: lastH?.kind === "help", last_plan: lp ? { id: lp.id, action: lp.next_action } : null };
     });
+    await weeklyCoins(today);
     const arith = must(await d().from("arith_sessions").select("id,level,total,correct,completed").eq("date", today).order("created_at", { ascending: false }).limit(1)) as any[];
     const reviewDue = must(await d().from("wrong_items").select("id").eq("status", "resolved").lte("next_review_date", today)) as any[];
     const wrongOpen = must(await d().from("wrong_items").select("id,status").in("status", ["wrong_confirmed", "retry_waiting", "remedial_needed", "reviewing"])) as any[];
@@ -60,6 +64,8 @@ export const child: Record<string, H> = {
       items, arith: arith[0] ?? null,
       wrong: { open: wrongOpen.length, reviewDue: reviewDue.length },
       mood, weeklyReflectionDone: !!weekly, weekStart, carried: late.length,
+      review: (await reviewReady(today)).slice(0, 3),
+      polish: (must(await d().from("polish_items").select("id").eq("status", "open")) as any[]).length,
       xp: await xpTotal(),
     };
   },
@@ -83,11 +89,14 @@ export const child: Record<string, H> = {
   },
 
   async "item.start"(b) {
-    const it = must(await d().from("schedule_items").select("id,date,status").eq("id", req(b.id, "id")).single()) as any;
+    const it = must(await d().from("schedule_items").select("id,date,status,start_time").eq("id", req(b.id, "id")).single()) as any;
     if (it.status === "planned") {
       // 부모가 '시작하라고 말함'을 누르기 전에 시작했으면 스스로 시작
       const prompted = must(await d().from("item_events").select("id").eq("schedule_item_id", it.id).eq("kind", "prompt_start").limit(1)) as any[];
-      must(await d().from("schedule_items").update({ status: "in_progress", started_at: new Date().toISOString(), self_started: !prompted.length }).eq("id", it.id));
+      const started_at = new Date().toISOString();
+      must(await d().from("schedule_items").update({ status: "in_progress", started_at, self_started: !prompted.length }).eq("id", it.id));
+      // 재촉 없이 계획 시각 15분 안에 시작하면 코인(속도가 아니라 '스스로 시작'에 주는 것)
+      if (selfStartOk({ ...it, started_at, self_started: !prompted.length })) return { ok: true, coins: await coinNote([["self_start", await awardXp("self_start", it.id, it.date)]]) };
     } else if (it.status === "in_progress") {
       // 멈춘 과제를 다시 열면 재개로 기록
       const last = must(await d().from("item_events").select("kind").eq("schedule_item_id", it.id).in("kind", ["pause", "resume"]).order("at", { ascending: false }).limit(1)) as any[];
@@ -108,16 +117,68 @@ export const child: Record<string, H> = {
     }
     const data = b.data && typeof b.data === "object" ? JSON.parse(JSON.stringify(b.data).slice(0, 2000)) : null;
     must(await d().from("item_events").insert({ schedule_item_id: it.id, kind, by: "child", data }));
-    return { ok: true };
+    if (kind !== "self_check") return { ok: true };
+    // 제출 전 확인: 한 것을 하나라도 골랐으면 코인. 지난번에 정한 행동을 했다고 하면 실천으로 기록
+    const got: [string, number][] = [];
+    if ((data?.checks ?? []).length) got.push(["self_check", await awardXp("self_check", it.id)]);
+    if (data?.plan_id && typeof data.followed === "boolean") {
+      const up = must(await d().from("action_plans").update({ followed: data.followed, followed_item_id: it.id, checked_at: new Date().toISOString() }).eq("id", data.plan_id).is("followed", null).select("id")) as any[];
+      if (up.length && data.followed) got.push(["action_followed", await awardXp("action_followed", data.plan_id)]);
+    }
+    return { ok: true, coins: await coinNote(got) };
   },
 
   async "item.complete"(b) {
     const it = must(await d().from("schedule_items").select("id,date,status,kind").eq("id", req(b.id, "id")).single()) as any;
+    const got: [string, number][] = [];
     if (it.status !== "done") {
       must(await d().from("schedule_items").update({ status: "done", completed_at: new Date().toISOString() }).eq("id", it.id));
-      await awardXp("study_done", it.id, it.date);
+      const ev = must(await d().from("item_events").select("kind").eq("schedule_item_id", it.id).in("kind", ["parent_did", "pause"])) as any[];
+      // 부모가 '대신 해 줌'을 누른 과제는 완료 코인 없음
+      if (!ev.some((e) => e.kind === "parent_did")) got.push(["study_done", await awardXp("study_done", it.id, it.date)]);
+      // 멈췄거나 밀린 과제를 다시 이어서 끝냄
+      if (ev.some((e) => e.kind === "pause") || it.date < seoulToday()) got.push(["resumed", await awardXp("resumed", it.id)]);
     }
+    return { ok: true, coins: await coinNote(got) };
+  },
+
+  // 채점 뒤 돌아보기: 예상과 달랐던 이유 + 다음에 바꿀 행동 하나
+  async "plan.save"(b) {
+    const it = must(await d().from("schedule_items").select("id,subject").eq("id", req(b.id, "id")).single()) as any;
+    const r = (await reviewReady(seoulToday(), it.id))[0] ?? {};
+    const cut = (x: unknown) => (x == null || String(x).trim() === "" ? null : String(x).trim().slice(0, 200));
+    must(await d().from("action_plans").upsert({ schedule_item_id: it.id, subject: it.subject, why_diff: cut(b.why_diff), next_action: cut(b.next_action), est_correct: r.est_correct ?? null, actual_correct: r.correct ?? null, total: r.total ?? null, est_minutes: r.est_minutes ?? null, actual_minutes: r.minutes ?? null }, { onConflict: "schedule_item_id" }));
     return { ok: true };
+  },
+
+  // 맞았지만 보완: 이유를 더 써서 다시 낸다
+  async "polish.list"() {
+    const ps = must(await d().from("polish_items").select("id,attempt_answer_id,question_id,subject,reasons,status,created_at").in("status", ["open", "submitted"]).order("created_at")) as any[];
+    const qs = ps.length ? await withImages(must(await d().from("questions").select(Q_PUBLIC).in("id", ps.map((p) => p.question_id))) as any[]) : [];
+    const fbs = ps.length ? must(await d().from("feedbacks").select("attempt_answer_id,body").eq("visible_to_child", true).in("attempt_answer_id", ps.map((p) => p.attempt_answer_id))) as any[] : [];
+    return ps.map((p) => ({ ...p, attempt_answer_id: undefined, question: qs.find((q: any) => q.id === p.question_id) ?? null, feedback: fbs.filter((f) => f.attempt_answer_id === p.attempt_answer_id).map((f) => f.body) }));
+  },
+  async "polish.submit"(b) {
+    const text = String(req(b.text, "text")).trim().slice(0, 2000);
+    if (text.length < 2) throw new HttpError(400, "조금만 더 써 줘");
+    const up = must(await d().from("polish_items").update({ status: "submitted", child_text: text, submitted_at: new Date().toISOString() }).eq("id", req(b.id, "id")).eq("status", "open").select("id")) as any[];
+    if (!up.length) throw new HttpError(409, "이미 낸 거야");
+    return { ok: true, coins: await coinNote([["polish_done", await awardXp("polish_done", up[0].id)]]) };
+  },
+
+  // 내 기록: 예상 vs 실제, 스스로 시작, 정한 행동 실천(지난주와 비교). 점수·등급 없음, 부모 기록은 보내지 않음
+  async mystats() {
+    const today = seoulToday();
+    const mon = mondayOf(today), prev = addDays(mon, -7);
+    const its = must(await d().from("schedule_items").select("id,date,kind,start_time,started_at,self_started,status").gte("date", prev).lte("date", today).in("kind", ["study", "arith"])) as any[];
+    const plans = must(await d().from("action_plans").select("subject,why_diff,next_action,est_correct,actual_correct,total,est_minutes,actual_minutes,followed,created_at").order("created_at", { ascending: false }).limit(40)) as any[];
+    const wk = (from: string, to: string) => {
+      const w = its.filter((i) => i.date >= from && i.date <= to);
+      const pl = plans.filter((p) => p.created_at.slice(0, 10) >= from && p.created_at.slice(0, 10) <= to);
+      return { started: w.filter((i) => i.started_at).length, self: w.filter((i) => selfStartOk(i)).length, done: w.filter((i) => i.status === "done").length, planned: w.length, followed: plans.filter((p) => p.followed === true && p.created_at.slice(0, 10) >= addDays(from, -7) && p.created_at.slice(0, 10) <= to).length, plans: pl.length };
+    };
+    const coach = (must(await d().from("app_settings").select("value").eq("key", "coach").maybeSingle()) as any)?.value ?? null;
+    return { this_week: wk(mon, today), last_week: wk(prev, addDays(mon, -1)), recent: plans.filter((p) => p.est_correct != null || p.est_minutes != null).slice(0, 10), focus: coach?.focus ?? null };
   },
 
   async "assignment.get"(b) {
@@ -165,6 +226,7 @@ export const child: Record<string, H> = {
       out.push({ question_id: qid, correct: g.correct, pending: g.needsReview });
     }
     if (allAuto) must(await d().from("attempts").update({ status: "graded", graded_at: new Date().toISOString() }).eq("id", att.id));
+    if (allAuto) await afterGraded(att.id);
     await awardXp("assignment_submit", att.id);
     if (correctN) await awardXp("correct_first", att.id, seoulToday(), correctN * 2);
     return { attempt_id: att.id, results: out, correct: correctN, total: a.question_ids.length };
@@ -253,8 +315,13 @@ export const child: Record<string, H> = {
   async "wrong.cause"(b) {
     const cause = req(b.cause, "cause");
     if (!CAUSES.includes(cause)) throw new HttpError(400, "원인 값이 올바르지 않아요");
-    must(await d().from("error_causes").insert({ wrong_item_id: req(b.wrong_id, "wrong_id"), by: "child", cause, memo: b.memo ?? null }));
-    return { ok: true };
+    const wid = req(b.wrong_id, "wrong_id");
+    must(await d().from("error_causes").insert({ wrong_item_id: wid, by: "child", cause, memo: b.memo ?? null }));
+    // 틀린 이유를 고르는 것도 인정하는 행동. 부모 판단과 같으면 하나 더
+    const got: [string, number][] = [["cause_pick", await awardXp("cause_pick", wid)]];
+    const pc = must(await d().from("error_causes").select("cause").eq("wrong_item_id", wid).eq("by", "parent").order("created_at", { ascending: false }).limit(1)) as any[];
+    if (pc[0]?.cause === cause) got.push(["cause_match", await awardXp("cause_match", wid)]);
+    return { ok: true, coins: await coinNote(got) };
   },
 
   // 찾아보기 안내: 정답·해설·쪽수는 아이에게 보내지 않는다(부모 결정). 어떤 개념을 찾아볼지만 알려 준다.
@@ -353,7 +420,9 @@ export const child: Record<string, H> = {
     // 지난 주 성찰(비교용)
     const prevStart = period === "weekly" ? addDays(start, -7) : null;
     const prev = prevStart ? must(await d().from("reflections").select("answers").eq("period", period).eq("period_start", prevStart).maybeSingle()) : null;
-    return { period, period_start: start, reflection: row, previous: prev };
+    // 부모가 승인한 이번 주 코치 질문(주간 보고서에서 만든 것)
+    const coach = period === "weekly" ? (must(await d().from("app_settings").select("value").eq("key", "coach").maybeSingle()) as any)?.value ?? null : null;
+    return { period, period_start: start, reflection: row, previous: prev, coach: coach ? { questions: coach.questions ?? [], focus: coach.focus ?? null } : null };
   },
 
   async "reflection.save"(b) {
@@ -485,3 +554,45 @@ async function childPhotos(attemptId: string) {
 }
 
 export { WRONG_OPEN };
+
+// 채점이 끝났지만 아직 돌아보지 않은 공부: 예상(맞힐 개수·시간)과 실제를 나란히
+async function reviewReady(today: string, onlyId?: string) {
+  const COLS = "id,date,subject,title,assignment_id,started_at,completed_at,est_correct,est_minutes";
+  const its = (onlyId
+    ? must(await d().from("schedule_items").select(COLS).eq("id", onlyId))
+    : must(await d().from("schedule_items").select(COLS).eq("kind", "study").eq("status", "done").not("assignment_id", "is", null).gte("date", addDays(today, -14)))) as any[];
+  if (!its.length) return [];
+  const done = onlyId ? [] : (must(await d().from("action_plans").select("schedule_item_id").in("schedule_item_id", its.map((i) => i.id))) as any[]).map((p) => p.schedule_item_id);
+  const left = its.filter((i) => !done.includes(i.id));
+  if (!left.length) return [];
+  const atts = must(await d().from("attempts").select("id,assignment_id,status").eq("kind", "first").eq("status", "graded").in("assignment_id", left.map((i) => i.assignment_id))) as any[];
+  const ans = atts.length ? must(await d().from("attempt_answers").select("attempt_id,final_correct").in("attempt_id", atts.map((a) => a.id)).not("final_correct", "is", null)) as any[] : [];
+  const evs = must(await d().from("item_events").select("schedule_item_id,kind,at").in("schedule_item_id", left.map((i) => i.id)).in("kind", ["pause", "resume"])) as any[];
+  const out = [];
+  for (const i of left) {
+    const at = atts.find((a) => a.assignment_id === i.assignment_id);
+    if (!at) continue;
+    const a = ans.filter((x) => x.attempt_id === at.id);
+    out.push({ id: i.id, date: i.date, subject: i.subject, title: i.title, est_correct: i.est_correct, correct: a.filter((x) => x.final_correct).length, total: a.length, est_minutes: i.est_minutes, minutes: activeMinutes(i, evs.filter((e) => e.schedule_item_id === i.id)) });
+  }
+  return out;
+}
+
+// 지난주 몫 코인(한 번만): 매일 하는 공부 주 5일 이상, 스스로 시작 비율이 지지난주보다 좋아짐
+async function weeklyCoins(today: string) {
+  const mon = addDays(mondayOf(today), -7), sun = addDays(mon, 6);
+  const ref = `week:${mon}`;
+  const have = must(await d().from("xp_events").select("code").eq("ref", ref).in("code", ["streak_week", "better_week"])) as any[];
+  if (have.length >= 2) return;
+  const its = must(await d().from("schedule_items").select("date,kind,subject,start_time,started_at,self_started,status").gte("date", addDays(mon, -7)).lte("date", sun)) as any[];
+  if (!have.some((h) => h.code === "streak_week")) {
+    const daily = its.filter((i) => i.date >= mon && (i.kind === "arith" || ["vocab", "writing"].includes(i.subject)));
+    const days = [...new Set(daily.map((i) => i.date))].filter((dt) => daily.filter((i) => i.date === dt).every((i) => i.status === "done"));
+    if (days.length >= 5) await awardXp("streak_week", ref, today);
+  }
+  if (!have.some((h) => h.code === "better_week")) {
+    const rate = (from: string, to: string) => { const w = its.filter((i) => i.date >= from && i.date <= to && ["study", "arith"].includes(i.kind) && i.started_at); return w.length >= 5 ? w.filter((i) => selfStartOk(i)).length / w.length : null; };
+    const a = rate(addDays(mon, -7), addDays(mon, -1)), b = rate(mon, sun);
+    if (a !== null && b !== null && b > a) await awardXp("better_week", ref, today);
+  }
+}
