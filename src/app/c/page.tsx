@@ -416,15 +416,18 @@ function Assignment({ a, api, say, reloadA, onMathDone }: Any) {
       {sci && !sciCardFirst && !submitted && <Card className="mb-3 bg-sky-50 text-lg">💪 먼저 아는 만큼 풀어 보자. 다 내면 개념 카드가 열려.</Card>}
       {submitted && (a.concepts ?? []).length > 0 && (!sci || !sciCardFirst) && <ConceptCards cards={a.concepts} lead="다 풀었으니 이제 개념 카드를 읽어 봐. 틀린 문제는 읽고 나서 오답 탭에서 다시 풀자." />}
       {submitted && sciCardFirst && (a.concepts ?? []).length > 0 && <details className="mb-3"><summary className="cursor-pointer text-lg font-semibold text-indigo-700">📘 개념 카드 다시 보기</summary><div className="mt-2"><ConceptCards cards={a.concepts} /></div></details>}
-      {submitted && sci && <Card className="mb-3 bg-sky-50 text-lg">📘 채점이 끝나면 틀린 문제는 KJSO 학습지에서 그 부분을 찾아 읽고 오답 탭에서 다시 풀자.</Card>}
+      {submitted && sci && <Card className="mb-3 bg-sky-50 text-lg">📘 {results.some((x: Any) => x.pending) || !results.length ? "부모님이 채점하면 " : ""}틀린 문제는 개념 카드와 KJSO 학습지에서 그 부분을 찾아 읽고 오답 탭에서 다시 풀자.</Card>}
       {contents.map((c: Any) => <Card key={c.id} className="mb-3"><h3 className="mb-1 text-lg font-bold">{c.title}</h3><div className="whitespace-pre-wrap text-lg leading-relaxed">{c.body}</div>{c.source_ref && <p className="mt-1 text-sm text-slate-500">{c.source_ref}</p>}</Card>)}
-      {as.mode === "online" && <div className="mb-3 grid items-start gap-3 lg:grid-cols-2">{questions.map((q: Any, idx: number) => {
+      {as.mode === "online" && <div className="mb-3 grid items-start gap-3 lg:grid-cols-2">{questions.map((q: Any, idx0: number) => {
         const r = results.find((x: Any) => x.question_id === q.id);
+        // '질문 먼저'는 문제 수에 세지 않는다(번호 없이 💭)
+        const isOpener = q.data?.role === "opener";
+        const idx = idx0 - questions.slice(0, idx0).filter((x: Any) => x.data?.role === "opener").length;
         return (
           <Card key={q.id}>
             <KpsoTag q={q} />
             {q.data?.role === "opener" && <p className="mb-1 font-bold text-violet-700">💭 질문 먼저 · 정답은 없어, 지금 내 생각을 써 봐</p>}
-            <p className="mb-3 whitespace-pre-wrap text-lg font-semibold leading-relaxed"><span className="mr-2 inline-flex h-8 w-8 items-center justify-center rounded-full bg-indigo-600 text-base text-white">{idx + 1}</span>{q.image_url ? "" : q.prompt}</p>
+            <p className="mb-3 whitespace-pre-wrap text-lg font-semibold leading-relaxed"><span className={`mr-2 inline-flex h-8 w-8 items-center justify-center rounded-full text-base text-white ${isOpener ? "bg-violet-500" : "bg-indigo-600"}`}>{isOpener ? "💭" : idx + 1}</span>{q.image_url ? "" : q.prompt}</p>
             {q.image_url && <QImage url={q.image_url} />}
             {q.subject === "writing" && q.data?.word && <div className="mb-2"><SayWord word={q.data.word} /></div>}
             {q.data?.text && <p className={`mb-2 whitespace-pre-wrap rounded-lg p-3 ${q.subject === "writing" ? "bg-teal-50 text-xl leading-relaxed ring-1 ring-teal-200" : "bg-slate-50"}`}>{q.data.text}</p>}
@@ -436,7 +439,7 @@ function Assignment({ a, api, say, reloadA, onMathDone }: Any) {
         );
       })}</div>}
       {as.mode === "online" && !questions.length && <Card className="mb-3 text-center text-slate-500">문제를 준비하고 있어. 조금만 기다려 줘!</Card>}
-      {!photoMode && as.mode === "online" && !submitted && questions.length > 0 && <Btn disabled={busy} onClick={() => sc.ask(() => run(async () => { const r = await api("assignment.submit_online", { assignment_id: as.id, answers: questions.map((q: Any) => ({ question_id: q.id, answer: ans[q.id] ?? null })) }); say(`${r.total}문제 중 ${r.correct}개 맞았어`); reloadA(); }).then(() => {}))}>제출하기</Btn>}
+      {!photoMode && as.mode === "online" && !submitted && questions.length > 0 && <Btn disabled={busy} onClick={() => sc.ask(() => run(async () => { const r = await api("assignment.submit_online", { assignment_id: as.id, answers: questions.map((q: Any) => ({ question_id: q.id, answer: ans[q.id] ?? null })) }); const n = (r.results ?? []).filter((x: Any) => x.correct !== null || x.pending).length || r.total; const p = (r.results ?? []).filter((x: Any) => x.pending).length; say(p ? `${n}문제 중 ${r.correct}개 맞았어. ${p}문제는 부모님이 확인해 줄 거야` : `${n}문제 중 ${r.correct}개 맞았어`); reloadA(); }).then(() => {}))}>제출하기</Btn>}
       {(as.mode === "paper" || (photoMode && questions.length > 0)) && (
         <Card>
           <p className="mb-2 text-lg font-semibold">{!submitted ? (photoMode ? "식과 풀이를 쓴 노트를 사진으로 찍자" : "종이에 푼 풀이를 사진으로 찍자") : pendingPhotos ? "사진을 냈어. 부모님이 채점할 거야." : "채점이 끝났어."}</p>
@@ -541,7 +544,7 @@ function isPhotoWork(as: Any, questions: Any[]) {
   return as.subject === "math" || questions.every((q: Any) => q.data?.answer_mode === "photo");
 }
 
-// KPSO 문제 표시: 유형·사고 유형 칩, 막혔을 때만 여는 생각의 길잡이
+// KPSO 문제 표시: 개념 확인 / 서술형 유형·사고 유형 칩 (힌트는 없음)
 function KpsoTag({ q }: Any) {
   const k = q?.data?.kpso;
   if (!k || q.data?.role === "opener") return null;
@@ -660,7 +663,7 @@ function Wrong({ api, say, reload }: Any) {
   );
 }
 
-// 개념 카드: 사회는 문제를 낸 뒤에, 과학은 첫날 문제 전에 서버가 보내 준다
+// 개념 카드: 사회와 과학 첫날은 문제를 낸 뒤에, 과학 둘째 날(서술형)은 처음부터 서버가 보내 준다
 // ■ 줄마다 색이 다른 작은 카드로 나누고, "말: 뜻" 줄은 앞말을 굵게, → 는 눈에 띄게 보여 준다
 const CARD_TONES = [
   { box: "bg-sky-50 ring-sky-200", head: "bg-sky-500", dot: "text-sky-500" },
