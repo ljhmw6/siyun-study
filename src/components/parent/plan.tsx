@@ -86,9 +86,9 @@ function Progress({ api, say }: P) {
   const load = useCallback(async () => {
     const [ov, qs, asg, items, sets] = await Promise.all([
       api("progress.overview"),
-      api("crud.list", { table: "questions", select: "id,unit_id,review_status,qtype,core,similar_of", limit: 2000 }),
+      api("crud.list", { table: "questions", select: "id,unit_id,review_status,qtype,core,similar_of,day:data->day", eq: { review_status: "approved" }, limit: 2000 }),
       api("crud.list", { table: "assignments", select: "id,question_ids", limit: 2000 }),
-      api("crud.list", { table: "schedule_items", select: "assignment_id,status", limit: 2000 }),
+      api("crud.list", { table: "schedule_items", select: "assignment_id,status,date", limit: 2000 }),
       api("crud.list", { table: "subject_settings" }),
     ]);
     setO({ ...ov, qs, asg, items, sets });
@@ -101,9 +101,12 @@ function Progress({ api, say }: P) {
   const doneAsg = new Set(o.items.filter((i: Any) => i.status === "done" && i.assignment_id).map((i: Any) => i.assignment_id));
   const assigned = new Set<string>(o.asg.flatMap((a: Any) => a.question_ids ?? []));
   const finished = new Set<string>(o.asg.filter((a: Any) => doneAsg.has(a.id)).flatMap((a: Any) => a.question_ids ?? []));
-  const pool = (unitIds: string[]) => o.qs.filter((q: Any) => unitIds.includes(q.unit_id) && q.review_status === "approved" && !q.similar_of && (q.qtype !== "paper" || q.core));
   const plans = o.plans.filter((p: Any) => p.subject === sub).sort((a: Any, b: Any) => a.start_date.localeCompare(b.start_date));
   const set = o.sets.find((x: Any) => x.subject === sub);
+  // 일정 만들기(nextBatch)와 같은 기준: 승인·원본·(종이는 핵심만), 하루 묶음(과학 KPSO)은 day 있는 문제만
+  const byDay = set?.config?.batch === "day";
+  const pool = (unitIds: string[]) => o.qs.filter((q: Any) => unitIds.includes(q.unit_id) && q.review_status === "approved" && !q.similar_of && (q.qtype !== "paper" || q.core) && (!byDay || q.day != null));
+  const asgQ = new Map<string, string[]>(o.asg.map((a: Any) => [a.id, a.question_ids ?? []]));
 
   return (
     <>
@@ -123,16 +126,18 @@ function Progress({ api, say }: P) {
         const live = today >= p.start_date && today <= p.end_date;
         const state = today > p.end_date ? "끝남" : live ? "진행 중" : `D-${dayDiff(today, p.start_date)}`;
         const gap = live || today > p.end_date ? Math.round((nDone - expected) / Math.max(1, pd)) : 0;
-        // 준비된(아직 배정 안 된) 문제로 버틸 수 있는 공부 날 수
+        // 문제가 언제까지 채워져 있나: 이미 일정에 들어간 날(배정된 문제) + 아직 배정 안 된 문제로 이어 갈 수 있는 날
         const fromD = today < p.start_date ? p.start_date : today;
-        const coverDays = Math.floor(left / Math.max(1, pd));
         const futureDays = studyDays(set, fromD, p.end_date);
-        const coverUntil = futureDays[Math.min(coverDays, futureDays.length) - 1];
-        // 앞으로 2주 안에 필요한 양과 비교 (하루 몫보다 많이 모자랄 때만 경고)
-        const win = futureDays.filter((d) => d <= addD(today, 14));
-        const winNeed = win.reduce((s, d) => s + perDay(set, d), 0);
-        const short = today <= p.end_date && win.length > 0 && winNeed - left > pd;
-        const later = today <= p.end_date && !short && coverDays < futureDays.length;
+        const ids = new Set(qs.map((q: Any) => q.id));
+        const lastSched = o.items.filter((i: Any) => i.assignment_id && i.date && (asgQ.get(i.assignment_id) ?? []).some((id) => ids.has(id))).map((i: Any) => i.date as string).sort().pop() ?? "";
+        const after = futureDays.filter((d) => d > lastSched);
+        const extra = Math.min(Math.floor(left / Math.max(1, pd)), after.length);
+        const coverUntil: string | undefined = extra > 0 ? after[extra - 1] : lastSched >= fromD ? lastSched : undefined;
+        const firstGap = futureDays.find((d) => !coverUntil || d > coverUntil);
+        // 2주 안에 문제가 비는 날이 오면 경고, 그보다 뒤면 안내만
+        const short = today <= p.end_date && !!firstGap && firstGap <= addD(today, 14);
+        const later = today <= p.end_date && !!firstGap && !short;
         const prepBy = addD(p.start_date, -14);
         const unitsInPlan = p.unit_ids.map((id: string) => o.units.find((u: Any) => u.id === id)).filter(Boolean);
         const uDone = unitsInPlan.filter((u: Any) => st(u.id) === "done" || st(u.id) === "skipped").length;
@@ -149,8 +154,8 @@ function Progress({ api, say }: P) {
               <Stat label="끝낸 단원" value={`${uDone} / ${unitsInPlan.length}`} sub="단원 진행 표시 기준" />
             </div>
             <PlanBar start={p.start_date} end={p.end_date} today={today} done={nDone} need={need} />
-            {short && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">⚠️ 준비된 문제가 {left}개 남아 {coverUntil ? `${md(coverUntil)}까지` : "오늘 몫도 안 되는"} 분량이에요. 2주 앞서 준비하려면 문제를 더 넣어야 해요. (Claude에게 &quot;{SUBJECT_LABEL[sub]} 문제 추가해줘&quot;)</p>}
-            {later && <p className="mt-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-500">📦 준비된 문제 {left}개{coverUntil ? ` (${md(coverUntil)}까지 분량)` : ""}. 나머지는 {win.length === 0 ? `시작 2주 전(${md(prepBy)})부터` : "2주씩 앞서"} 채워 넣을 예정이에요.</p>}
+            {short && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">⚠️ {coverUntil ? `준비된 문제는 ${md(coverUntil)}까지 분량이라` : "아직 준비된 문제가 없어"} {md(firstGap!)}부터 낼 문제가 없어요. 2주 앞서 준비하려면 문제를 더 넣어야 해요. (Claude에게 &quot;{SUBJECT_LABEL[sub]} 문제 추가해줘&quot;)</p>}
+            {later && <p className="mt-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-500">📦 {coverUntil ? `준비된 문제는 ${md(coverUntil)}까지 분량이에요.` : "아직 준비된 문제가 없어요."} 나머지는 {p.start_date > addD(today, 14) ? `시작 2주 전(${md(prepBy)})부터` : "2주씩 앞서"} 채워 넣을 예정이에요.</p>}
             <details className="mt-3"><summary className="cursor-pointer text-sm font-semibold text-indigo-700">단원 {unitsInPlan.length}개 보기·진행 표시</summary>
               <ol className="mt-2 divide-y divide-slate-100">{unitsInPlan.map((u: Any, k: number) => {
                 const uq = pool([u.id]); const ud = uq.filter((q: Any) => finished.has(q.id)).length;
