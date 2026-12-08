@@ -27,6 +27,8 @@ function Attempt({ a, photos, api, say, reload }: P & { a: Any; photos: Any[]; r
   const [sum, setSum] = useState({ total: "", correct: "", memo: "" });
   const [picked, setPicked] = useState<string[]>([]);
   const [more, setMore] = useState<Record<string, string[]>>({});
+  // 틀린 문제마다 시윤이에게 보낼 말(AI 한마디로 미리 채움). 채점 완료 때 오답 카드 피드백으로 보냄
+  const [qfb, setQfb] = useState<Record<string, string>>({});
   const aiPending = (a.ai ?? []).filter((o: Any) => o.status === "pending");
   const aiFor = (qid: string) => aiItemFor(a.ai ?? [], qid);
   const kindLabel = { first: "처음 풀이", retry: "재풀이", remedial: "보충 문제", review: "누적 복습" }[a.kind as string];
@@ -62,12 +64,15 @@ function Attempt({ a, photos, api, say, reload }: P & { a: Any; photos: Any[]; r
                       </div>
                       {qp.length > 0 && <div className="flex flex-wrap content-start gap-2">{qp.map((p, j) => p.url && <a key={j} href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt="풀이 사진" className="max-h-72 rounded-lg ring-1 ring-slate-300" /></a>)}</div>}
                     </div>
-                    <AiInline it={aiFor(qq.id)} />
+                    <AiInline it={aiFor(qq.id)} hideFeedback={on} />
                     <div className="mt-2 flex gap-2">
                       <button onClick={() => { setPicked(on ? picked.filter((x) => x !== qq.id) : [...picked, qq.id]); if (!on) { const m = { ...more }; delete m[qq.id]; setMore(m); } }} className={`flex-1 rounded-lg py-2 text-base font-bold ring-1 ${on ? "bg-rose-500 text-white ring-rose-500" : "bg-slate-50 text-slate-600 ring-slate-300"}`}>{on ? "❌ 틀림 (다시 누르면 취소)" : "틀렸으면 눌러요"}</button>
                       {!on && <button onClick={() => { const m = { ...more }; if (m[qq.id]) delete m[qq.id]; else m[qq.id] = []; setMore(m); }} className={`flex-1 rounded-lg py-2 text-base font-bold ring-1 ${more[qq.id] ? "bg-sky-500 text-white ring-sky-500" : "bg-slate-50 text-slate-600 ring-slate-300"}`}>{more[qq.id] ? "⭕ 맞았지만 보완 (취소)" : "맞았지만 보완"}</button>}
                     </div>
                     {more[qq.id] && <ReasonChips v={more[qq.id]} set={(v) => setMore({ ...more, [qq.id]: v })} />}
+                    {on && <div className="mt-2"><p className="text-sm font-semibold text-slate-600">시윤이에게 보낼 말 <span className="font-normal text-slate-500">(오답 카드에 보여요, 비우면 안 보내요)</span></p>
+                      <textarea rows={3} className={inputCls + " mt-1"} value={qfb[qq.id] ?? (aiFor(qq.id)?.feedback ?? "")} onChange={(e) => setQfb({ ...qfb, [qq.id]: e.target.value })} placeholder="시윤이에게 한마디(선택)" />
+                      {qfb[qq.id] === undefined && aiFor(qq.id)?.feedback && <p className="text-xs text-indigo-600">🤖 AI 제안으로 미리 채웠어요. 고치거나 지워도 돼요.</p>}</div>}
                   </div>
                 );
               })}</div>
@@ -79,7 +84,14 @@ function Attempt({ a, photos, api, say, reload }: P & { a: Any; photos: Any[]; r
           {wrong.map((w, i) => <div key={i} className="mb-2 flex gap-2"><input className={inputCls + " w-24"} placeholder="쪽" value={w.page} onChange={(e) => setWrong(wrong.map((x, j) => j === i ? { ...x, page: e.target.value } : x))} /><input className={inputCls + " w-28"} placeholder="번호" value={w.number} onChange={(e) => setWrong(wrong.map((x, j) => j === i ? { ...x, number: e.target.value } : x))} /><input className={inputCls} placeholder="메모(나만 봐요)" value={w.note} onChange={(e) => setWrong(wrong.map((x, j) => j === i ? { ...x, note: e.target.value } : x))} /><Btn kind="ghost" onClick={() => setWrong(wrong.filter((_, j) => j !== i))}>×</Btn></div>)}
           <Btn kind="sub" onClick={() => setWrong([...wrong, { page: "", number: "", note: "" }])}>＋ 틀린 문제 추가</Btn>
           <div className="mt-3 flex gap-2"><input className={inputCls + " w-28"} placeholder="총 문제 수" value={sum.total} onChange={(e) => setSum({ ...sum, total: e.target.value })} /><input className={inputCls + " w-28"} placeholder="맞은 수" value={sum.correct} onChange={(e) => setSum({ ...sum, correct: e.target.value })} /><input className={inputCls} placeholder="총평 메모" value={sum.memo} onChange={(e) => setSum({ ...sum, memo: e.target.value })} /></div>
-          <div className="mt-3"><Btn disabled={Object.values(more).some((v) => !v.length)} onClick={async () => { const r = await api("grading.paper", { attempt_id: a.id, subject: a.assignment?.subject, wrong: [...picked.map((id) => ({ question_id: id })), ...wrong.filter((w) => w.number).map((w) => ({ page: w.page ? Number(w.page) : undefined, number: w.number, note: w.note || undefined }))], more: Object.entries(more).map(([question_id, reasons]) => ({ question_id, reasons })), summary: sum }); say(`채점 완료, 오답 ${r.wrong_items.length}개를 시윤이에게 보여요`); reload(); }}>채점 완료</Btn></div>
+          <div className="mt-3"><Btn disabled={Object.values(more).some((v) => !v.length)} onClick={async () => { const r = await api("grading.paper", { attempt_id: a.id, subject: a.assignment?.subject, wrong: [...picked.map((id) => ({ question_id: id })), ...wrong.filter((w) => w.number).map((w) => ({ page: w.page ? Number(w.page) : undefined, number: w.number, note: w.note || undefined }))], more: Object.entries(more).map(([question_id, reasons]) => ({ question_id, reasons })), summary: sum });
+            // 표시한 틀린 문제(picked)가 앞에서부터 같은 순서로 오답이 됨 → 그 오답에 보낼 말 붙이기
+            let sent = 0;
+            for (let i = 0; i < picked.length && i < (r.wrong_items?.length ?? 0); i++) {
+              const t = (qfb[picked[i]] ?? aiFor(picked[i])?.feedback ?? "").trim();
+              if (t) { await api("wrong.feedback", { wrong_id: r.wrong_items[i], body: t }).catch(() => {}); sent++; }
+            }
+            say(`채점 완료, 오답 ${r.wrong_items.length}개를 시윤이에게 보여요${sent ? ` (한마디 ${sent}개 함께)` : ""}`); reload(); }}>채점 완료</Btn></div>
         </div>
       ) : (
         <div className="mt-3 grid gap-3">{a.answers.filter((x: Any) => x.final_correct === null).map((x: Any) => <Answer key={x.id} x={x} a={a} api={api} say={say} reload={reload} />)}</div>
@@ -136,7 +148,7 @@ function aiItemFor(outs: Any[], qid: string, answerId?: string): Any | null {
 }
 
 // 문제 카드 안에 바로 보이는 AI 판독
-function AiInline({ it }: { it: Any | null }) {
+function AiInline({ it, hideFeedback }: { it: Any | null; hideFeedback?: boolean }) {
   if (!it) return null;
   const tone = it.suggest_correct === true ? "border-emerald-200 bg-emerald-50" : it.suggest_correct === false ? "border-rose-200 bg-rose-50" : "border-indigo-200 bg-indigo-50";
   return (
@@ -144,7 +156,7 @@ function AiInline({ it }: { it: Any | null }) {
       <p className="font-semibold">🤖 AI {it.suggest_correct === true ? "⭕ 맞음 제안" : it.suggest_correct === false ? "❌ 틀림 제안" : "판단 안 함"}{it.confidence && it.confidence !== "-" && <span className="ml-1 font-normal text-slate-500">(확신 {it.confidence})</span>}</p>
       {it.answer !== undefined && <p className="text-slate-600">읽은 풀이: {String(it.answer)}</p>}
       {it.reason && <p className="mt-0.5">{it.reason}</p>}
-      {it.feedback && <p className="mt-1 rounded bg-white/70 p-1.5 text-teal-900">시윤이에게: {it.feedback}</p>}
+      {it.feedback && !hideFeedback && <p className="mt-1 rounded bg-white/70 p-1.5 text-teal-900">시윤이에게: {it.feedback}</p>}
     </div>
   );
 }
