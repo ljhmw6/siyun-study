@@ -9,6 +9,7 @@ type P = { api: (op: string, a?: Any) => Promise<Any>; say: (m: string) => void 
 
 export function WrongMgr({ api, say }: P) {
   const [list, setList] = useState<Any[] | null>(null);
+  const [aiFb, setAiFb] = useState<Record<string, string>>({});
   const [f, setF] = useState({ status: "", subject: "" });
   const load = useCallback(async () => {
     const ws: Any[] = await api("wrong.list", { status: f.status || undefined, subject: f.subject || undefined });
@@ -16,6 +17,11 @@ export function WrongMgr({ api, say }: P) {
     const qids = [...new Set(ws.flatMap((w) => [w.question_id, w.retry_question_id].filter(Boolean)))] as string[];
     const ans = await wrongAnswers(qids).catch(() => [] as Any[]);
     setList(ws.map((w) => ({ ...w, answers: ans.filter((a) => a.question_id === w.question_id || a.question_id === w.retry_question_id) })));
+    // 유사 문제 AI 제안에 담긴 '시윤이에게 해 줄 말' → 피드백 칸 미리 채우기용
+    const outs: Any[] = await api("ai.outputs", { feature: "similar_gen" }).catch(() => []);
+    const m: Record<string, string> = {};
+    for (const o of outs) { const t = (o.edited_output ?? o.output)?.feedback; const id = o.target?.wrong_id; if (o.status !== "rejected" && id && t && !m[id]) m[id] = String(t); }
+    setAiFb(m);
   }, [api, f]);
   useEffect(() => { load(); }, [load]);
   return (
@@ -26,15 +32,16 @@ export function WrongMgr({ api, say }: P) {
         <select className={inputCls + " max-w-40"} value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })}><option value="">모든 과목</option>{["math", "science", "social", "vocab", "writing"].map((k) => <option key={k} value={k}>{SUBJECT_LABEL[k]}</option>)}</select>
       </div>
       <PolishMgr api={api} say={say} />
-      {list?.map((w) => <One key={w.id} w={w} api={api} say={say} reload={load} />)}
+      {list?.map((w) => <One key={w.id} w={w} aiFb={aiFb[w.id] ?? ""} api={api} say={say} reload={load} />)}
       {list && !list.length && <Card>해당하는 오답이 없어요.</Card>}
     </>
   );
 }
 
-function One({ w, api, say, reload }: P & { w: Any; reload: () => void }) {
+function One({ w, aiFb, api, say, reload }: P & { w: Any; aiFb: string; reload: () => void }) {
   const [open, setOpen] = useState(false);
-  const [fb, setFb] = useState("");
+  const [fbEdit, setFb] = useState<string | null>(null);
+  const fb = fbEdit ?? aiFb;
   const cause = (by: string) => w.causes.filter((c: Any) => c.by === by).pop();
   const q = w.questions;
   const sims = useSims(api, open, w.question_id);
@@ -66,6 +73,7 @@ function One({ w, api, say, reload }: P & { w: Any; reload: () => void }) {
           </div>
           {sims.length > 0 && <div className="mt-2"><p className="font-semibold">승인된 유사 문제로 재도전</p>{sims.map((s: Any) => <div key={s.id} className="mb-1 flex items-center gap-2"><span className="flex-1 truncate">{s.prompt}</span><Btn kind="sub" onClick={async () => { await api("wrong.assign_retry", { wrong_id: w.id, question_id: s.id }); say("유사 문제로 재도전 지정"); reload(); }}>지정</Btn></div>)}</div>}
           <div className="mt-3 flex gap-2"><input className={inputCls} placeholder="시윤이에게 보여줄 피드백" value={fb} onChange={(e) => setFb(e.target.value)} /><Btn kind="sub" disabled={!fb} onClick={async () => { await api("wrong.feedback", { wrong_id: w.id, body: fb }); setFb(""); say("저장했어요"); reload(); }}>보내기</Btn></div>
+          {aiFb && fb === aiFb && <p className="mt-0.5 text-xs text-indigo-600">🤖 AI 제안으로 미리 채웠어요. 고치거나 지워도 돼요.</p>}
           <p className="mt-3 font-semibold">상태 변경 이력</p>
           {w.log.map((l: Any) => <p key={l.id} className="text-sm text-slate-600">{l.at.slice(0, 16).replace("T", " ")} · {l.actor === "child" ? "시윤" : l.actor === "parent" ? "부모" : "시스템"} · {l.from_status ? STATUS_LABEL[l.from_status] + " → " : ""}{STATUS_LABEL[l.to_status]} {l.note && `(${l.note})`}</p>)}
           {w.remediations.map((r: Any) => <p key={r.id} className="mt-1 text-sm">보충: {r.status === "done" ? "완료" : "진행"} {r.note}</p>)}
