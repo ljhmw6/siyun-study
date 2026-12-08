@@ -191,7 +191,10 @@ export async function evaluateProgress() {
   const made: any[] = [];
   const add = async (p: any) => {
     if (pending.some((x) => x.subject === p.subject && x.kind === p.kind && (x.unit_id ?? null) === (p.unit_id ?? null))) return;
-    made.push(must(await d().from("progress_proposals").insert(p).select("*").single()));
+    // 점검이 동시에 두 번 돌면(화면 두 번 열기 등) 위 확인을 둘 다 통과한다 → DB의 대기 중 중복 금지 인덱스에 걸리면 건너뜀
+    const r = await d().from("progress_proposals").insert(p).select("*").single();
+    if ((r.error as any)?.code === "23505") return;
+    made.push(must(r));
   };
   for (const s of subjects) {
     // 밀린 공부는 다음 날로 이어지고 일요일에 끝내는 게 원칙 → 지난주(이번 주 월요일 전) 것이 남아 있을 때만 '뒤로 미루기' 제안
