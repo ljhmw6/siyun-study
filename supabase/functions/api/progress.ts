@@ -134,7 +134,7 @@ async function buildSchedule(from: string, to: string) {
       }
       // 교재 문제라도 문제 그림이 있으면 화면에 보여 주는 과제(online)로 만든다
       const paper = b.questions.every((q: any) => q.qtype === "paper" && !q.data?.image);
-      const dayLabel = b.day == null ? "" : b.day === 1 ? "첫날 · 개념 읽고 확인 · " : "둘째 날 · 서술형 · ";
+      const dayLabel = b.day == null ? "" : b.day === 1 ? "첫날 · 개념 확인 · " : "둘째 날 · 서술형 · ";
       const detail = paper ? pageSummary(b.questions) : `${dayLabel}${b.questions.filter((q: any) => q.data?.role !== "opener").length}문제`;
       const a = must(await d().from("assignments").insert({ subject: s.code, unit_id: b.unit.id, title: `${s.name} · ${b.unit.title}`, mode: paper ? "paper" : "online", question_ids: b.questions.map((q: any) => q.id), material_id: b.questions[0].material_id ?? b.unit.material_id ?? null, pages: paper ? detail : null, due_date: date, auto: true }).select("id").single()) as any;
       for (const q of b.questions) used[s.code].add(q.id);

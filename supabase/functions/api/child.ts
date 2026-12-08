@@ -40,6 +40,10 @@ export const child: Record<string, H> = {
     const ss = must(await d().from("subject_settings").select("subject,first_step")) as any[];
     const aids = items0.map((i) => i.assignment_id).filter(Boolean);
     const asg = aids.length ? must(await d().from("assignments").select("id,question_ids").in("id", aids)) as any[] : [];
+    // 문제 수에서 '질문 먼저'(과학 opener, 채점 안 함)는 뺀다
+    const allQ = [...new Set(asg.flatMap((a) => a.question_ids ?? []))];
+    const openers = new Set(allQ.length ? (must(await d().from("questions").select("id").in("id", allQ).contains("data", { role: "opener" })) as any[]).map((q) => q.id) : []);
+    const qCount = (aid: string) => { const ids = asg.find((a) => a.id === aid)?.question_ids; return ids ? ids.filter((x: string) => !openers.has(x)).length : null; };
     const iids = items0.map((i) => i.id);
     const evs = iids.length ? must(await d().from("item_events").select("schedule_item_id,kind,at").in("schedule_item_id", iids).in("kind", ["pause", "resume", "help", "parent_help"]).order("at")) as any[] : [];
     // 지난번에 정한 행동(같은 과목, 아직 실천 확인 전)
@@ -49,7 +53,7 @@ export const child: Record<string, H> = {
       const lastPR = [...e].reverse().find((x) => x.kind === "pause" || x.kind === "resume");
       const lastH = [...e].reverse().find((x) => x.kind === "help" || x.kind === "parent_help");
       const lp = i.status !== "done" ? plans.find((p) => p.subject === i.subject && p.schedule_item_id !== i.id) : null;
-      return { ...i, first_step: ss.find((x) => x.subject === i.subject)?.first_step ?? null, q_count: asg.find((a) => a.id === i.assignment_id)?.question_ids?.length ?? null, paused: lastPR?.kind === "pause", help_waiting: lastH?.kind === "help", last_plan: lp ? { id: lp.id, action: lp.next_action } : null };
+      return { ...i, first_step: ss.find((x) => x.subject === i.subject)?.first_step ?? null, q_count: i.assignment_id ? qCount(i.assignment_id) : null, paused: lastPR?.kind === "pause", help_waiting: lastH?.kind === "help", last_plan: lp ? { id: lp.id, action: lp.next_action } : null };
     });
     await weeklyCoins(today);
     // 다음 할 일: 오늘 아이가 고른 것(아직 안 끝난 것)
@@ -282,7 +286,8 @@ export const child: Record<string, H> = {
     if (allAuto) await afterGraded(att.id);
     await awardXp("assignment_submit", att.id);
     if (correctN) await awardXp("correct_first", att.id, seoulToday(), correctN * 2);
-    return { attempt_id: att.id, results: out, correct: correctN, total: a.question_ids.length };
+    const total = qs.filter((q) => q.data?.role !== "opener").length;
+    return { attempt_id: att.id, results: out, correct: correctN, total };
   },
 
   async "assignment.submit_paper"(b) {

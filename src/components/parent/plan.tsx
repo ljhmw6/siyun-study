@@ -139,7 +139,7 @@ function Progress({ api, say }: P) {
         return (
           <Card key={p.id} className="mb-4">
             <div className="flex flex-wrap items-start gap-2">
-              <div className="min-w-0 flex-1"><h3 className="text-xl font-bold">{p.label}</h3><p className="text-sm text-slate-500">{md(p.start_date)} ~ {md(p.end_date)} · 공부하는 날 {days.length}일 · 하루 {pd}문제</p></div>
+              <div className="min-w-0 flex-1"><h3 className="text-xl font-bold">{p.label}</h3><p className="text-sm text-slate-500">{md(p.start_date)} ~ {md(p.end_date)} · 공부하는 날 {days.length}일 · {set?.config?.batch === "day" ? (set?.amount ?? "한 단원 이틀") : `하루 ${pd}문제`}</p></div>
               <Pill tone={state === "진행 중" ? "indigo" : state === "끝남" ? "slate" : "sky"}>{state}</Pill>
               {(live || today > p.end_date) && expected > 0 && <Pill tone={gap >= 0 ? "green" : gap >= -2 ? "amber" : "rose"}>{gap >= 0 ? (gap === 0 ? "예정대로" : `${gap}일 앞섬`) : `${-gap}일 늦음`}</Pill>}
             </div>
