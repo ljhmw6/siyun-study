@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Btn, Card, H, inputCls, Pill, Loading } from "../ui";
 import { POLISH_REASONS, SUBJECT_LABEL } from "@/lib/api";
+import { ReportV2 } from "./report";
 import { answerText } from "./content";
 
 type Any = any;
@@ -181,7 +182,7 @@ export function AiBox({ o, api, say, reload, compact }: P & { o: Any; reload: ()
     <div className="mt-3 rounded-xl border border-indigo-200 bg-indigo-50 p-3">
       <p className="font-semibold">🤖 AI 제안 <Pill tone={o.status === "approved" ? "green" : o.status === "rejected" ? "rose" : "amber"}>{{ pending: "확인 전", approved: "확인함", rejected: "반려" }[o.status as string]}</Pill></p>
       <p className="mb-1 text-sm text-slate-500">AI의 해석이에요. 최종 판단은 부모님이 해요.{compact && Array.isArray(full?.items) && full.items.length > 0 ? " 문제별 의견은 각 문제 아래에 있어요." : ""}</p>
-      <AiView out={out} />
+      {out?.v === 2 ? <><ReportV2 out={out} api={api} /><AiView out={{ thinking: out.thinking, coach: out.coach }} /></> : <AiView out={out} />}
       {o.status === "pending" && <div className="mt-2 flex gap-2"><Btn kind="sub" onClick={async () => { await api("ai.decide", { id: o.id, status: "approved" }); say("확인했어요"); reload(); }}>확인함</Btn><Btn kind="ghost" onClick={async () => { await api("ai.decide", { id: o.id, status: "rejected" }); reload(); }}>반려</Btn></div>}
     </div>
   );
