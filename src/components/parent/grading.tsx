@@ -51,6 +51,7 @@ function Attempt({ a, photos, api, say, reload }: P & { a: Any; photos: Any[]; r
                         {qq.image_url && <img src={qq.image_url} alt="문제" className="mt-1 w-full rounded-lg ring-1 ring-slate-200" />}
                         {ch?.length ? <p className="mt-1 text-sm text-slate-600">{ch.map((c, j) => `${"①②③④⑤⑥⑦⑧"[j] ?? j + 1} ${c}`).join("  ")}</p> : null}
                         <p className="mt-1 font-semibold text-emerald-700">정답: {answerText(k?.answer, ch)}</p>
+                        {k?.rubric && <p className="mt-1 whitespace-pre-wrap rounded-lg bg-amber-50 p-2 text-sm text-amber-900">체크 포인트 (참고){"\n"}{k.rubric}</p>}
                         {k?.explanation && <p className="text-sm text-slate-600">풀이: {k.explanation}</p>}
                       </div>
                       {qp.length > 0 && <div className="flex flex-wrap content-start gap-2">{qp.map((p, j) => p.url && <a key={j} href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt="풀이 사진" className="max-h-72 rounded-lg ring-1 ring-slate-300" /></a>)}</div>}
@@ -94,7 +95,8 @@ function Answer({ x, a, api, say, reload }: P & { x: Any; a: Any; reload: () => 
       {x.question?.image_url && <img src={x.question.image_url} alt="문제" className="mt-1 w-full max-w-xl rounded-lg ring-1 ring-slate-200" />}
       <p className="mt-1">시윤이 답: <b className="whitespace-pre-wrap">{x.answer == null ? "(위 사진)" : typeof x.answer === "object" ? Object.values(x.answer).join(", ") : String(x.answer)}</b></p>
       {x.question?.choices && <p className="mt-1 text-sm text-slate-600">{((x.question.choices.options ?? x.question.choices) as Any[]).map((c, j) => `${"①②③④⑤⑥⑦⑧"[j] ?? j + 1} ${c}`).join("  ")}</p>}
-      {key && <p className="mt-1 font-semibold text-emerald-700">정답: {answerText(key.answer, (x.question?.choices?.options ?? x.question?.choices) as Any[] | null)} {key.rubric && `· 평가기준: ${key.rubric}`}</p>}
+      {key && <p className="mt-1 font-semibold text-emerald-700">정답: {answerText(key.answer, (x.question?.choices?.options ?? x.question?.choices) as Any[] | null)} </p>}
+      {key?.rubric && <p className="mt-1 whitespace-pre-wrap rounded-lg bg-amber-50 p-2 text-sm text-amber-900">체크 포인트 (참고){"\n"}{key.rubric}</p>}
       {key?.explanation && <p className="text-sm text-slate-600">풀이: {key.explanation}</p>}
       <input className={inputCls + " mt-2"} placeholder="시윤이에게 보여줄 한마디(선택)" value={fb} onChange={(e) => setFb(e.target.value)} />
       <input className={inputCls + " mt-2"} placeholder="나만 보는 채점 메모(선택)" value={note} onChange={(e) => setNote(e.target.value)} />

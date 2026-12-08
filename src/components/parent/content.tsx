@@ -74,10 +74,13 @@ function Questions({ api, say }: P) {
       {rs === "draft" && list.length > 1 && <div className="mb-3"><Btn kind="soft" onClick={async () => { if (!confirm(`지금 보이는 ${list.length}문제를 모두 승인할까요? 정답을 확인한 뒤에 눌러 주세요.`)) return; await api("questions.review", { ids: list.map((q) => q.id), status: "approved" }); say(`${list.length}문제를 승인했어요`); load(); }}>보이는 {list.length}문제 모두 승인</Btn></div>}
       {list.map((q) => { const k = Array.isArray(q.question_keys) ? q.question_keys[0] : q.question_keys; return (
         <Card key={q.id} className="mb-2">
-          <div className="flex flex-wrap items-center gap-2"><Pill>{SUBJECT_LABEL[q.subject]}</Pill><Pill tone="indigo">{STAGE_LABEL[q.stage] ?? q.stage}</Pill><Pill>{QTYPE_LABEL[q.qtype] ?? q.qtype}</Pill><Pill tone={q.origin === "ai" || q.origin === "claude" ? "amber" : "slate"}>{{ textbook: "교재", ai: "AI 생성", claude: "Claude 작성", parent: "직접" }[q.origin as string]}</Pill>{q.flagged && <Pill tone="rose">신고됨 {q.flag_note}</Pill>}</div>
+          <div className="flex flex-wrap items-center gap-2"><Pill>{SUBJECT_LABEL[q.subject]}</Pill><Pill tone="indigo">{STAGE_LABEL[q.stage] ?? q.stage}</Pill><Pill>{QTYPE_LABEL[q.qtype] ?? q.qtype}</Pill><Pill tone={q.origin === "ai" || q.origin === "claude" ? "amber" : "slate"}>{{ textbook: "교재", ai: "AI 생성", claude: "Claude 작성", parent: "직접" }[q.origin as string]}</Pill>{q.flagged && <Pill tone="rose">신고됨 {q.flag_note}</Pill>}{q.data?.kpso && <Pill tone="sky">{q.data.kpso.code} · {q.data.day}일차 · {{ opener: "질문 먼저", check: "개념 확인", essay: `서술형 유형 ${q.data.kpso.type ?? ""} · ${q.data.kpso.think ?? ""}` }[q.data.role as string] ?? ""}{q.data.answer_mode === "photo" ? " · 사진" : q.data.role === "essay" ? " · 입력" : ""}</Pill>}</div>
           <p className="mt-1 whitespace-pre-wrap font-semibold">{q.prompt ?? `${q.page ?? ""}쪽 ${q.number ?? ""}번`}</p>
+          {q.data?.table && <table className="mt-1 border text-center text-sm"><tbody>{(q.data.table as string[][]).map((row, ri) => <tr key={ri}>{row.map((c, ci) => <td key={ci} className="border px-2 py-0.5">{c}</td>)}</tr>)}</tbody></table>}
+          {q.data?.guide && <p className="mt-1 text-sm text-slate-500">🧭 생각의 길잡이: {q.data.guide}</p>}
           {q.choices && <ol className="mt-1 grid gap-1 text-slate-600">{((q.choices?.options ?? q.choices) as Any[]).map((c: Any, i: number) => { const ok = isCorrectIdx(k?.answer, i); return <li key={i} className={`rounded-xl px-3 py-1 ${ok ? "bg-emerald-50 font-semibold text-emerald-800 ring-1 ring-emerald-300" : "bg-slate-50"}`}>{"①②③④⑤⑥⑦⑧"[i] ?? i + 1} {typeof c === "string" ? c : JSON.stringify(c)}{ok && " ✓"}</li>; })}</ol>}
           <p className="text-emerald-700">정답: {answerText(k?.answer, (q.choices?.options ?? q.choices) as Any[] | null)}</p>{k?.explanation && <p className="text-slate-600">해설: {k.explanation}</p>}
+          {k?.rubric && <p className="mt-1 whitespace-pre-wrap rounded-lg bg-amber-50 p-2 text-sm text-amber-900">체크 포인트{"\n"}{k.rubric}</p>}
           <div className="mt-2 flex gap-2">
             {rs !== "approved" && <Btn onClick={async () => { await api("questions.review", { ids: [q.id], status: "approved" }); load(); }}>승인</Btn>}
             {rs !== "rejected" && <Btn kind="sub" onClick={async () => { await api("questions.review", { ids: [q.id], status: "rejected" }); load(); }}>반려</Btn>}
@@ -176,6 +179,7 @@ export function answerText(a: Any, choices: Any[] | null): string {
   }
   if (a.accept) return (a.accept as string[]).join(" 또는 ");
   if (a.map) return Object.entries(a.map).map(([k, v]) => `${k} → ${v}`).join(" · ");
+  if (typeof a.example === "string") return a.example;
   if (a.steps) return (a.steps as string[][]).map((s, i) => `${i + 1}단계: ${s.join(" 또는 ")}`).join(" / ");
   return JSON.stringify(a);
 }

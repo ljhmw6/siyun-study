@@ -314,7 +314,7 @@ function Work({ item, api, onFinish, onClose, say }: Any) {
   // 과제가 있으면 제출한 뒤에만 '다 했어요'를 보여 준다
   const submitted = !item.assignment_id || (a?.attempts ?? []).some((t: Any) => t.status === "submitted" || t.status === "graded");
   // 수학(사진 제출)은 제출하면 바로 오늘 공부 완료(따로 '다 했어요' 없음)
-  const mathMode = a?.assignment?.subject === "math" && a?.assignment?.mode === "online" && (a?.questions?.length ?? 0) > 0;
+  const mathMode = isPhotoWork(a?.assignment, a?.questions ?? []);
   const finishMath = async () => { const r = await api("item.complete", { id: item.id }); const c = coinText(r?.coins); if (c) say(c); onClose(); };
   const [helpOpen, setHelpOpen] = useState(false);
   const [helped, setHelped] = useState<boolean>(!!item.help_waiting);
@@ -399,29 +399,36 @@ function Assignment({ a, api, say, reloadA, onMathDone }: Any) {
   const [photos, setPhotos] = useState<string[]>([]);
   const { busy, run } = useAsync();
   // 수학은 문제를 화면에서 보고, 노트에 식과 풀이를 써서 사진으로만 낸다(답 입력 없음)
-  const photoMode = as.mode === "online" && as.subject === "math";
+  const photoMode = isPhotoWork(as, questions);
+  const sci = as.subject === "science";
   const pendingPhotos = submitted && !results.length;
-  if (photoMode && questions.length > 0) return <MathSolve a={a} api={api} say={say} reloadA={reloadA} onDone={onMathDone} />;
+  if (photoMode && questions.length > 0) return <>{sci && (a.concepts ?? []).length > 0 && <details className="mb-3" open={!submitted}><summary className="cursor-pointer text-lg font-semibold text-indigo-700">📘 개념 카드 {submitted ? "다시 보기" : "먼저 읽기"}</summary><div className="mt-2"><ConceptCards cards={a.concepts} /></div></details>}<MathSolve a={a} api={api} say={say} reloadA={reloadA} onDone={onMathDone} /></>;
   return (
     <div>
       {sc.ui}
       {photoMode && !submitted && questions.length > 0 && <Card className="mb-3 bg-indigo-50 text-lg">✏️ 노트에 문제 번호를 쓰고, <b>식과 풀이 과정</b>을 모두 적어. 다 풀면 맨 아래에서 사진을 찍어서 내자.</Card>}
       {as.mode === "paper" && as.pages ? <PaperList material={material} pages={as.pages} /> : material && <p className="mb-2 text-slate-600">교재: {material.title} {as.pages && `· ${as.pages}`}</p>}
       {as.instructions && <Card className="mb-3 whitespace-pre-wrap">{as.instructions}</Card>}
-      {submitted && (a.concepts ?? []).length > 0 && <ConceptCards cards={a.concepts} lead="다 풀었으니 이제 개념 카드를 읽어 봐. 틀린 문제는 읽고 나서 오답 탭에서 다시 풀자." />}
-      {submitted && as.subject === "science" && <Card className="mb-3 bg-sky-50 text-lg">📘 채점이 끝나면 틀린 문제는 KJSO 학습지에서 그 부분을 찾아 읽고 오답 탭에서 다시 풀자.</Card>}
+      {a.opener && <Card className="mb-3 bg-violet-50 ring-violet-200"><p className="font-semibold text-violet-800">💭 첫날 질문: {a.opener.prompt}</p><p className="mt-1 whitespace-pre-wrap text-lg">내 생각: {String(a.opener.answer)}</p><p className="mt-1 text-slate-600">오늘 문제를 풀고 나서 지금은 어떻게 생각하는지 떠올려 봐.</p></Card>}
+      {sci && !submitted && (a.concepts ?? []).length > 0 && <ConceptCards cards={a.concepts} lead="먼저 개념 카드와 KJSO 학습지를 읽고 문제를 풀자." />}
+      {submitted && (a.concepts ?? []).length > 0 && !sci && <ConceptCards cards={a.concepts} lead="다 풀었으니 이제 개념 카드를 읽어 봐. 틀린 문제는 읽고 나서 오답 탭에서 다시 풀자." />}
+      {submitted && sci && (a.concepts ?? []).length > 0 && <details className="mb-3"><summary className="cursor-pointer text-lg font-semibold text-indigo-700">📘 개념 카드 다시 보기</summary><div className="mt-2"><ConceptCards cards={a.concepts} /></div></details>}
+      {submitted && sci && <Card className="mb-3 bg-sky-50 text-lg">📘 채점이 끝나면 틀린 문제는 KJSO 학습지에서 그 부분을 찾아 읽고 오답 탭에서 다시 풀자.</Card>}
       {contents.map((c: Any) => <Card key={c.id} className="mb-3"><h3 className="mb-1 text-lg font-bold">{c.title}</h3><div className="whitespace-pre-wrap text-lg leading-relaxed">{c.body}</div>{c.source_ref && <p className="mt-1 text-sm text-slate-500">{c.source_ref}</p>}</Card>)}
       {as.mode === "online" && <div className="mb-3 grid items-start gap-3 lg:grid-cols-2">{questions.map((q: Any, idx: number) => {
         const r = results.find((x: Any) => x.question_id === q.id);
         return (
           <Card key={q.id}>
-            <p className="mb-3 text-lg font-semibold leading-relaxed"><span className="mr-2 inline-flex h-8 w-8 items-center justify-center rounded-full bg-indigo-600 text-base text-white">{idx + 1}</span>{q.image_url ? "" : q.prompt}</p>
+            <KpsoTag q={q} />
+            {q.data?.role === "opener" && <p className="mb-1 font-bold text-violet-700">💭 질문 먼저 · 정답은 없어, 지금 내 생각을 써 봐</p>}
+            <p className="mb-3 whitespace-pre-wrap text-lg font-semibold leading-relaxed"><span className="mr-2 inline-flex h-8 w-8 items-center justify-center rounded-full bg-indigo-600 text-base text-white">{idx + 1}</span>{q.image_url ? "" : q.prompt}</p>
             {q.image_url && <QImage url={q.image_url} />}
             {q.subject === "writing" && q.data?.word && <div className="mb-2"><SayWord word={q.data.word} /></div>}
             {q.data?.text && <p className={`mb-2 whitespace-pre-wrap rounded-lg p-3 ${q.subject === "writing" ? "bg-teal-50 text-xl leading-relaxed ring-1 ring-teal-200" : "bg-slate-50"}`}>{q.data.text}</p>}
-            {q.data?.table && <table className="mb-2 w-full border text-center">{q.data.table.map((row: string[], ri: number) => <tr key={ri}>{row.map((c, ci) => <td key={ci} className="border p-1">{c}</td>)}</tr>)}</table>}
+            {q.data?.table && <table className="mb-2 w-full border text-center"><tbody>{q.data.table.map((row: string[], ri: number) => <tr key={ri} className={ri === 0 ? "bg-slate-50 font-semibold" : ""}>{row.map((c, ci) => <td key={ci} className="border p-1">{c}</td>)}</tr>)}</tbody></table>}
             {photoMode ? <QView q={q} /> : <QInput q={q} v={ans[q.id]} set={(v: Any) => setAns({ ...ans, [q.id]: v })} locked={submitted} />}
-            {submitted && r && <p className="mt-2 text-lg">{r.pending ? "⏳ 부모님이 확인하는 중" : r.correct ? "⭕ 맞았어" : "❌ 다시 살펴보자 (오답 탭)"}</p>}
+            {!submitted && <KpsoGuide q={q} />}
+            {submitted && r && q.data?.role !== "opener" && <p className="mt-2 text-lg">{r.pending ? "⏳ 부모님이 확인하는 중" : r.correct ? "⭕ 맞았어" : "❌ 다시 살펴보자 (오답 탭)"}</p>}
             <button className="mt-1 text-sm text-slate-400 underline" onClick={async () => { await api("question.flag", { question_id: q.id }); say("부모님께 알렸어"); }}>문제가 이상해</button>
           </Card>
         );
@@ -481,7 +488,9 @@ function MathSolve({ a, api, say, reloadA, onDone }: Any) {
   return (
     <div>
       {sc.ui}
-      {!submitted && <Card className="mb-3 bg-indigo-50 text-lg">✏️ 노트에 <b>문제 번호</b>를 쓰고 <b>식과 풀이 과정</b>을 적어. 한 문제를 풀면 그 문제 풀이를 사진으로 찍어 올려.</Card>}
+      {!submitted && (a.assignment.subject === "science"
+        ? <Card className="mb-3 bg-indigo-50 text-lg">✏️ 연습장에 <b>문제 번호</b>를 쓰고 <b>답(주장) → 근거 → 이유</b> 순서로 써. 그림·표·그래프가 필요하면 연습장에 그려. 한 문제를 쓰면 사진으로 찍어 올려.</Card>
+        : <Card className="mb-3 bg-indigo-50 text-lg">✏️ 노트에 <b>문제 번호</b>를 쓰고 <b>식과 풀이 과정</b>을 적어. 한 문제를 풀면 그 문제 풀이를 사진으로 찍어 올려.</Card>)}
       {submitted && !graded && <Card className="mb-3 bg-amber-50 text-lg">⏳ 제출했어. 부모님이 채점할 거야. 빠뜨린 사진은 더 올릴 수 있어.</Card>}
       {graded && <Card className="mb-3 bg-emerald-50 text-lg">채점이 끝났어. 틀린 문제는 오답 탭에서 다시 풀자.</Card>}
       <div className="mb-3 flex flex-wrap gap-2">{questions.map((x: Any, i: number) => {
@@ -491,10 +500,13 @@ function MathSolve({ a, api, say, reloadA, onDone }: Any) {
       })}</div>
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Card>
-          <p className="mb-3 text-lg font-semibold leading-relaxed"><span className="mr-2 inline-flex h-9 w-9 items-center justify-center rounded-full bg-indigo-600 text-lg text-white">{idx + 1}</span>{q.image_url ? <span className="text-slate-500">/ {questions.length}문제</span> : q.prompt}</p>
+          <KpsoTag q={q} />
+          <p className="mb-3 whitespace-pre-wrap text-lg font-semibold leading-relaxed"><span className="mr-2 inline-flex h-9 w-9 items-center justify-center rounded-full bg-indigo-600 text-lg text-white">{idx + 1}</span>{q.image_url ? <span className="text-slate-500">/ {questions.length}문제</span> : q.prompt}</p>
           {q.image_url && <QImage url={q.image_url} />}
           {q.data?.text && <p className="mb-2 whitespace-pre-wrap rounded-lg bg-slate-50 p-3">{q.data.text}</p>}
+          {q.data?.table && <table className="mb-2 w-full border text-center text-lg"><tbody>{q.data.table.map((row: string[], ri: number) => <tr key={ri} className={ri === 0 ? "bg-slate-50 font-semibold" : ""}>{row.map((c, ci) => <td key={ci} className="border p-1.5">{c}</td>)}</tr>)}</tbody></table>}
           <QView q={q} />
+          {!submitted && <KpsoGuide q={q} />}
           {r && <p className="mt-3 text-lg">{r.pending ? "⏳ 부모님이 확인하는 중" : r.correct ? "⭕ 맞았어" : "❌ 다시 살펴보자 (오답 탭)"}</p>}
           <button className="mt-2 text-sm text-slate-400 underline" onClick={async () => { await api("question.flag", { question_id: q.id }); say("부모님께 알렸어"); }}>문제가 이상해</button>
         </Card>
@@ -522,6 +534,23 @@ function MathSolve({ a, api, say, reloadA, onDone }: Any) {
   );
 }
 
+// 연습장 사진으로 내는 과제: 수학 전부, 과학은 문제마다 answer_mode가 photo인 묶음(12/8 지향 결정)
+function isPhotoWork(as: Any, questions: Any[]) {
+  if (as?.mode !== "online" || !questions?.length) return false;
+  return as.subject === "math" || questions.every((q: Any) => q.data?.answer_mode === "photo");
+}
+
+// KPSO 문제 표시: 유형·사고 유형 칩, 막혔을 때만 여는 생각의 길잡이
+function KpsoTag({ q }: Any) {
+  const k = q?.data?.kpso;
+  if (!k || q.data?.role === "opener") return null;
+  return <div className="mb-2 flex flex-wrap gap-1.5">{q.data?.role === "check" ? <Pill tone="slate">개념 확인</Pill> : <>{k.type && <Pill tone="indigo">유형 {k.type}</Pill>}{k.think && <Pill tone="green">{k.think}</Pill>}</>}</div>;
+}
+function KpsoGuide({ q }: Any) {
+  if (!q?.data?.guide) return null;
+  return <details className="mt-2"><summary className="cursor-pointer text-slate-500">🧭 막혔을 때만 열기 · 생각의 길잡이</summary><p className="mt-1 rounded-xl bg-amber-50 p-3 text-lg">{q.data.guide}</p></details>;
+}
+
 // 수학처럼 노트에 푸는 문제: 보기만 보여 주고 고르지는 않는다
 function QView({ q }: Any) {
   const choices: string[] = q?.choices?.options ?? q?.choices ?? [];
@@ -547,8 +576,17 @@ function QInput({ q, v, set, locked }: Any) {
     return <div className="grid gap-2">{Array.from({ length: n }, (_, i) => <input key={i} disabled={locked} className={inputCls} placeholder={`${i + 1}단계`} value={v?.[i] ?? ""} onChange={(e) => { const nv = [...(v ?? [])]; nv[i] = e.target.value; set(nv); }} />)}</div>;
   }
   if (q.subject === "writing") return <textarea disabled={locked} rows={3} lang="en" spellCheck={false} autoCorrect="off" autoCapitalize="sentences" className={inputCls + " text-xl"} value={v ?? ""} onChange={(e) => set(e.target.value)} placeholder="Write your sentence here." />;
+  if (q.qtype === "essay" && q.data?.frame) return <FrameInput v={v} set={set} locked={locked} />;
   if (q.qtype === "essay" || q.qtype === "data" || q.qtype === "sentence") return <textarea disabled={locked} rows={q.qtype === "sentence" ? 2 : 5} className={inputCls} value={v ?? ""} onChange={(e) => set(e.target.value)} placeholder="내 생각을 써 봐" />;
   return <input disabled={locked} className={inputCls} value={v ?? ""} onChange={(e) => set(e.target.value)} placeholder="답" />;
+}
+
+// 과학 서술형 쓰기 틀: 주장(답) → 근거(관찰·자료) → 이유(과학 개념). 한 글로 합쳐서 낸다
+const FRAME = [["주장", "내 답은?"], ["근거", "그렇게 생각한 관찰이나 자료는? (표·그림의 숫자나 사실)"], ["이유", "그 근거가 왜 답을 뒷받침해? (과학 개념으로)"]] as const;
+function FrameInput({ v, set, locked }: Any) {
+  const parts: string[] = FRAME.map(([k]) => { const m = new RegExp(`(?:^|\n)${k}: ([\\s\\S]*?)(?=\n(?:주장|근거|이유): |$)`).exec(String(v ?? "")); return m ? m[1] : ""; });
+  const upd = (i: number, t: string) => { const p = [...parts]; p[i] = t; set(p.every((x) => !x.trim()) ? "" : FRAME.map(([k], j) => `${k}: ${p[j]}`).join("\n")); };
+  return <div className="grid gap-2">{FRAME.map(([k, hint], i) => <label key={k} className="block"><span className="mb-1 block font-bold text-indigo-700">{i + 1}. {k}</span><textarea disabled={locked} rows={2} className={inputCls} value={parts[i]} placeholder={hint} onChange={(e) => upd(i, e.target.value)} /></label>)}</div>;
 }
 
 // ---------- 기초연산 ----------
@@ -662,7 +700,7 @@ function WrongCard({ w, api, say, reload }: Any) {
   const [photos, setPhotos] = useState<string[]>([]);
   const { busy, run } = useAsync();
   const q = w.retry_question ?? w.question;
-  const photoQ = q?.qtype === "paper" || (q?.subject ?? w.subject) === "math";
+  const photoQ = q?.qtype === "paper" || (q?.subject ?? w.subject) === "math" || q?.data?.answer_mode === "photo";
   async function retry(extra: Any = {}) {
     const r: Any = await run<Any>(() => api("wrong.retry", { wrong_id: w.id, answer: ans, photos: photos.length ? photos : undefined, ...extra }));
     if (!r) return;
@@ -693,7 +731,7 @@ function WrongCard({ w, api, say, reload }: Any) {
       <div className="mt-3 rounded-xl bg-slate-50 p-3">
         <p className="mb-2 font-semibold">{w.status === "remedial_needed" ? "보충 문제에 도전" : "다시 풀어 보자"}</p>
         {photoQ ? (<>
-          {q?.qtype !== "paper" && <><QView q={q} /><p className="my-2 text-slate-600">노트에 식과 풀이를 다시 쓰고 사진으로 찍자.</p></>}
+          {q?.qtype !== "paper" && <><QView q={q} /><p className="my-2 text-slate-600">{(q?.subject ?? w.subject) === "science" ? "연습장에 답·근거·이유를 다시 쓰고 사진으로 찍자." : "노트에 식과 풀이를 다시 쓰고 사진으로 찍자."}</p></>}
           <PhotoPicker photos={photos} setPhotos={setPhotos} />
         </>) : <QInput q={q} v={ans} set={setAns} />}
         <div className="mt-2"><Btn disabled={busy || (photoQ ? !photos.length : ans === null || ans === "")} onClick={() => retry()}>제출</Btn></div>

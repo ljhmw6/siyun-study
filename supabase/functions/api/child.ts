@@ -235,9 +235,19 @@ export const child: Record<string, H> = {
     }
     const photos = attempts.length ? await childPhotos(attempts[attempts.length - 1].id) : [];
     // 개념 카드는 문제를 제출한 뒤에만 보여 준다(먼저 풀고 → 카드 → 틀린 문제 다시)
+    // 과학(KPSO 대비, 12/8 지향 결정)은 개념을 먼저 읽고 푸는 흐름이라 처음부터 보여 준다
     const submittedOnce = attempts.some((t) => t.status !== "in_progress");
-    const concepts = submittedOnce && a.unit_id ? await conceptCards([a.unit_id]) : [];
-    return { assignment: { ...a, question_ids: undefined }, material, questions, contents, concepts, attempts, results, photos };
+    const concepts = (submittedOnce || a.subject === "science") && a.unit_id ? await conceptCards([a.unit_id]) : [];
+    // 과학 둘째 날: 첫날 '질문 먼저'에 쓴 내 생각을 다시 보여 준다
+    let opener: any = null;
+    if (a.subject === "science" && a.unit_id && !questions.some((q: any) => q.data?.role === "opener")) {
+      const oq = must(await d().from("questions").select("id,prompt").eq("unit_id", a.unit_id).eq("review_status", "approved").contains("data", { role: "opener" }).limit(1)) as any[];
+      if (oq.length) {
+        const oa = must(await d().from("attempt_answers").select("answer,created_at").eq("question_id", oq[0].id).order("created_at", { ascending: false }).limit(1)) as any[];
+        if (oa.length && oa[0].answer) opener = { prompt: oq[0].prompt, answer: oa[0].answer };
+      }
+    }
+    return { assignment: { ...a, question_ids: undefined }, material, questions, contents, concepts, attempts, results, photos, opener };
   },
 
   async "assignment.submit_online"(b) {
@@ -249,13 +259,14 @@ export const child: Record<string, H> = {
     if (prior.length) throw new HttpError(409, "이미 제출한 과제야. 틀린 문제는 오답 노트에서 다시 풀자.");
     const att = must(await d().from("attempts").insert({ assignment_id: a.id, kind: "first", mode: "online", status: "submitted", submitted_at: new Date().toISOString() }).select("id").single()) as any;
     const keys = must(await d().from("question_keys").select("question_id,answer,auto_gradable").in("question_id", a.question_ids)) as any[];
-    const qs = must(await d().from("questions").select("id,qtype,subject").in("id", a.question_ids)) as any[];
+    const qs = must(await d().from("questions").select("id,qtype,subject,data").in("id", a.question_ids)) as any[];
     const out: any[] = [];
     let allAuto = true, correctN = 0;
     for (const qid of a.question_ids) {
       const ans = answers.find((x) => x.question_id === qid);
       const q = qs.find((x) => x.id === qid);
-      const g = autoGrade(q.qtype, keys.find((k) => k.question_id === qid) ?? null, ans?.answer ?? null);
+      // '질문 먼저'(과학 단원 첫 질문)는 내 생각을 적는 칸이라 채점하지 않는다
+      const g = q.data?.role === "opener" ? { correct: null, needsReview: false } : autoGrade(q.qtype, keys.find((k) => k.question_id === qid) ?? null, ans?.answer ?? null);
       if (g.needsReview) allAuto = false;
       const row = must(await d().from("attempt_answers").insert({
         attempt_id: att.id, question_id: qid, answer: ans?.answer ?? null, auto_correct: g.correct, needs_review: g.needsReview,

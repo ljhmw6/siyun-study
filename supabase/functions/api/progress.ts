@@ -35,17 +35,23 @@ async function usedQuestions(subject: string) {
 }
 
 // 하루치 문제 고르기: 단원 순서대로, 아직 배정 안 된 승인 문제(종이 문제는 핵심 문제만)를 per_day개
-async function nextBatch(subject: string, date: string, perDay: number, used: Set<string>) {
+// byDay: 과학(KPSO)처럼 문제마다 data.day(1·2…)가 있으면 같은 day 묶음을 하루치로 낸다(한 단원 = 이틀)
+async function nextBatch(subject: string, date: string, perDay: number, used: Set<string>, byDay = false) {
   const unitIds = await planUnitIds(subject, date);
   const done = await doneUnits(unitIds);
   for (const uid of unitIds) {
     if (done.has(uid)) continue;
     const qs = must(await d().from("questions").select("id,qtype,core,page,number,seq,material_id,data").eq("unit_id", uid).eq("review_status", "approved").is("similar_of", null).order("seq", { nullsFirst: false }).order("page").order("created_at")) as any[];
-    const pool = qs.filter((q) => q.qtype !== "paper" || q.core);
+    // byDay(과학 KPSO): 예전 방식 문제(day 없음)는 새 흐름에 섞지 않는다
+    const pool = qs.filter((q) => (q.qtype !== "paper" || q.core) && (!byDay || q.data?.day != null));
     const unit = must(await d().from("units").select("id,title,material_id,page_from,page_to").eq("id", uid).single()) as any;
     if (!pool.length) return { unit, questions: [] as any[], missing: true };
     const left = pool.filter((q) => !used.has(q.id));
     if (!left.length) continue; // 이 단원 문제는 다 배정됨 → 다음 단원
+    if (byDay && left[0].data?.day != null) {
+      const day = left[0].data.day;
+      return { unit, questions: left.filter((q) => q.data?.day === day), missing: false, day };
+    }
     return { unit, questions: left.slice(0, perDay), missing: false };
   }
   return null;
@@ -120,7 +126,7 @@ async function buildSchedule(from: string, to: string) {
         if (e?.from && String(e.from) <= date && Number(e.n) > 0) n = Number(e.n);
       }
       const perDay = Math.max(1, n);
-      const b = await nextBatch(s.code, date, perDay, used[s.code]);
+      const b: any = await nextBatch(s.code, date, perDay, used[s.code], st.config?.batch === "day");
       if (!b) { rows.push({ date, kind: "study", subject: s.code, title: `${s.name} 공부`, detail: "진도 계획을 먼저 정해 주세요", minutes: st.minutes ?? null, seq: seq++, source: "rule" }); continue; }
       if (b.missing) {
         rows.push({ date, kind: "study", subject: s.code, title: `${s.name} 공부`, detail: `${b.unit.title} · 문제 준비 중${b.unit.page_from ? ` (p.${b.unit.page_from}~${b.unit.page_to ?? ""})` : ""}`, minutes: st.minutes ?? null, unit_id: b.unit.id, seq: seq++, source: "rule" });
@@ -128,7 +134,8 @@ async function buildSchedule(from: string, to: string) {
       }
       // 교재 문제라도 문제 그림이 있으면 화면에 보여 주는 과제(online)로 만든다
       const paper = b.questions.every((q: any) => q.qtype === "paper" && !q.data?.image);
-      const detail = paper ? pageSummary(b.questions) : `${b.questions.length}문제`;
+      const dayLabel = b.day == null ? "" : b.day === 1 ? "첫날 · 개념 읽고 확인 · " : "둘째 날 · 서술형 · ";
+      const detail = paper ? pageSummary(b.questions) : `${dayLabel}${b.questions.filter((q: any) => q.data?.role !== "opener").length}문제`;
       const a = must(await d().from("assignments").insert({ subject: s.code, unit_id: b.unit.id, title: `${s.name} · ${b.unit.title}`, mode: paper ? "paper" : "online", question_ids: b.questions.map((q: any) => q.id), material_id: b.questions[0].material_id ?? b.unit.material_id ?? null, pages: paper ? detail : null, due_date: date, auto: true }).select("id").single()) as any;
       for (const q of b.questions) used[s.code].add(q.id);
       rows.push({ date, kind: "study", subject: s.code, title: `${s.name} · ${b.unit.title}`, detail, minutes: st.minutes ?? null, unit_id: b.unit.id, assignment_id: a.id, seq: seq++, source: "rule" });

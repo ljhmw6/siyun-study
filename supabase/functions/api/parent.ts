@@ -198,7 +198,7 @@ export const parent: Record<string, H> = {
     const assignments = asg.length ? must(await d().from("assignments").select("*").in("id", asg)) as any[] : [];
     // 종이 과제는 배정된 핵심 문제 목록을 함께 보내 부모가 틀린 번호를 눌러 고를 수 있게 한다
     const aqIds = [...new Set(assignments.flatMap((x) => x.question_ids ?? []))];
-    const aqs = aqIds.length ? await withImages(must(await d().from("questions").select("id,page,number,stage,qtype,prompt,choices,data,question_keys(answer,explanation)").in("id", aqIds)) as any[]) : [];
+    const aqs = aqIds.length ? await withImages(must(await d().from("questions").select("id,page,number,stage,qtype,prompt,choices,data,question_keys(answer,explanation,rubric)").in("id", aqIds)) as any[]) : [];
     for (const x of assignments) x.questions = (x.question_ids ?? []).map((id: string) => aqs.find((q) => q.id === id)).filter(Boolean);
     const aiOut = ids.length ? must(await d().from("ai_outputs").select("*").in("feature", ["photo_assist", "essay_assist"]).order("created_at", { ascending: false }).limit(200)) as any[] : [];
     return {
@@ -453,6 +453,25 @@ export const parent: Record<string, H> = {
   },
 
   // ---------- 실행 행동·학습 수행 (주 단위, 최근 4주) ----------
+  // 과학 KPSO 대비: 처음 푼 답(first) 기준 영역별·문제 유형별·사고 유형별 정답률
+  async "kpso.stats"() {
+    const qs = must(await d().from("questions").select("id,qtype,data,unit_id").eq("subject", "science").not("data->kpso", "is", null)) as any[];
+    const ids = qs.filter((q) => q.data?.role !== "opener").map((q) => q.id);
+    if (!ids.length) return { total: 0, area: [], type: [], think: [], recent: [] };
+    const ans: any[] = [];
+    for (let i = 0; i < ids.length; i += 200) ans.push(...must(await d().from("attempt_answers").select("question_id,final_correct,created_at,attempts!inner(kind)").in("question_id", ids.slice(i, i + 200)).eq("attempts.kind", "first").not("final_correct", "is", null)) as any[]);
+    const AREA: Record<string, string> = { P: "물리", C: "화학", L: "생명과학", E: "지구과학" };
+    const group = (key: (q: any) => string | null, order: string[]) => {
+      const m = new Map<string, { n: number; ok: number }>();
+      for (const a of ans) { const q = qs.find((x) => x.id === a.question_id); const k = q ? key(q) : null; if (!k) continue; const g = m.get(k) ?? { n: 0, ok: 0 }; g.n++; if (a.final_correct) g.ok++; m.set(k, g); }
+      return order.filter((k) => m.has(k)).map((k) => ({ key: k, n: m.get(k)!.n, ok: m.get(k)!.ok, rate: Math.round((m.get(k)!.ok / m.get(k)!.n) * 100) }));
+    };
+    const area = group((q) => AREA[String(q.data?.kpso?.code ?? "")[0]] ?? null, Object.values(AREA));
+    const type = group((q) => q.data?.role === "essay" ? `유형 ${q.data?.kpso?.type ?? "?"}` : q.data?.role === "check" ? "개념 확인" : null, ["개념 확인", "유형 Ⅰ", "유형 Ⅱ", "유형 Ⅲ", "유형 Ⅳ"]);
+    const think = group((q) => q.data?.role === "essay" ? q.data?.kpso?.think ?? null : null, ["확인하기", "비교하기", "분석하기", "적용하기", "추리하기", "판단하기"]);
+    return { total: ans.length, area, type, think };
+  },
+
   async "exec.stats"() {
     const today = seoulToday();
     const mon0 = mondayOf(today);
