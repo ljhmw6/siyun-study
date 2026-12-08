@@ -2,6 +2,7 @@ import sys, json
 sys.path.insert(0,'/tmp/cr')
 from detect import render, marks
 from PIL import Image
+from denum import denum  # 교재 문제 번호 지우기 (12/8 지향 요청)
 def white(p): return min(p)>228
 def rowstats(im,y,x0,x1,px):
     nw=0; shade=0
@@ -53,6 +54,8 @@ def crop(book,pg,mi,kind,out,hint=False):
     cols=[x for x in range(cw) if any(not white(cp[x,y]) for y in range(0,ch,2))]
     l,r=max(0,cols[0]-10),min(cw,cols[-1]+10)
     c=c.crop((l,0,r,ch))
+    d=denum(c)  # 왼쪽 교재 번호·서술형 표시·세로줄 지우기 (대표문제는 번호 없어 그대로)
+    if d is not None: c=d
     c.save(out+'.png')
     return c.size
 if __name__=='__main__':
