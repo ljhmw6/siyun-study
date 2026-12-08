@@ -81,3 +81,13 @@ export const NEXT_ACTIONS = ["문제 조건에 밑줄 긋기", "내기 전에 �
 export function coinText(coins?: { label: string; xp: number }[]): string | null {
   return coins?.length ? coins.map((c) => `${c.label} +${c.xp}`).join(" · ") : null;
 }
+
+// 오답 문제에 시윤이가 낸 답(부모 전용 작은 함수 wrong-answers)
+export async function wrongAnswers(questionIds: string[]): Promise<any[]> {
+  const key = typeof window === "undefined" ? null : localStorage.getItem("siyun-key-p");
+  if (!key || !questionIds.length) return [];
+  const res = await fetch(BASE.replace(/\/api$/, "/wrong-answers"), { method: "POST", headers: { "content-type": "application/json", "x-access-key": key }, body: JSON.stringify({ args: { question_ids: questionIds } }) });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(j.error ?? `오류 ${res.status}`);
+  return j.data ?? [];
+}

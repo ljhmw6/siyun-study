@@ -2,7 +2,7 @@
 import { answerText } from "./content";
 import { useCallback, useEffect, useState } from "react";
 import { Btn, Card, inputCls, Pill } from "../ui";
-import { CAUSE_LABEL, POLISH_REASONS, STATUS_LABEL, SUBJECT_LABEL } from "@/lib/api";
+import { CAUSE_LABEL, POLISH_REASONS, STATUS_LABEL, SUBJECT_LABEL, wrongAnswers } from "@/lib/api";
 
 type Any = any;
 type P = { api: (op: string, a?: Any) => Promise<Any>; say: (m: string) => void };
@@ -10,7 +10,13 @@ type P = { api: (op: string, a?: Any) => Promise<Any>; say: (m: string) => void 
 export function WrongMgr({ api, say }: P) {
   const [list, setList] = useState<Any[] | null>(null);
   const [f, setF] = useState({ status: "", subject: "" });
-  const load = useCallback(() => api("wrong.list", { status: f.status || undefined, subject: f.subject || undefined }).then(setList), [api, f]);
+  const load = useCallback(async () => {
+    const ws: Any[] = await api("wrong.list", { status: f.status || undefined, subject: f.subject || undefined });
+    // 시윤이가 낸 답은 작은 함수에서 따로 가져와 붙인다(못 가져와도 목록은 보여 준다)
+    const qids = [...new Set(ws.flatMap((w) => [w.question_id, w.retry_question_id].filter(Boolean)))] as string[];
+    const ans = await wrongAnswers(qids).catch(() => [] as Any[]);
+    setList(ws.map((w) => ({ ...w, answers: ans.filter((a) => a.question_id === w.question_id || a.question_id === w.retry_question_id) })));
+  }, [api, f]);
   useEffect(() => { load(); }, [load]);
   return (
     <>
@@ -32,6 +38,10 @@ function One({ w, api, say, reload }: P & { w: Any; reload: () => void }) {
   const cause = (by: string) => w.causes.filter((c: Any) => c.by === by).pop();
   const q = w.questions;
   const sims = useSims(api, open, w.question_id);
+  const key = (Array.isArray(q?.question_keys) ? q.question_keys[0] : q?.question_keys)?.answer;
+  const choices = q?.choices?.options ?? q?.choices ?? null;
+  const mine = (w.answers ?? []).filter((a: Any) => a.question_id === w.question_id);
+  const first = mine.find((a: Any) => a.kind === "first") ?? mine[0];
   return (
     <Card className="mb-2">
       <button className="flex w-full flex-wrap items-center gap-x-2 gap-y-1 text-left" onClick={() => setOpen(!open)}>
@@ -39,10 +49,13 @@ function One({ w, api, say, reload }: P & { w: Any; reload: () => void }) {
         <span className="order-last line-clamp-2 basis-full sm:order-none sm:min-w-0 sm:flex-1 sm:basis-0 sm:truncate">{q?.prompt ?? `${q?.page ?? ""}쪽 ${q?.number ?? ""}번`}</span>
         <span className="ml-auto text-sm text-slate-500 sm:ml-0">시윤 {cause("child") ? CAUSE_LABEL[cause("child").cause] : "-"} / 부모 {cause("parent") ? CAUSE_LABEL[cause("parent").cause] : "-"}{cause("ai") ? ` / AI ${CAUSE_LABEL[cause("ai").cause]}` : ""}</span>
       </button>
+      {first && <p className="mt-2 text-sm"><span className="text-slate-500">시윤이 답</span> <b className="text-rose-600">{childAnswerText(first.answer, key, choices, first.mode)}</b>{key && <><span className="mx-1.5 text-slate-300">→</span><span className="text-slate-500">정답</span> <b className="text-emerald-700">{answerText(key, choices)}</b></>}</p>}
       {open && (
         <div className="mt-3 border-t pt-3">
           <p className="font-semibold">{q?.prompt}</p>
-          {q?.question_keys && <p className="text-sm text-emerald-700">정답: {answerText((Array.isArray(q.question_keys) ? q.question_keys[0] : q.question_keys)?.answer, q.choices?.options ?? q.choices ?? null)}</p>}
+          {Array.isArray(choices) && choices.length > 0 && <ol className="mt-1 text-sm text-slate-600">{choices.map((c: Any, i: number) => <li key={i}>{"①②③④⑤⑥⑦⑧"[i] ?? i + 1} {String(c)}</li>)}</ol>}
+          {q?.question_keys && <p className="mt-1 text-sm text-emerald-700">정답: {answerText(key, choices)}</p>}
+          {(w.answers ?? []).length > 0 && <div className="mt-2 rounded-xl bg-slate-50 p-2 text-sm"><p className="mb-1 font-semibold text-slate-600">시윤이가 낸 답</p>{w.answers.map((a: Any, i: number) => <p key={i}><span className="text-slate-500">{a.at ? new Date(a.at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : ""} · {a.question_id === w.question_id ? KIND[a.kind] ?? a.kind : "유사 문제"}</span> <b className={a.correct ? "text-emerald-700" : a.correct === false ? "text-rose-600" : "text-slate-700"}>{a.question_id === w.question_id ? childAnswerText(a.answer, key, choices, a.mode) : childAnswerText(a.answer, null, null, a.mode)}</b> {a.correct ? "⭕" : a.correct === false ? "❌" : "(채점 전)"}</p>)}</div>}
           <p className="mt-2 font-semibold">내 판단 (시윤이의 선택은 바꾸지 않아요)</p>
           <div className="flex flex-wrap gap-1">{Object.entries(CAUSE_LABEL).map(([k, l]) => <button key={k} onClick={async () => { await api("wrong.cause", { wrong_id: w.id, cause: k }); say("기록했어요"); reload(); }} className={`min-h-10 rounded-full px-3 ${cause("parent")?.cause === k ? "bg-indigo-600 text-white" : "bg-slate-100"}`}>{l}</button>)}</div>
           {cause("child")?.memo && <p className="mt-1 text-slate-600">시윤 메모: {cause("child").memo}</p>}
@@ -92,4 +105,21 @@ function PolishMgr({ api, say }: P) {
       {open.length > 0 && <p className="text-sm text-slate-500">시윤이가 채우는 중: {open.map((p) => `${SUBJECT_LABEL[p.subject] ?? ""} ${p.question?.number ? p.question.number + "번" : ""}`).join(", ")}</p>}
     </div>
   );
+}
+
+const KIND: Record<string, string> = { first: "처음 풀이", retry: "재도전", remedial: "보충", review: "복습" };
+// 시윤이가 낸 답을 사람이 읽는 글로: 고르기는 번호+보기, 분류는 틀린 것만, 단계는 / 로 잇기
+function childAnswerText(a: Any, key: Any, choices: Any[] | null, mode?: string): string {
+  if (a == null || a === "") return mode === "paper" ? "(풀이 사진)" : "(답 없음)";
+  const circ = (i: number) => "①②③④⑤⑥⑦⑧"[i] ?? String(i + 1);
+  const pick = (i: Any) => `${circ(Number(i))} ${choices?.[Number(i)] ?? ""}`.trim();
+  if (key?.correct !== undefined || (choices && (typeof a === "number" || (Array.isArray(a) && a.every((x) => typeof x === "number"))))) return (Array.isArray(a) ? a : [a]).map(pick).join(", ");
+  if (key?.map && typeof a === "object" && !Array.isArray(a)) {
+    const m = key.map as Record<string, string>;
+    const bad = Object.keys(m).filter((k) => a[k] !== m[k]);
+    return bad.length ? bad.map((k) => `${k} → ${a[k] ?? "(안 고름)"} (정답 ${m[k]})`).join(" · ") : Object.entries(a).map(([k, v]) => `${k} → ${v}`).join(" · ");
+  }
+  if (Array.isArray(a)) return a.map((x) => String(x ?? "")).join(" / ");
+  if (typeof a === "object") return Object.entries(a).map(([k, v]) => `${k} → ${v}`).join(" · ");
+  return String(a);
 }
