@@ -27,12 +27,18 @@ function Attempt({ a, photos, api, say, reload }: P & { a: Any; photos: Any[]; r
   const [sum, setSum] = useState({ total: "", correct: "", memo: "" });
   const [picked, setPicked] = useState<string[]>([]);
   const [more, setMore] = useState<Record<string, string[]>>({});
+  const aiPending = (a.ai ?? []).filter((o: Any) => o.status === "pending");
+  const aiFor = (qid: string) => aiItemFor(a.ai ?? [], qid);
   const kindLabel = { first: "처음 풀이", retry: "재풀이", remedial: "보충 문제", review: "누적 복습" }[a.kind as string];
   return (
     <Card className="mt-3">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1"><b className="basis-full text-lg leading-snug sm:basis-auto">{a.assignment?.title ?? "재도전"}</b>{a.assignment && <Pill>{SUBJECT_LABEL[a.assignment.subject]}</Pill>}<Pill tone="indigo">{kindLabel}</Pill><Pill>{a.mode === "paper" ? "사진" : "온라인"}</Pill></div>
       <p className="text-sm text-slate-500">{a.submitted_at?.slice(0, 16).replace("T", " ")}{a.assignment?.pages && ` · ${a.assignment.pages}`}</p>
       {photos.some((p) => !p.question_id) && <div className="mt-2 flex flex-wrap gap-2">{photos.filter((p) => !p.question_id).map((p, i) => p.url && <a key={i} href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt="풀이 사진" className="h-48 rounded-lg ring-1 ring-slate-300" /></a>)}</div>}
+      {aiPending.map((o: Any) => <AiBox key={o.id} o={o} api={api} say={say} reload={reload} compact />)}
+      {isPaperFirst && a.assignment?.questions?.some((qq: Any) => aiFor(qq.id)?.suggest_correct === false) && (
+        <div className="mt-2"><Btn size="sm" kind="sub" onClick={() => { const ids = a.assignment.questions.filter((qq: Any) => aiFor(qq.id)?.suggest_correct === false).map((qq: Any) => qq.id); setPicked(ids); const m = { ...more }; ids.forEach((id: string) => delete m[id]); setMore(m); say(`AI가 틀림으로 본 ${ids.length}문제를 표시했어요. 확인하고 고쳐요`); }}>🤖 AI 제안대로 틀림 표시</Btn></div>
+      )}
       {isPaperFirst ? (
         <div className="mt-3">
           {a.assignment?.questions?.length > 0 && <>
@@ -56,6 +62,7 @@ function Attempt({ a, photos, api, say, reload }: P & { a: Any; photos: Any[]; r
                       </div>
                       {qp.length > 0 && <div className="flex flex-wrap content-start gap-2">{qp.map((p, j) => p.url && <a key={j} href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt="풀이 사진" className="max-h-72 rounded-lg ring-1 ring-slate-300" /></a>)}</div>}
                     </div>
+                    <AiInline it={aiFor(qq.id)} />
                     <div className="mt-2 flex gap-2">
                       <button onClick={() => { setPicked(on ? picked.filter((x) => x !== qq.id) : [...picked, qq.id]); if (!on) { const m = { ...more }; delete m[qq.id]; setMore(m); } }} className={`flex-1 rounded-lg py-2 text-base font-bold ring-1 ${on ? "bg-rose-500 text-white ring-rose-500" : "bg-slate-50 text-slate-600 ring-slate-300"}`}>{on ? "❌ 틀림 (다시 누르면 취소)" : "틀렸으면 눌러요"}</button>
                       {!on && <button onClick={() => { const m = { ...more }; if (m[qq.id]) delete m[qq.id]; else m[qq.id] = []; setMore(m); }} className={`flex-1 rounded-lg py-2 text-base font-bold ring-1 ${more[qq.id] ? "bg-sky-500 text-white ring-sky-500" : "bg-slate-50 text-slate-600 ring-slate-300"}`}>{more[qq.id] ? "⭕ 맞았지만 보완 (취소)" : "맞았지만 보완"}</button>}
@@ -78,7 +85,6 @@ function Attempt({ a, photos, api, say, reload }: P & { a: Any; photos: Any[]; r
         <div className="mt-3 grid gap-3">{a.answers.filter((x: Any) => x.final_correct === null).map((x: Any) => <Answer key={x.id} x={x} a={a} api={api} say={say} reload={reload} />)}</div>
       )}
       <div className="mt-3 flex gap-2 border-t pt-3"><span className="self-center text-slate-500">AI 도움:</span><Btn kind="ghost" onClick={async () => { await api("ai.request", { feature: a.mode === "paper" ? "photo_assist" : "essay_assist", target: a.mode === "paper" ? { attempt_id: a.id } : essayTarget(a) }); say("요청을 올렸어요. Claude Code가 처리하면 아래에 나타나요"); reload(); }}>{a.mode === "paper" ? "사진 판독 요청" : "서술형 의견 요청"}</Btn></div>
-      {a.ai.filter((o: Any) => o.status === "pending").map((o: Any) => <AiBox key={o.id} o={o} api={api} say={say} reload={reload} />)}
     </Card>
   );
 }
@@ -101,6 +107,7 @@ function Answer({ x, a, api, say, reload }: P & { x: Any; a: Any; reload: () => 
       {key && <p className="mt-1 font-semibold text-emerald-700">정답: {answerText(key.answer, (x.question?.choices?.options ?? x.question?.choices) as Any[] | null)} </p>}
       {key?.rubric && <p className="mt-1 whitespace-pre-wrap rounded-lg bg-amber-50 p-2 text-sm text-amber-900">체크 포인트 (참고){"\n"}{key.rubric}</p>}
       {key?.explanation && <p className="text-sm text-slate-600">풀이: {key.explanation}</p>}
+      <AiInline it={aiItemFor(a.ai ?? [], x.question_id, x.id)} />
       <input className={inputCls + " mt-2"} placeholder="시윤이에게 보여줄 한마디(선택)" value={fb} onChange={(e) => setFb(e.target.value)} />
       {aiFb && fb === aiFb && <p className="mt-0.5 text-xs text-indigo-600">🤖 AI 제안으로 미리 채웠어요. 고치거나 지워도 돼요.</p>}
       <input className={inputCls + " mt-2"} placeholder="나만 보는 채점 메모(선택)" value={note} onChange={(e) => setNote(e.target.value)} />
@@ -117,6 +124,31 @@ function essayTarget(a: Any) {
   return { attempt_id: a.id, attempt_answer_id: ids[0], attempt_answer_ids: ids };
 }
 
+// 문제 하나에 대한 AI 의견(반려된 것 제외)
+function aiItemFor(outs: Any[], qid: string, answerId?: string): Any | null {
+  for (const o of outs) {
+    if (o.status === "rejected") continue;
+    const items: Any[] = (o.edited_output ?? o.output)?.items ?? [];
+    const hit = items.find((it) => (answerId && it.attempt_answer_id === answerId) || it.question_id === qid);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+// 문제 카드 안에 바로 보이는 AI 판독
+function AiInline({ it }: { it: Any | null }) {
+  if (!it) return null;
+  const tone = it.suggest_correct === true ? "border-emerald-200 bg-emerald-50" : it.suggest_correct === false ? "border-rose-200 bg-rose-50" : "border-indigo-200 bg-indigo-50";
+  return (
+    <div className={`mt-2 rounded-lg border p-2 text-sm ${tone}`}>
+      <p className="font-semibold">🤖 AI {it.suggest_correct === true ? "⭕ 맞음 제안" : it.suggest_correct === false ? "❌ 틀림 제안" : "판단 안 함"}{it.confidence && it.confidence !== "-" && <span className="ml-1 font-normal text-slate-500">(확신 {it.confidence})</span>}</p>
+      {it.answer !== undefined && <p className="text-slate-600">읽은 풀이: {String(it.answer)}</p>}
+      {it.reason && <p className="mt-0.5">{it.reason}</p>}
+      {it.feedback && <p className="mt-1 rounded bg-white/70 p-1.5 text-teal-900">시윤이에게: {it.feedback}</p>}
+    </div>
+  );
+}
+
 function aiFeedbackFor(outs: Any[], x: Any): string {
   for (const o of outs) {
     if (o.status === "rejected") continue;
@@ -129,12 +161,14 @@ function aiFeedbackFor(outs: Any[], x: Any): string {
   return "";
 }
 
-export function AiBox({ o, api, say, reload }: P & { o: Any; reload: () => void }) {
-  const out = o.edited_output ?? o.output;
+export function AiBox({ o, api, say, reload, compact }: P & { o: Any; reload: () => void; compact?: boolean }) {
+  const full = o.edited_output ?? o.output;
+  // compact: 문제별 의견은 각 문제 카드에 보이니 여기선 요약만
+  const out = compact && full && typeof full === "object" ? { ...full, items: undefined } : full;
   return (
     <div className="mt-3 rounded-xl border border-indigo-200 bg-indigo-50 p-3">
       <p className="font-semibold">🤖 AI 제안 <Pill tone={o.status === "approved" ? "green" : o.status === "rejected" ? "rose" : "amber"}>{{ pending: "확인 전", approved: "확인함", rejected: "반려" }[o.status as string]}</Pill></p>
-      <p className="mb-1 text-sm text-slate-500">AI의 해석이에요. 최종 판단은 부모님이 해요.</p>
+      <p className="mb-1 text-sm text-slate-500">AI의 해석이에요. 최종 판단은 부모님이 해요.{compact && Array.isArray(full?.items) && full.items.length > 0 ? " 문제별 의견은 각 문제 아래에 있어요." : ""}</p>
       <AiView out={out} />
       {o.status === "pending" && <div className="mt-2 flex gap-2"><Btn kind="sub" onClick={async () => { await api("ai.decide", { id: o.id, status: "approved" }); say("확인했어요"); reload(); }}>확인함</Btn><Btn kind="ghost" onClick={async () => { await api("ai.decide", { id: o.id, status: "rejected" }); reload(); }}>반려</Btn></div>}
     </div>
