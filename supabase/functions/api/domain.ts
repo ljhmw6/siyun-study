@@ -194,3 +194,40 @@ export async function coinNote(list: [string, number][]) {
   const rules = must(await db().from("xp_rules").select("code,label").in("code", got.map(([c]) => c))) as any[];
   return got.map(([c, x]) => ({ label: rules.find((r) => r.code === c)?.label ?? c, xp: x }));
 }
+
+// ---------- 오답 다시 풀기 할 일 ----------
+const WRONG_TODO = ["wrong_confirmed", "retry_waiting", "remedial_needed"];
+
+// 채점 뒤 남은 오답이 있으면 "오답 다시 풀기"를 할 일에 넣는다.
+// 기준 시각(app_settings wrong_review_cutoff, 기본 21:00) 전이면 오늘, 뒤면 내일 맨 앞.
+export async function ensureWrongReview() {
+  const d = db();
+  const open = must(await d.from("wrong_items").select("id").in("status", WRONG_TODO)) as any[];
+  if (!open.length) return null;
+  const cfg = must(await d.from("app_settings").select("value").eq("key", "wrong_review_cutoff").maybeSingle()) as any;
+  const cutoff = String(cfg?.value?.time ?? "21:00");
+  const nowKst = new Date(Date.now() + 9 * 3600_000).toISOString().slice(11, 16);
+  const date = nowKst < cutoff ? seoulToday() : seoulToday(1);
+  const detail = `틀린 거 ${open.length}개 다시 풀자`;
+  const ex = must(await d.from("schedule_items").select("id,status").eq("kind", "wrong_review").eq("date", date).limit(1)) as any[];
+  if (ex.length) {
+    must(await d.from("schedule_items").update({ detail, status: ex[0].status === "done" ? "planned" : ex[0].status, completed_at: ex[0].status === "done" ? null : undefined }).eq("id", ex[0].id));
+    return { date, id: ex[0].id };
+  }
+  const row = must(await d.from("schedule_items").insert({ date, kind: "wrong_review", title: "오답 다시 풀기", detail, minutes: 15, seq: 0, source: "rule" }).select("id").single()) as any;
+  return { date, id: row.id };
+}
+
+// 다시 풀 오답이 하나도 안 남으면 오늘까지의 "오답 다시 풀기"를 끝낸 것으로 표시
+export async function closeWrongReviewIfClear() {
+  const d = db();
+  const open = must(await d.from("wrong_items").select("id").in("status", WRONG_TODO)) as any[];
+  const today = seoulToday();
+  const items = must(await d.from("schedule_items").select("id").eq("kind", "wrong_review").lte("date", today).neq("status", "done")) as any[];
+  if (!items.length) return;
+  if (open.length) {
+    for (const it of items) must(await d.from("schedule_items").update({ detail: `틀린 거 ${open.length}개 다시 풀자` }).eq("id", it.id));
+    return;
+  }
+  for (const it of items) must(await d.from("schedule_items").update({ status: "done", completed_at: new Date().toISOString() }).eq("id", it.id));
+}

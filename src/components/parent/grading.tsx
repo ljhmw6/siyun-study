@@ -204,6 +204,8 @@ function AiView({ out }: { out: Any }) {
           </div>
         ))}</div>
       )}
+      {typeof out.feedback === "string" && out.feedback && <p className="mt-1 rounded bg-teal-50 p-1.5 text-sm text-teal-900">시윤이에게 해 줄 말: {out.feedback}</p>}
+      {typeof out.fix === "string" && out.fix && <p className="text-sm"><b>고칠 점</b> {out.fix}</p>}
       {out.tip && <p className="text-sm text-slate-600">💡 {out.tip}</p>}
       {out.learning_change && <p className="mt-2"><b>학습 능력 변화</b> {out.learning_change}</p>}
       {out.behavior_change && <p className="mt-1"><b>실행 행동 변화</b> {out.behavior_change}</p>}
