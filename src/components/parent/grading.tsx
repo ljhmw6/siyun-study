@@ -77,15 +77,18 @@ function Attempt({ a, photos, api, say, reload }: P & { a: Any; photos: Any[]; r
       ) : (
         <div className="mt-3 grid gap-3">{a.answers.filter((x: Any) => x.final_correct === null).map((x: Any) => <Answer key={x.id} x={x} a={a} api={api} say={say} reload={reload} />)}</div>
       )}
-      <div className="mt-3 flex gap-2 border-t pt-3"><span className="self-center text-slate-500">AI 도움:</span><Btn kind="ghost" onClick={async () => { await api("ai.request", { feature: a.mode === "paper" ? "photo_assist" : "essay_assist", target: a.mode === "paper" ? { attempt_id: a.id } : { attempt_answer_id: (a.answers.find((x: Any) => x.final_correct === null) ?? a.answers[0])?.id, attempt_id: a.id } }); say("요청을 올렸어요. Claude Code가 처리하면 아래에 나타나요"); reload(); }}>{a.mode === "paper" ? "사진 판독 요청" : "서술형 의견 요청"}</Btn></div>
+      <div className="mt-3 flex gap-2 border-t pt-3"><span className="self-center text-slate-500">AI 도움:</span><Btn kind="ghost" onClick={async () => { await api("ai.request", { feature: a.mode === "paper" ? "photo_assist" : "essay_assist", target: a.mode === "paper" ? { attempt_id: a.id } : essayTarget(a) }); say("요청을 올렸어요. Claude Code가 처리하면 아래에 나타나요"); reload(); }}>{a.mode === "paper" ? "사진 판독 요청" : "서술형 의견 요청"}</Btn></div>
       {a.ai.filter((o: Any) => o.status === "pending").map((o: Any) => <AiBox key={o.id} o={o} api={api} say={say} reload={reload} />)}
     </Card>
   );
 }
 
 function Answer({ x, a, api, say, reload }: P & { x: Any; a: Any; reload: () => void }) {
-  const [fb, setFb] = useState(""), [note, setNote] = useState("");
+  const [fbEdit, setFb] = useState<string | null>(null), [note, setNote] = useState("");
   const [more, setMore] = useState<string[] | null>(null);
+  // AI 제안의 '시윤이에게 해 줄 말'을 한마디 칸에 미리 채워 둔다(부모가 고치거나 그대로 보냄)
+  const aiFb = aiFeedbackFor(a.ai ?? [], x);
+  const fb = fbEdit ?? aiFb;
   const k = x.question?.question_keys;
   const key = Array.isArray(k) ? k[0] : k;
   async function g(correct: boolean, reasons?: string[]) { await api("grading.answer", { attempt_answer_id: x.id, correct, more_reasons: reasons, feedback: fb || undefined, note: note || undefined }); say(reasons ? "맞았지만 보완으로 기록, 시윤이가 보완해서 다시 내요" : correct ? "맞음으로 기록" : "틀림으로 기록, 시윤이에게 오답이 보여요"); reload(); }
@@ -99,11 +102,31 @@ function Answer({ x, a, api, say, reload }: P & { x: Any; a: Any; reload: () => 
       {key?.rubric && <p className="mt-1 whitespace-pre-wrap rounded-lg bg-amber-50 p-2 text-sm text-amber-900">체크 포인트 (참고){"\n"}{key.rubric}</p>}
       {key?.explanation && <p className="text-sm text-slate-600">풀이: {key.explanation}</p>}
       <input className={inputCls + " mt-2"} placeholder="시윤이에게 보여줄 한마디(선택)" value={fb} onChange={(e) => setFb(e.target.value)} />
+      {aiFb && fb === aiFb && <p className="mt-0.5 text-xs text-indigo-600">🤖 AI 제안으로 미리 채웠어요. 고치거나 지워도 돼요.</p>}
       <input className={inputCls + " mt-2"} placeholder="나만 보는 채점 메모(선택)" value={note} onChange={(e) => setNote(e.target.value)} />
       <div className="mt-2 grid grid-cols-3 gap-2 sm:flex sm:flex-wrap"><Btn size="sm" className="whitespace-nowrap" onClick={() => g(true)}>⭕ 맞음</Btn><Btn size="sm" kind="sub" className="whitespace-nowrap !px-1 !text-[0.85rem] sm:!px-3 sm:!text-base" onClick={() => setMore(more ? null : [])}>맞았지만 보완</Btn><Btn size="sm" kind="warn" className="whitespace-nowrap" onClick={() => g(false)}>❌ 틀림</Btn></div>
       {more && <div className="mt-2 rounded-lg bg-sky-50 p-2"><ReasonChips v={more} set={setMore} /><Btn className="mt-2" disabled={!more.length} onClick={() => g(true, more)}>보완으로 기록</Btn></div>}
     </div>
   );
+}
+
+// 서술형 의견 요청: 채점 안 된 답 전부(없으면 전부)를 한 번에 맡긴다
+function essayTarget(a: Any) {
+  const open = a.answers.filter((x: Any) => x.final_correct === null);
+  const ids = (open.length ? open : a.answers).map((x: Any) => x.id);
+  return { attempt_id: a.id, attempt_answer_id: ids[0], attempt_answer_ids: ids };
+}
+
+function aiFeedbackFor(outs: Any[], x: Any): string {
+  for (const o of outs) {
+    if (o.status === "rejected") continue;
+    const out = o.edited_output ?? o.output;
+    const items: Any[] = Array.isArray(out?.items) ? out.items : [];
+    const hit = items.find((it) => it.feedback && (it.attempt_answer_id === x.id || it.question_id === x.question_id))
+      ?? (o.target?.attempt_answer_id === x.id ? items.find((it) => it.feedback) : null);
+    if (hit) return String(hit.feedback);
+  }
+  return "";
 }
 
 export function AiBox({ o, api, say, reload }: P & { o: Any; reload: () => void }) {

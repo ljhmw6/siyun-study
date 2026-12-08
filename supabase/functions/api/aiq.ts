@@ -47,9 +47,12 @@ async function jobData(r: any) {
     return { attempt: att, assignment: a, material: mat, answers, questions: keys, photos: await signed([att.id]) };
   }
   if (r.feature === "essay_assist") {
-    const aa = must(await d().from("attempt_answers").select("*").eq("id", req(t.attempt_answer_id, "attempt_answer_id")).single()) as any;
-    const q = must(await d().from("questions").select("*, question_keys(*)").eq("id", aa.question_id).single());
-    return { answer: aa, question: q, photos: await signed([aa.attempt_id]) };
+    // 여러 답을 한 번에(attempt_answer_ids). 예전 요청은 attempt_answer_id 하나
+    const ids: string[] = Array.isArray(t.attempt_answer_ids) && t.attempt_answer_ids.length ? t.attempt_answer_ids : [req(t.attempt_answer_id, "attempt_answer_id")];
+    const aas = must(await d().from("attempt_answers").select("*").in("id", ids)) as any[];
+    const qs = must(await d().from("questions").select("*, question_keys(*)").in("id", aas.map((x) => x.question_id))) as any[];
+    const answers = aas.map((aa) => ({ answer: aa, question: qs.find((q) => q.id === aa.question_id) }));
+    return { answers, answer: answers[0]?.answer, question: answers[0]?.question, photos: await signed([...new Set(aas.map((x) => x.attempt_id))]) };
   }
   if (r.feature === "similar_gen") {
     const w = must(await d().from("wrong_items").select("*").eq("id", req(t.wrong_id, "wrong_id")).single()) as any;
@@ -154,8 +157,9 @@ export const worker: Record<string, H> = {
     }
     return out;
   },
-  // output 형식: photo_assist/essay_assist {items:[{question_id?,number?,suggest_correct,confidence,reason,cause?}], causes?, summary}
-  // similar_gen {questions:[{prompt,qtype,choices?,data?,difficulty,answer,explanation,intent,auto_gradable}]}
+  // output 형식: photo_assist/essay_assist {items:[{attempt_answer_id?,question_id?,number?,suggest_correct,confidence,reason,feedback(시윤이에게 보내는 글, 반말),cause?}], causes?, summary}
+  //   items[].feedback은 부모 채점 화면 '시윤이에게 보여줄 한마디' 칸에 미리 채워진다
+  // similar_gen {feedback(오답 피드백 칸에 미리 채움), questions:[{prompt,qtype,choices?,data?,difficulty,answer,explanation,intent,auto_gradable}]}
   // weekly_report {summary, learning_change, behavior_change, self_started[], unfinished[], needed_help[], wrong_patterns[], improved[], focus_next, mood_signals[], progress_check, suggestions[], coach:{first_steps:{subject:text}, questions[], focus}}
   // monthly_report: weekly_report와 같은 칸(coach 제외) + trend[{week, self_start, independent, accuracy, note}] (주별 추세, 숫자는 자료에서 계산), next_month[] (다음 달 집중할 것)
   async submit(b) {
