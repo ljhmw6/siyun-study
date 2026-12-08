@@ -23,12 +23,12 @@ export function AiPanel({ api, say }: P) {
       <h1 className="mb-1 text-2xl font-extrabold tracking-tight text-slate-900">AI 도움</h1>
       <Card className="mt-2 text-slate-700">AI는 사진 채점 보조, 서술형 채점 보조, 유사 문제, 주간·월간 보고서에만 써요. 버튼을 누르면 요청이 쌓이고, Claude Code에서 "AI 요청 처리해줘"라고 하면 처리해서 결과가 여기에 나타나요. 결과는 확인하기 전에는 반영되지 않아요.</Card>
       <H>주간 보고서 요청</H>
-      <div className="flex gap-2"><input type="date" className={inputCls + " max-w-xs"} value={week} onChange={(e) => setWeek(e.target.value)} /><Btn onClick={async () => { await api("ai.request", { feature: "weekly_report", target: { week_start: week } }); say("요청을 올렸어요"); load(); }}>이 주 보고서 요청</Btn></div>
+      <div className="flex flex-col gap-2 sm:flex-row"><input type="date" className={inputCls + " sm:max-w-xs"} value={week} onChange={(e) => setWeek(e.target.value)} /><Btn onClick={async () => { await api("ai.request", { feature: "weekly_report", target: { week_start: week } }); say("요청을 올렸어요"); load(); }} className="whitespace-nowrap">이 주 보고서 요청</Btn></div>
       <H>월간 보고서 요청</H>
       <p className="mb-1 text-sm text-slate-500">그 달 4~5주를 묶어 추세를 봐요. 승인한 주간 보고서도 함께 참고해요. 달이 끝난 뒤 요청하는 게 좋아요.</p>
-      <div className="flex gap-2"><input type="month" className={inputCls + " max-w-xs"} value={month} onChange={(e) => setMonth(e.target.value)} /><Btn onClick={async () => { await api("ai.request", { feature: "monthly_report", target: { month } }); say("요청을 올렸어요"); load(); }}>이 달 보고서 요청</Btn></div>
+      <div className="flex flex-col gap-2 sm:flex-row"><input type="month" className={inputCls + " sm:max-w-xs"} value={month} onChange={(e) => setMonth(e.target.value)} /><Btn onClick={async () => { await api("ai.request", { feature: "monthly_report", target: { month } }); say("요청을 올렸어요"); load(); }} className="whitespace-nowrap">이 달 보고서 요청</Btn></div>
       <H>대기 중인 요청 ({pending.length})</H>
-      {pending.map((r) => <Card key={r.id} className="mb-1 flex items-center gap-2"><span className="flex-1">{NAME[r.feature]} <span className="text-sm text-slate-500">{r.created_at.slice(0, 16).replace("T", " ")}</span></span><Btn kind="ghost" onClick={async () => { await api("ai.cancel", { id: r.id }); load(); }}>취소</Btn></Card>)}
+      {pending.map((r) => <Card key={r.id} className="mb-1 flex items-center gap-2"><span className="min-w-0 flex-1">{NAME[r.feature]} <span className="text-sm text-slate-500">{r.created_at.slice(0, 16).replace("T", " ")}</span></span><Btn kind="ghost" onClick={async () => { await api("ai.cancel", { id: r.id }); load(); }}>취소</Btn></Card>)}
       <H>확인할 결과 ({todo.length})</H>
       {todo.map((o) => <div key={o.id}><p className="mt-2 text-sm font-semibold text-slate-600">{NAME[o.feature]} · {o.created_at.slice(0, 10)}</p><AiBox o={o} api={api} say={say} reload={load} /></div>)}
       {!todo.length && <Card>확인할 결과가 없어요.</Card>}

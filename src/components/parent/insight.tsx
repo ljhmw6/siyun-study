@@ -15,7 +15,7 @@ export function Insight({ api }: P) {
   const load = useCallback(async () => { setX(await api("exec.stats")); setS(await api("stats")); setC(await api("compare")); setR(await api("reflect.view")); setEf(await api("ef.list")); setPr(await api("crud.list", { table: "reflection_prompts" })); setKp(await api("kpso.stats").catch(() => null)); }, [api]);
   useEffect(() => { load(); }, [load]);
   if (!s) return <Loading />;
-  const bar = (v: number | null) => <div className="h-3 w-40 rounded bg-slate-200"><div className="h-3 rounded bg-indigo-500" style={{ width: `${v ?? 0}%` }} /></div>;
+  const bar = (v: number | null) => <div className="h-3 w-20 shrink-0 rounded bg-slate-200 sm:w-40"><div className="h-3 rounded bg-indigo-500" style={{ width: `${v ?? 0}%` }} /></div>;
   return (
     <>
       <Segmented items={[["exec", "실행 행동·학습 수행"], ["stats", "학습·오답 통계"], ["ef", "실행기능"], ["meta", "성찰·자기평가 비교"]] as [string, string][]} active={sub} onChange={setSub} />
@@ -30,7 +30,7 @@ export function Insight({ api }: P) {
           <MiniChart title="하루 코인" kind="bar" unit="" max={100} points={(s.daily ?? []).map((x: Any) => ({ label: x.date.slice(5).replace("-", "/"), value: x.xp || null }))} />
         </div>
         <H>과목별</H>
-        <Card><table className="w-full text-left"><thead><tr className="text-slate-500"><th>과목</th><th>일정 완료</th><th>푼 문제</th><th>처음 정답률</th></tr></thead><tbody>{s.perSubject.map((p: Any) => <tr key={p.subject} className="border-t"><td className="py-2 font-semibold">{p.name}</td><td>{p.done}/{p.planned} {p.completion != null && `(${p.completion}%)`}</td><td>{p.answered}</td><td className="flex items-center gap-2 py-2">{p.accuracy != null ? <>{bar(p.accuracy)}{p.accuracy}%</> : "-"}</td></tr>)}</tbody></table><p className="mt-2 text-sm text-slate-500">영어는 성취도 통계에서 빼고 아래에 했는지만 보여요.</p></Card>
+        <Card className="overflow-x-auto"><table className="w-full min-w-[22rem] text-left"><thead><tr className="whitespace-nowrap text-sm text-slate-500"><th className="pr-3">과목</th><th className="pr-3">일정 완료</th><th className="pr-3">푼 문제</th><th>처음 정답률</th></tr></thead><tbody>{s.perSubject.map((p: Any) => <tr key={p.subject} className="border-t"><td className="whitespace-nowrap py-2 pr-3 font-semibold">{p.name}</td><td className="whitespace-nowrap pr-3">{p.done}/{p.planned} {p.completion != null && <span className="text-sm text-slate-500">({p.completion}%)</span>}</td><td>{p.answered}</td><td className="flex items-center gap-2 py-2">{p.accuracy != null ? <>{bar(p.accuracy)}{p.accuracy}%</> : "-"}</td></tr>)}</tbody></table><p className="mt-2 text-sm text-slate-500">영어는 성취도 통계에서 빼고 아래에 했는지만 보여요.</p></Card>
         {kp?.total > 0 && <>
           <H>과학 (KPSO 대비) <span className="text-base font-medium text-slate-400">처음 푼 답 {kp.total}개 기준</span></H>
           <div className="mb-3 grid gap-3 md:grid-cols-3">{([["영역별", kp.area], ["문제 유형별", kp.type], ["사고 유형별 (서술형)", kp.think]] as [string, Any[]][]).map(([t, rows]) => (

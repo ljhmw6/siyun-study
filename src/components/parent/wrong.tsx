@@ -34,10 +34,10 @@ function One({ w, api, say, reload }: P & { w: Any; reload: () => void }) {
   const sims = useSims(api, open, w.question_id);
   return (
     <Card className="mb-2">
-      <button className="flex w-full items-center gap-2 text-left" onClick={() => setOpen(!open)}>
+      <button className="flex w-full flex-wrap items-center gap-x-2 gap-y-1 text-left" onClick={() => setOpen(!open)}>
         <Pill tone={w.status === "remedial_needed" ? "rose" : w.status === "retained" ? "green" : "indigo"}>{STATUS_LABEL[w.status]}</Pill><Pill>{SUBJECT_LABEL[w.subject]}</Pill>
-        <span className="flex-1 truncate">{q?.prompt ?? `${q?.page ?? ""}쪽 ${q?.number ?? ""}번`}</span>
-        <span className="text-sm text-slate-500">시윤 {cause("child") ? CAUSE_LABEL[cause("child").cause] : "-"} / 부모 {cause("parent") ? CAUSE_LABEL[cause("parent").cause] : "-"}{cause("ai") ? ` / AI ${CAUSE_LABEL[cause("ai").cause]}` : ""}</span>
+        <span className="order-last line-clamp-2 basis-full sm:order-none sm:min-w-0 sm:flex-1 sm:basis-0 sm:truncate">{q?.prompt ?? `${q?.page ?? ""}쪽 ${q?.number ?? ""}번`}</span>
+        <span className="ml-auto text-sm text-slate-500 sm:ml-0">시윤 {cause("child") ? CAUSE_LABEL[cause("child").cause] : "-"} / 부모 {cause("parent") ? CAUSE_LABEL[cause("parent").cause] : "-"}{cause("ai") ? ` / AI ${CAUSE_LABEL[cause("ai").cause]}` : ""}</span>
       </button>
       {open && (
         <div className="mt-3 border-t pt-3">
