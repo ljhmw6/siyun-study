@@ -30,7 +30,7 @@ function Attempt({ a, photos, api, say, reload }: P & { a: Any; photos: Any[]; r
   const kindLabel = { first: "처음 풀이", retry: "재풀이", remedial: "보충 문제", review: "누적 복습" }[a.kind as string];
   return (
     <Card className="mt-3">
-      <div className="flex items-center gap-2"><b className="text-lg">{a.assignment?.title ?? "재도전"}</b>{a.assignment && <Pill>{SUBJECT_LABEL[a.assignment.subject]}</Pill>}<Pill tone="indigo">{kindLabel}</Pill><Pill>{a.mode === "paper" ? "사진" : "온라인"}</Pill></div>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1"><b className="basis-full text-lg leading-snug sm:basis-auto">{a.assignment?.title ?? "재도전"}</b>{a.assignment && <Pill>{SUBJECT_LABEL[a.assignment.subject]}</Pill>}<Pill tone="indigo">{kindLabel}</Pill><Pill>{a.mode === "paper" ? "사진" : "온라인"}</Pill></div>
       <p className="text-sm text-slate-500">{a.submitted_at?.slice(0, 16).replace("T", " ")}{a.assignment?.pages && ` · ${a.assignment.pages}`}</p>
       {photos.some((p) => !p.question_id) && <div className="mt-2 flex flex-wrap gap-2">{photos.filter((p) => !p.question_id).map((p, i) => p.url && <a key={i} href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt="풀이 사진" className="h-48 rounded-lg ring-1 ring-slate-300" /></a>)}</div>}
       {isPaperFirst ? (
@@ -100,7 +100,7 @@ function Answer({ x, a, api, say, reload }: P & { x: Any; a: Any; reload: () => 
       {key?.explanation && <p className="text-sm text-slate-600">풀이: {key.explanation}</p>}
       <input className={inputCls + " mt-2"} placeholder="시윤이에게 보여줄 한마디(선택)" value={fb} onChange={(e) => setFb(e.target.value)} />
       <input className={inputCls + " mt-2"} placeholder="나만 보는 채점 메모(선택)" value={note} onChange={(e) => setNote(e.target.value)} />
-      <div className="mt-2 flex flex-wrap gap-2"><Btn onClick={() => g(true)}>⭕ 맞음</Btn><Btn kind="sub" onClick={() => setMore(more ? null : [])}>맞았지만 보완</Btn><Btn kind="warn" onClick={() => g(false)}>❌ 틀림</Btn></div>
+      <div className="mt-2 grid grid-cols-3 gap-2 sm:flex sm:flex-wrap"><Btn size="sm" className="whitespace-nowrap" onClick={() => g(true)}>⭕ 맞음</Btn><Btn size="sm" kind="sub" className="whitespace-nowrap !px-1 !text-[0.85rem] sm:!px-3 sm:!text-base" onClick={() => setMore(more ? null : [])}>맞았지만 보완</Btn><Btn size="sm" kind="warn" className="whitespace-nowrap" onClick={() => g(false)}>❌ 틀림</Btn></div>
       {more && <div className="mt-2 rounded-lg bg-sky-50 p-2"><ReasonChips v={more} set={setMore} /><Btn className="mt-2" disabled={!more.length} onClick={() => g(true, more)}>보완으로 기록</Btn></div>}
     </div>
   );

@@ -55,9 +55,9 @@ export function TopBar({ title, badge, tabs, active, onChange }: { title: string
     <header className="sticky top-0 z-20 border-b border-slate-200/70 bg-white/90 backdrop-blur">
       <div className="mx-auto max-w-5xl px-4 pt-3">
         <div className="flex items-center gap-2"><span className="text-xl">📚</span><b className="text-lg text-slate-900">{title}</b>{badge && <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-sm font-semibold text-indigo-700">{badge}</span>}</div>
-        <nav className="-mx-1 mt-2 flex gap-1 overflow-x-auto pb-2">
+        <nav className="-mx-1 mt-2 flex gap-1 overflow-x-auto pb-2 [scrollbar-width:none]">
           {tabs.map(([k, label, icon]) => (
-            <button key={k} onClick={() => onChange(k)} className={`flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-base font-semibold transition-colors ${active === k ? "bg-indigo-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100"}`}>{icon && <span>{icon}</span>}{label}</button>
+            <button key={k} onClick={(e) => { onChange(k); e.currentTarget.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" }); }} className={`flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-base font-semibold transition-colors ${active === k ? "bg-indigo-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100"}`}>{icon && <span>{icon}</span>}{label}</button>
           ))}
         </nav>
       </div>
@@ -126,8 +126,9 @@ export const overlayCls = "fixed inset-0 z-40 overflow-y-auto bg-slate-900/40 p-
 export const sheetCls = "mx-auto my-6 rounded-3xl bg-white p-6 shadow-2xl";
 export function Segmented({ items, active, onChange }: { items: [string, string][]; active: string; onChange: (k: string) => void }) {
   return (
-    <div className="mb-4 inline-flex flex-wrap gap-1 rounded-2xl bg-slate-200/60 p-1">
-      {items.map(([k, l]) => <button key={k} onClick={() => onChange(k)} className={`min-h-10 rounded-xl px-4 text-base font-semibold transition ${active === k ? "bg-white text-indigo-700 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>{l}</button>)}
+    // 휴대폰 폭에서는 여러 줄로 꺾이지 않고 옆으로 밀어서 보게 한다
+    <div className="mb-4 flex max-w-full gap-1 overflow-x-auto rounded-2xl bg-slate-200/60 p-1 [scrollbar-width:none] sm:inline-flex sm:flex-wrap sm:overflow-visible">
+      {items.map(([k, l]) => <button key={k} onClick={(e) => { onChange(k); e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" }); }} className={`min-h-10 shrink-0 whitespace-nowrap rounded-xl px-4 text-base font-semibold transition ${active === k ? "bg-white text-indigo-700 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>{l}</button>)}
     </div>
   );
 }
