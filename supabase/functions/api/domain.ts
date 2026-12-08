@@ -5,11 +5,12 @@ export async function awardXp(code: string, ref: string, date = seoulToday(), ov
   const d = db();
   const rule = must(await d.from("xp_rules").select("*").eq("code", code).maybeSingle()) as any;
   if (!rule) return 0;
-  const xp = override ?? rule.xp;
+  let xp = override ?? rule.xp;
   if (rule.daily_cap) {
     const rows = must(await d.from("xp_events").select("xp").eq("code", code).eq("date", date)) as any[];
     const sum = rows.reduce((s, r) => s + r.xp, 0);
     if (sum >= rule.daily_cap) return 0;
+    xp = Math.min(xp, rule.daily_cap - sum); // 한도를 넘는 만큼은 잘라 낸다(DB 트리거 xp_events_cap_trim도 같은 일을 함)
   }
   const res = await d.from("xp_events").insert({ date, code, xp, ref });
   if (res.error) return 0; // 같은 ref 중복이면 무시
