@@ -398,21 +398,27 @@ export const parent: Record<string, H> = {
   // ---------- 통계 ----------
   async stats(b) {
     const to = b.to ?? seoulToday();
-    const from = b.from ?? addDays(to, -27);
+    // 공부 시작일(12/7) 이전은 기록이 없으니 빈 날로 채우지 않는다
+    const from = [b.from ?? addDays(to, -27), "2026-12-07"].sort()[1];
     const subjects = must(await d().from("subjects").select("*").order("seq")) as any[];
     const items = must(await d().from("schedule_items").select("date,kind,subject,status").gte("date", from).lte("date", to).lte("date", seoulToday())) as any[];
     const atts = must(await d().from("attempts").select("id,assignment_id,kind,created_at").gte("created_at", from)) as any[];
     const asg = must(await d().from("assignments").select("id,subject")) as any[];
     const ans = atts.length ? must(await d().from("attempt_answers").select("attempt_id,final_correct").in("attempt_id", atts.map((a) => a.id)).not("final_correct", "is", null)) as any[] : [];
+    const ar = must(await d().from("arith_sessions").select("date,level,total,correct,first_try_correct,seconds,completed").gte("date", from).lte("date", to).order("date")) as any[];
     const perSubject = subjects.filter((s) => s.in_stats).map((s) => {
       const its = items.filter((i) => i.subject === s.code);
+      // 기초연산은 attempts가 아니라 arith_sessions에 문제별 답이 쌓인다(처음 답 = first_try_correct)
+      if (s.code === "arith") {
+        const done = ar.filter((a) => a.completed), n = done.reduce((t, a) => t + (a.total ?? 0), 0), ok = done.reduce((t, a) => t + (a.first_try_correct ?? 0), 0);
+        return { subject: s.code, name: s.name, planned: its.length, done: its.filter((i) => i.status === "done").length, completion: rate(its.filter((i) => i.status === "done").length, its.length), answered: n, ok, accuracy: rate(ok, n) };
+      }
       const firstIds = new Set(atts.filter((a) => a.kind === "first" && asg.find((x) => x.id === a.assignment_id)?.subject === s.code).map((a) => a.id));
       const fa = ans.filter((a) => firstIds.has(a.attempt_id));
-      return { subject: s.code, name: s.name, planned: its.length, done: its.filter((i) => i.status === "done").length, completion: rate(its.filter((i) => i.status === "done").length, its.length), answered: fa.length, accuracy: rate(fa.filter((a) => a.final_correct).length, fa.length) };
+      return { subject: s.code, name: s.name, planned: its.length, done: its.filter((i) => i.status === "done").length, completion: rate(its.filter((i) => i.status === "done").length, its.length), answered: fa.length, ok: fa.filter((a) => a.final_correct).length, accuracy: rate(fa.filter((a) => a.final_correct).length, fa.length) };
     });
     const rl = must(await d().from("routine_logs").select("date,done,routine_id").gte("date", from).lte("date", to)) as any[];
     const el = must(await d().from("english_logs").select("date,done").gte("date", from).lte("date", to)) as any[];
-    const ar = must(await d().from("arith_sessions").select("date,level,total,correct,first_try_correct,seconds,completed").gte("date", from).lte("date", to).order("date")) as any[];
     const wi = must(await d().from("wrong_items").select("status,subject,created_at,resolved_at")) as any[];
     const ca = must(await d().from("error_causes").select("by,cause").gte("created_at", from)) as any[];
     const ef = must(await d().from("ef_observations").select("domain,level,delay_min,prompts,intervention").gte("date", from).lte("date", to)) as any[];

@@ -8,55 +8,129 @@ type Any = any;
 type P = { api: (op: string, a?: Any) => Promise<Any>; say: (m: string) => void };
 const DOM: Record<string, string> = { initiation: "시작하기", planning: "계획·순서", focus: "집중 유지", persistence: "과제 지속", completion: "마무리", self_check: "자기 점검", error_fix: "오류 수정", independence: "독립 수행" };
 
+const START = "2026-12-07"; // 공부 시작일(이전 주·날은 빈 칸이라 안 보여 줌)
+const md = (d: string) => d.slice(5).replace("-", "/");
+
+// 짧은 가로 막대(남은 폭을 채움)
+function Bar({ v, tone = "bg-indigo-500" }: { v: number | null; tone?: string }) {
+  return <div className="h-2.5 min-w-0 flex-1 rounded-full bg-slate-100"><div className={`h-2.5 rounded-full ${tone}`} style={{ width: `${Math.max(0, Math.min(100, v ?? 0))}%` }} /></div>;
+}
+// 숫자 하나를 크게 보여 주는 칸
+function Tile({ label, value, sub }: { label: string; value: string; sub?: string }) {
+  return <div className="rounded-2xl bg-white p-3 ring-1 ring-slate-100"><p className="text-sm text-slate-500">{label}</p><p className="text-2xl font-bold text-slate-900">{value}</p>{sub && <p className="text-xs text-slate-400">{sub}</p>}</div>;
+}
+const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : null);
+
 export function Insight({ api }: P) {
   const [sub, setSub] = useState("exec");
   const [s, setS] = useState<Any>(null), [c, setC] = useState<Any>(null), [r, setR] = useState<Any>(null), [ef, setEf] = useState<Any[]>([]), [pr, setPr] = useState<Any[]>([]);
   const [x, setX] = useState<Any>(null), [kp, setKp] = useState<Any>(null);
-  const load = useCallback(async () => { setX(await api("exec.stats")); setS(await api("stats")); setC(await api("compare")); setR(await api("reflect.view")); setEf(await api("ef.list")); setPr(await api("crud.list", { table: "reflection_prompts" })); setKp(await api("kpso.stats").catch(() => null)); }, [api]);
+  const load = useCallback(async () => {
+    const [xx, ss, cc, rr, ee, pp, kk] = await Promise.all([api("exec.stats"), api("stats"), api("compare"), api("reflect.view"), api("ef.list"), api("crud.list", { table: "reflection_prompts" }), api("kpso.stats").catch(() => null)]);
+    setX(xx); setS(ss); setC(cc); setR(rr); setEf(ee); setPr(pp); setKp(kk);
+  }, [api]);
   useEffect(() => { load(); }, [load]);
   if (!s) return <Loading />;
-  const bar = (v: number | null) => <div className="h-3 w-20 shrink-0 rounded bg-slate-200 sm:w-40"><div className="h-3 rounded bg-indigo-500" style={{ width: `${v ?? 0}%` }} /></div>;
+  const from = s.from < START ? START : s.from;
+  const daily: Any[] = (s.daily ?? []).filter((d: Any) => d.date >= START);
+  const planned = daily.reduce((t, d) => t + d.planned, 0), done = daily.reduce((t, d) => t + d.done, 0);
+  const subs: Any[] = s.perSubject ?? [];
+  const ansN = subs.reduce((t, p) => t + (p.answered ?? 0), 0), ansOk = subs.reduce((t, p) => t + (p.ok ?? (p.accuracy != null ? Math.round((p.accuracy * p.answered) / 100) : 0)), 0);
   return (
     <>
       <Segmented items={[["exec", "실행 행동·학습 수행"], ["stats", "학습·오답 통계"], ["ef", "실행기능"], ["meta", "성찰·자기평가 비교"]] as [string, string][]} active={sub} onChange={setSub} />
-      <p className="mb-2 text-sm text-slate-500">{s.from} ~ {s.to} · 시윤이의 능력을 점수로 매기는 용도가 아니라 지켜보는 용도예요.</p>
+      <p className="mb-2 text-sm text-slate-500">{md(from)} ~ {md(s.to)} · 점수를 매기려는 게 아니라 지켜보는 용도예요.</p>
       {sub === "exec" && x && <Exec x={x} />}
       {sub === "stats" && (<>
-        <H>하루하루 흐름 <span className="text-base font-medium text-slate-400">막대나 점을 누르면 그날 값이 보여요</span></H>
+        <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
+          <Tile label="일정 완료율" value={planned ? `${pct(done, planned)}%` : "-"} sub={`${done}/${planned}개`} />
+          <Tile label="처음 정답률" value={ansN ? `${pct(ansOk, ansN)}%` : "-"} sub={`${ansN}문제 (기초연산 포함)`} />
+          <Tile label="루틴 완료율" value={s.routine.rate != null ? `${s.routine.rate}%` : "-"} sub={`${s.routine.done}/${s.routine.total}개`} />
+          <Tile label="모은 코인" value={Number(s.xp ?? 0).toLocaleString()} sub={`영어 실행 ${s.english.done}/${s.english.total}회`} />
+        </div>
+        <H>하루하루 흐름</H>
+        <p className="-mt-2 mb-2 text-sm text-slate-400">막대나 점을 누르면 그날 값이 보여요</p>
         <div className="grid gap-3 md:grid-cols-2">
-          <MiniChart title="일정 완료율" kind="bar" points={(s.daily ?? []).map((x: Any) => ({ label: x.date.slice(5).replace("-", "/"), value: x.completion, tip: x.planned ? `${x.done}/${x.planned}` : undefined }))} />
-          <MiniChart title="처음 정답률" kind="line" points={(s.daily ?? []).map((x: Any) => ({ label: x.date.slice(5).replace("-", "/"), value: x.accuracy, tip: x.answered ? `${x.answered}문제` : undefined }))} note="채점이 끝난 첫 풀이만 세요" />
-          <MiniChart title="루틴 완료율" kind="bar" points={(s.daily ?? []).map((x: Any) => ({ label: x.date.slice(5).replace("-", "/"), value: x.routine }))} />
-          <MiniChart title="하루 코인" kind="bar" unit="" max={100} points={(s.daily ?? []).map((x: Any) => ({ label: x.date.slice(5).replace("-", "/"), value: x.xp || null }))} />
+          <MiniChart title="일정 완료율" kind="bar" points={daily.map((x: Any) => ({ label: md(x.date), value: x.completion, tip: x.planned ? `${x.done}/${x.planned}` : undefined }))} />
+          <MiniChart title="처음 정답률" kind="line" points={daily.map((x: Any) => ({ label: md(x.date), value: x.accuracy, tip: x.answered ? `${x.answered}문제` : undefined }))} note="채점이 끝난 첫 풀이만 세요 (기초연산은 아래 따로)" />
+          <MiniChart title="루틴 완료율" kind="bar" points={daily.map((x: Any) => ({ label: md(x.date), value: x.routine }))} />
+          <MiniChart title="하루 코인" kind="bar" unit="" max={100} points={daily.map((x: Any) => ({ label: md(x.date), value: x.xp || null }))} />
         </div>
         <H>과목별</H>
-        <Card className="overflow-x-auto"><table className="w-full min-w-[22rem] text-left"><thead><tr className="whitespace-nowrap text-sm text-slate-500"><th className="pr-3">과목</th><th className="pr-3">일정 완료</th><th className="pr-3">푼 문제</th><th>처음 정답률</th></tr></thead><tbody>{s.perSubject.map((p: Any) => <tr key={p.subject} className="border-t"><td className="whitespace-nowrap py-2 pr-3 font-semibold">{p.name}</td><td className="whitespace-nowrap pr-3">{p.done}/{p.planned} {p.completion != null && <span className="text-sm text-slate-500">({p.completion}%)</span>}</td><td>{p.answered}</td><td className="flex items-center gap-2 py-2">{p.accuracy != null ? <>{bar(p.accuracy)}{p.accuracy}%</> : "-"}</td></tr>)}</tbody></table><p className="mt-2 text-sm text-slate-500">영어는 성취도 통계에서 빼고 아래에 했는지만 보여요.</p></Card>
+        <Card className="!p-4">
+          {subs.map((p: Any) => (
+            <div key={p.subject} className="border-t border-slate-100 py-2.5 first:border-0 first:pt-0">
+              <div className="flex items-baseline justify-between gap-2"><b className="text-slate-800">{p.name}</b><span className="text-sm text-slate-500">일정 {p.done}/{p.planned}{p.completion != null && ` (${p.completion}%)`}</span></div>
+              <div className="mt-1.5 flex items-center gap-2"><Bar v={p.accuracy} /><span className="w-28 shrink-0 text-right text-sm text-slate-600">{p.accuracy != null ? <><b className="text-slate-900">{p.accuracy}%</b> · {p.answered}문제</> : <span className="text-slate-400">푼 문제 없음</span>}</span></div>
+            </div>
+          ))}
+          <p className="mt-2 text-xs text-slate-500">막대는 처음 푼 답 정답률(기초연산은 한 번에 맞힌 비율)이에요. 영어는 했는지만 봐요.</p>
+        </Card>
         {kp?.total > 0 && <>
-          <H>과학 (KPSO 대비) <span className="text-base font-medium text-slate-400">처음 푼 답 {kp.total}개 기준</span></H>
-          <div className="mb-3 grid gap-3 md:grid-cols-3">{([["영역별", kp.area], ["문제 유형별", kp.type], ["사고 유형별 (서술형)", kp.think]] as [string, Any[]][]).map(([t, rows]) => (
-            <Card key={t}><p className="mb-2 font-bold">{t}</p>{rows.length ? rows.map((r: Any) => <div key={r.key} className="flex items-center gap-2 py-1"><span className="w-24 shrink-0 text-sm">{r.key}</span>{bar(r.rate)}<span className="text-sm text-slate-600">{r.rate}% ({r.ok}/{r.n})</span></div>) : <p className="text-sm text-slate-500">아직 없어요</p>}</Card>
-          ))}</div>
+          <H>과학 (KPSO 대비)</H>
+          <p className="-mt-2 mb-2 text-sm text-slate-400">처음 푼 답 {kp.total}개 기준</p>
+          <Card className="!p-4">
+            {([["영역별", kp.area], ["문제 유형별", kp.type], ["사고 유형별 (서술형)", kp.think]] as [string, Any[]][]).map(([t, rows]) => (
+              <div key={t} className="border-t border-slate-100 py-2.5 first:border-0 first:pt-0">
+                <p className="mb-1 text-sm font-semibold text-slate-500">{t}</p>
+                {rows.length ? rows.map((r: Any) => <div key={r.key} className="flex items-center gap-2 py-1"><span className="w-20 shrink-0 truncate text-sm text-slate-800">{r.key}</span><Bar v={r.rate} tone="bg-sky-500" /><span className="w-24 shrink-0 text-right text-sm text-slate-600"><b className="text-slate-900">{r.rate}%</b> · {r.ok}/{r.n}</span></div>) : <p className="text-sm text-slate-400">채점된 답이 아직 없어요</p>}
+              </div>
+            ))}
+          </Card>
         </>}
-        <H>생활·영어</H>
-        <Card>루틴 완료율 {s.routine.rate ?? "-"}% ({s.routine.done}/{s.routine.total}) · 영어 실행 {s.english.done}/{s.english.total}회 · 모은 코인 {s.xp}</Card>
         <H>기초연산</H>
         <div className="mb-3 grid gap-3 md:grid-cols-2">
-          <MiniChart title="한 번에 맞힌 비율" kind="line" points={s.arith.filter((a: Any) => a.completed).map((a: Any) => ({ label: a.date.slice(5).replace("-", "/"), value: a.accuracy, tip: `${a.first_try_correct}/${a.total}` }))} />
-          <MiniChart title="걸린 시간" kind="bar" unit="분" max={15} points={s.arith.filter((a: Any) => a.completed && a.seconds).map((a: Any) => ({ label: a.date.slice(5).replace("-", "/"), value: Math.round(a.seconds / 6) / 10 }))} />
+          <MiniChart title="한 번에 맞힌 비율" kind="line" points={s.arith.filter((a: Any) => a.completed).map((a: Any) => ({ label: md(a.date), value: a.accuracy, tip: `${a.first_try_correct}/${a.total}` }))} />
+          <MiniChart title="걸린 시간" kind="bar" unit="분" max={15} points={s.arith.filter((a: Any) => a.completed && a.seconds).map((a: Any) => ({ label: md(a.date), value: Math.round(a.seconds / 6) / 10 }))} />
         </div>
-        <Card>{s.arith.length ? s.arith.map((a: Any, i: number) => <p key={i}>{a.date} · {a.levelName} · {a.first_try_correct}/{a.total} 한 번에 정답{a.seconds ? ` · ${Math.round(a.seconds / 60)}분` : ""}</p>) : "아직 기록이 없어요"}</Card>
+        <ArithList rows={s.arith} />
         <H>오답</H>
-        <Card><div className="flex flex-wrap gap-2">{Object.entries(s.wrongStatus).map(([k, v]) => <Pill key={k}>{STATUS_LABEL[k]} {String(v)}</Pill>)}</div>
-          {Object.entries(s.causeDist).map(([by, d]: Any) => <p key={by} className="mt-2"><b>{{ child: "시윤이 생각", parent: "부모 판단", ai: "AI 제안" }[by as string]}:</b> {Object.entries(d).map(([k, v]) => `${CAUSE_LABEL[k]} ${v}`).join(", ")}</p>)}</Card>
+        <Card className="!p-4">
+          {Object.keys(s.wrongStatus).length ? <div className="flex flex-wrap gap-2">{Object.entries(s.wrongStatus).map(([k, v]) => <Pill key={k} tone="indigo">{STATUS_LABEL[k] ?? k} {String(v)}</Pill>)}</div> : <p className="text-slate-500">오답이 아직 없어요</p>}
+          {Object.entries(s.causeDist).map(([by, d]: Any) => (
+            <div key={by} className="mt-3 border-t border-slate-100 pt-2.5">
+              <p className="mb-1 text-sm font-semibold text-slate-500">{({ child: "시윤이 생각", parent: "부모 판단", ai: "AI 제안" } as Record<string, string>)[by] ?? by} 원인</p>
+              <div className="flex flex-wrap gap-1.5">{Object.entries(d).sort((a: Any, b: Any) => b[1] - a[1]).map(([k, v]) => <Pill key={k}>{CAUSE_LABEL[k] ?? k} {String(v)}</Pill>)}</div>
+            </div>
+          ))}
+        </Card>
       </>)}
       {sub === "ef" && (<>
-        <H>영역별 평균 수행 수준 (1이 가장 스스로 한 것, 6은 미완료)</H>
-        <Card>{Object.entries(s.ef).length ? Object.entries(s.ef).map(([k, v]: Any) => <p key={k}>{DOM[k]}: {v.avg?.toFixed(1)} ({v.n}회 관찰)</p>) : "관찰 기록이 아직 없어요. 오늘 탭 아래에서 기록해요."}</Card>
-        <H>최근 기록</H>
-        {ef.slice(-30).reverse().map((e) => <Card key={e.id} className="mb-1 text-base">{e.date} · {DOM[e.domain]} · 수준 {e.level ?? "-"} {e.delay_min != null && `· 지연 ${e.delay_min}분`} {e.prompts != null && `· 재촉 ${e.prompts}번`} {e.intervention && `· 개입 ${e.intervention}`} {e.memo && <span className="text-slate-500">· {e.memo}</span>}</Card>)}
+        <H>영역별 평균 수행 수준</H>
+        <p className="-mt-2 mb-2 text-sm text-slate-400">1이 가장 스스로 한 것, 6은 미완료예요</p>
+        <Card className="!p-4">{Object.entries(s.ef).length ? Object.entries(s.ef).map(([k, v]: Any) => (
+          <div key={k} className="flex items-center gap-2 py-1"><span className="w-20 shrink-0 text-sm text-slate-800">{DOM[k] ?? k}</span><Bar v={v.avg != null ? ((6 - v.avg) / 5) * 100 : null} tone="bg-emerald-500" /><span className="w-24 shrink-0 text-right text-sm text-slate-600"><b className="text-slate-900">{v.avg?.toFixed(1) ?? "-"}</b> · {v.n}회</span></div>
+        )) : <p className="text-slate-500">관찰 기록이 아직 없어요. 오늘 탭 아래에서 기록해요.</p>}</Card>
+        {ef.length > 0 && <>
+          <H>최근 기록</H>
+          <Card className="!p-4">{ef.slice(-30).reverse().map((e) => (
+            <div key={e.id} className="border-t border-slate-100 py-2 first:border-0 first:pt-0">
+              <div className="flex items-baseline justify-between gap-2"><b className="text-slate-800">{DOM[e.domain] ?? e.domain}</b><span className="text-sm text-slate-500">{md(e.date)} · 수준 {e.level ?? "-"}</span></div>
+              <p className="text-sm text-slate-600">{[e.delay_min != null && `지연 ${e.delay_min}분`, e.prompts != null && `재촉 ${e.prompts}번`, e.intervention && `개입 ${e.intervention}`, e.memo].filter(Boolean).join(" · ")}</p>
+            </div>
+          ))}</Card>
+        </>}
       </>)}
       {sub === "meta" && c && r && <Meta c={c} r={r} pr={pr} />}
     </>
+  );
+}
+
+// 기초연산 날마다: 최근 5번, 더 보기
+function ArithList({ rows }: { rows: Any[] }) {
+  const [more, setMore] = useState(false);
+  const all = rows.slice().reverse(), shown = more ? all : all.slice(0, 5);
+  if (!all.length) return <Card>아직 기록이 없어요</Card>;
+  return (
+    <Card className="!p-4">
+      {shown.map((a: Any, i: number) => (
+        <div key={i} className="border-t border-slate-100 py-2 first:border-0 first:pt-0">
+          <div className="flex items-center gap-2"><b className="w-12 shrink-0 text-slate-800">{md(a.date)}</b><Bar v={a.accuracy} /><span className="w-28 shrink-0 text-right text-sm text-slate-600">{a.completed ? <><b className="text-slate-900">{a.first_try_correct}/{a.total}</b>{a.seconds ? ` · ${Math.round(a.seconds / 60)}분` : ""}</> : <span className="text-amber-700">하다 멈춤</span>}</span></div>
+          <p className="ml-14 text-xs text-slate-400">{a.levelName}</p>
+        </div>
+      ))}
+      {all.length > 5 && <Btn kind="ghost" onClick={() => setMore(!more)}>{more ? "최근 5번만" : `전체 ${all.length}번 보기`}</Btn>}
+    </Card>
   );
 }
 
@@ -121,10 +195,20 @@ function Meta({ c, r, pr }: { c: Any; r: Any; pr: Any[] }) {
   return (
     <>
       <H>과목별 요약 (최근 4주)</H>
-      <Card className="overflow-x-auto">
-        {rows.length ? <table className="w-full min-w-[640px] text-left text-base"><thead><tr className="text-sm text-slate-500"><th className="py-1">과목</th><th>시작 전 아는 정도</th><th>예상 난이도</th><th>끝난 뒤 자신감</th><th>예상과 비교</th><th>실제 처음 정답률</th><th></th></tr></thead>
-          <tbody>{rows.map((x) => <tr key={x.sub} className="border-t"><td className="py-2 font-semibold">{SUBJECT_LABEL[x.sub] ?? x.sub}</td><td>{cell(x.know, "/5")}</td><td>{cell(x.diff, "/5")}</td><td>{cell(x.conf, "/5")}</td><td className="text-sm">쉬움 {x.vs.easy} · 비슷 {x.vs.same} · 어려움 {x.vs.hard}</td><td>{cell(x.accAvg, "%")}</td><td>{x.flag}</td></tr>)}</tbody></table> : "아직 기록이 없어요"}
-        <p className="mt-2 text-sm text-slate-500">숫자는 평균이에요. 끝난 뒤 자신감과 실제 정답률을 비교해서, 자기가 얼마나 정확하게 아는지(메타인지)를 봐요.</p>
+      <Card className="!p-4">
+        {rows.length ? rows.map((x) => (
+          <div key={x.sub} className="border-t border-slate-100 py-2.5 first:border-0 first:pt-0">
+            <div className="flex items-center justify-between gap-2"><b className="text-slate-800">{SUBJECT_LABEL[x.sub] ?? x.sub}</b>{x.flag}</div>
+            <div className="mt-1 grid grid-cols-2 gap-x-4 gap-y-0.5 text-sm text-slate-600">
+              <span>아는 정도 <b className="text-slate-900">{cell(x.know, "/5")}</b></span>
+              <span>예상 난이도 <b className="text-slate-900">{cell(x.diff, "/5")}</b></span>
+              <span>끝난 뒤 자신감 <b className="text-slate-900">{cell(x.conf, "/5")}</b></span>
+              <span>실제 정답률 <b className="text-slate-900">{cell(x.accAvg, "%")}</b></span>
+            </div>
+            {x.vs.easy + x.vs.same + x.vs.hard > 0 && <p className="mt-0.5 text-xs text-slate-500">예상과 비교: 쉬움 {x.vs.easy} · 비슷 {x.vs.same} · 어려움 {x.vs.hard}</p>}
+          </div>
+        )) : <p className="text-slate-500">아직 기록이 없어요</p>}
+        <p className="mt-2 text-xs text-slate-500">숫자는 평균이에요. 끝난 뒤 자신감과 실제 정답률을 비교해서 자기가 얼마나 정확하게 아는지(메타인지)를 봐요.</p>
       </Card>
       <H>주별 추이</H>
       <div className="mb-3 grid gap-3 md:grid-cols-2">
@@ -133,16 +217,25 @@ function Meta({ c, r, pr }: { c: Any; r: Any; pr: Any[] }) {
         <MiniChart title="기분" kind="line" unit="" max={5} points={wrows.slice().reverse().map((x) => ({ label: x.w.slice(5).replace("-", "/"), value: x.mood }))} />
         <MiniChart title="공부할 마음" kind="line" unit="" max={5} points={wrows.slice().reverse().map((x) => ({ label: x.w.slice(5).replace("-", "/"), value: x.energy }))} />
       </div>
-      <Card className="overflow-x-auto">
-        {wrows.length ? <table className="w-full min-w-[520px] text-left text-base"><thead><tr className="text-sm text-slate-500"><th className="py-1">주(월요일)</th><th>기분</th><th>공부할 마음</th><th>점검 횟수</th><th>끝난 뒤 자신감</th><th>처음 정답률</th></tr></thead>
-          <tbody>{wrows.map((x) => <tr key={x.w} className="border-t"><td className="py-2 font-semibold">{x.w.slice(5)}</td><td>{x.mood != null ? `${["😢", "🙁", "😐", "🙂", "😄"][Math.round(x.mood) - 1]} ${x.mood}` : "-"}</td><td>{cell(x.energy, "/5")}</td><td>{x.n}</td><td>{cell(x.conf, "/5")}</td><td>{cell(x.acc, "%")}</td></tr>)}</tbody></table> : "아직 기록이 없어요"}
+      <Card className="!p-4">
+        {wrows.length ? wrows.map((x) => (
+          <div key={x.w} className="border-t border-slate-100 py-2.5 first:border-0 first:pt-0">
+            <div className="flex items-baseline justify-between gap-2"><b className="text-slate-800">{md(x.w)} 주</b><span className="text-sm text-slate-500">점검 {x.n}번</span></div>
+            <div className="mt-1 grid grid-cols-2 gap-x-4 gap-y-0.5 text-sm text-slate-600">
+              <span>기분 <b className="text-slate-900">{x.mood != null ? `${["😢", "🙁", "😐", "🙂", "😄"][Math.round(x.mood) - 1]} ${x.mood}` : "-"}</b></span>
+              <span>공부할 마음 <b className="text-slate-900">{cell(x.energy, "/5")}</b></span>
+              <span>끝난 뒤 자신감 <b className="text-slate-900">{cell(x.conf, "/5")}</b></span>
+              <span>처음 정답률 <b className="text-slate-900">{cell(x.acc, "%")}</b></span>
+            </div>
+          </div>
+        )) : <p className="text-slate-500">아직 기록이 없어요</p>}
       </Card>
       <H>오답 원인: 시윤이 vs 부모 {c.causeAgreement != null && <Pill>일치 {c.causeAgreement}%</Pill>}</H>
       <Card>{c.causePairs.length ? (() => { const cnt: Record<string, number> = {}; for (const p of c.causePairs) { const k = p.match ? `같음: ${CAUSE_LABEL[p.child]}` : `시윤 ${CAUSE_LABEL[p.child]} ↔ 부모 ${CAUSE_LABEL[p.parent]}`; cnt[k] = (cnt[k] ?? 0) + 1; } return <div className="flex flex-wrap gap-2">{Object.entries(cnt).sort((a, b) => b[1] - a[1]).map(([k, v]) => <Pill key={k} tone={k.startsWith("같음") ? "green" : "amber"}>{k} · {v}건</Pill>)}</div>; })() : "둘 다 기록한 오답이 아직 없어요"}</Card>
       <H>시윤이가 글로 쓴 것 ({more ? "전체" : "최근 7일"})</H>
       {shown.length ? shown.map((d) => (
         <details key={d} className="mb-2 rounded-2xl bg-white p-3 ring-1 ring-slate-100" open={d === shown[0]}>
-          <summary className="cursor-pointer font-semibold">{d} <span className="text-sm font-normal text-slate-500">{notes.filter((n) => n.date === d).length}개</span></summary>
+          <summary className="cursor-pointer font-semibold">{md(d)} <span className="text-sm font-normal text-slate-500">{notes.filter((n) => n.date === d).length}개</span></summary>
           <ul className="mt-2 space-y-1">{notes.filter((n) => n.date === d).map((n, i) => <li key={i}><span className="text-sm text-slate-500">{n.sub} · {n.q}</span><br />{n.a}</li>)}</ul>
         </details>
       )) : <Card>아직 글로 쓴 답이 없어요 (한 글자 답은 빼고 보여요)</Card>}
@@ -161,27 +254,33 @@ function Meta({ c, r, pr }: { c: Any; r: Any; pr: Any[] }) {
 
 // ---------- 실행 행동 / 학습 수행: 이번 주·지난주·4주 추이. 기록이 5번 미만이면 숫자 대신 '관찰 데이터 부족' ----------
 function Exec({ x }: { x: Any }) {
-  const ws: Any[] = x.weeks;
-  const label = (w: Any) => (w.current ? "이번 주" : w.week.slice(5).replace("-", "/"));
+  // 공부 시작(12/7) 전 주는 기록이 없으니 빼고, 최근 주가 왼쪽에 오게
+  const ws: Any[] = x.weeks.filter((w: Any) => w.week >= START);
+  const label = (w: Any) => (w.current ? "이번 주" : `${md(w.week)} 주`);
   const cell = (m: { v: number | null; n: number } | undefined, unit = "%", sign = false) => {
-    if (!m || m.n < 5 || m.v == null) return <span className="text-sm text-slate-400">관찰 데이터 부족{m ? `(${m.n}번)` : ""}</span>;
-    return <><b>{sign && m.v > 0 ? "+" : ""}{m.v}{unit}</b> <span className="text-xs text-slate-400">n={m.n}</span></>;
+    if (!m || m.n < 5 || m.v == null) return <span className="text-xs text-slate-400">부족 · {m?.n ?? 0}번</span>;
+    return <><b className="text-slate-900">{sign && m.v > 0 ? "+" : ""}{m.v}{unit}</b> <span className="text-xs text-slate-400">{m.n}번</span></>;
   };
+  const cols = ["grid-cols-1", "grid-cols-1", "grid-cols-2", "grid-cols-3", "grid-cols-4"][ws.length] ?? "grid-cols-4";
   const Table = ({ rows }: { rows: [string, (w: Any) => Any, string?][] }) => (
-    <Card className="overflow-x-auto">
-      <table className="w-full min-w-[720px] text-left text-base">
-        <thead><tr className="text-sm text-slate-500"><th className="py-1">지표</th>{ws.map((w) => <th key={w.week} className={w.current ? "text-indigo-700" : ""}>{label(w)}</th>)}</tr></thead>
-        <tbody>{rows.map(([name, f, hint]) => <tr key={name} className="border-t align-top"><td className="py-2 pr-2 font-semibold">{name}{hint && <p className="text-xs font-normal text-slate-400">{hint}</p>}</td>{ws.map((w) => <td key={w.week} className="py-2">{f(w)}</td>)}</tr>)}</tbody>
-      </table>
+    <Card className="!p-4">
+      {rows.map(([name, f, hint]) => (
+        <div key={name} className="border-t border-slate-100 py-2.5 first:border-0 first:pt-0">
+          <b className="text-slate-800">{name}</b>{hint && <p className="text-xs text-slate-400">{hint}</p>}
+          <div className={`mt-1 grid ${cols} gap-2`}>{ws.slice().reverse().map((w) => (
+            <div key={w.week} className={`rounded-xl px-2.5 py-1.5 text-sm ${w.current ? "bg-indigo-50" : "bg-slate-50"}`}><p className={`text-xs ${w.current ? "font-semibold text-indigo-700" : "text-slate-500"}`}>{label(w)}</p><div className="text-slate-600">{f(w)}</div></div>
+          ))}</div>
+        </div>
+      ))}
     </Card>
   );
-  const cd = (w: Any, by: string) => { const d = w.learn.causes?.[by] ?? {}; const e = Object.entries(d).sort((a: Any, b: Any) => b[1] - a[1]); return e.length ? <span className="text-sm">{e.slice(0, 3).map(([k, v]) => `${CAUSE_LABEL[k] ?? k} ${v}`).join(", ")}</span> : <span className="text-sm text-slate-400">-</span>; };
+  const cd = (w: Any, by: string) => { const d = w.learn.causes?.[by] ?? {}; const e = Object.entries(d).sort((a: Any, b: Any) => b[1] - a[1]); return e.length ? <span>{e.slice(0, 3).map(([k, v]) => `${CAUSE_LABEL[k] ?? k} ${v}`).join(", ")}</span> : <span className="text-slate-400">-</span>; };
   return (
     <>
       {x.tips.length > 0 && <Card className="mb-3 bg-emerald-50 ring-emerald-100"><b>도움을 줄여 볼 때예요 (제안일 뿐, 바뀌는 건 없어요)</b>{x.tips.map((t: string, i: number) => <p key={i} className="mt-1">· {t}</p>)}</Card>}
       <div className="mb-3 grid gap-3 md:grid-cols-2">
-        <MiniChart title="자발적 착수 비율" kind="line" points={ws.map((w) => ({ label: label(w), value: w.exec.self_start.n >= 5 ? w.exec.self_start.v : null, tip: `n=${w.exec.self_start.n}` }))} empty="시작 기록이 쌓이면 보여요" />
-        <MiniChart title="독립 수행 비율" kind="line" points={ws.map((w) => ({ label: label(w), value: w.exec.independent.n >= 5 ? w.exec.independent.v : null, tip: `n=${w.exec.independent.n}` }))} empty="완료 기록이 쌓이면 보여요" />
+        <MiniChart title="자발적 착수 비율" kind="line" points={ws.map((w) => ({ label: label(w), value: w.exec.self_start.n >= 5 ? w.exec.self_start.v : null, tip: `${w.exec.self_start.n}번` }))} empty="시작 기록이 쌓이면 보여요" />
+        <MiniChart title="독립 수행 비율" kind="line" points={ws.map((w) => ({ label: label(w), value: w.exec.independent.n >= 5 ? w.exec.independent.v : null, tip: `${w.exec.independent.n}번` }))} empty="완료 기록이 쌓이면 보여요" />
       </div>
       <H>실행 행동</H>
       <Table rows={[
@@ -189,13 +288,13 @@ function Exec({ x }: { x: Any }) {
         ["평균 착수 지연", (w) => cell(w.exec.delay, "분", true), "시작 시각 − 계획 시각의 중간값"],
         ["과제 완료율", (w) => <>{cell(w.exec.completion)}{w.exec.completion.late_done > 0 && <p className="text-xs text-slate-500">밀린 뒤 끝냄 {w.exec.completion.late_done}</p>}</>],
         ["독립 수행 비율", (w) => cell(w.exec.independent), "부모 개입 버튼이 없는 과제 ÷ 완료 과제"],
-        ["부모 개입 횟수", (w) => <span className="text-sm">시작 재촉 {w.exec.interventions.prompt_start} · 도움 {w.exec.interventions.parent_help} · 대신 함 {w.exec.interventions.parent_did}</span>],
+        ["부모 개입 횟수", (w) => <span>시작 재촉 {w.exec.interventions.prompt_start} · 도움 {w.exec.interventions.parent_help} · 대신 함 {w.exec.interventions.parent_did}</span>],
         ["반복 과제 지속률", (w) => cell(w.exec.daily), "기초연산·어휘·영작을 다 한 날 ÷ 있었던 날"],
         ["루틴 스스로 한 비율", (w) => cell(w.exec.routine_self), "말하기 전에 했음 ÷ 확인한 루틴"],
       ]} />
       <H>단계별 혼자 해낸 비율</H>
       <Table rows={[
-        ["1. 할 일 확인", () => <span className="text-sm text-slate-400">앱이 보여 줌</span>],
+        ["1. 할 일 확인", () => <span className="text-xs text-slate-400">앱이 보여 줌</span>],
         ["2. 직접 착수", (w) => cell(w.stages.s2), "재촉 없이 15분 안에 시작 ÷ 전체 과제"],
         ["3. 진행 중 점검", (w) => cell(w.stages.s3), "멈춘 뒤 재촉 없이 다시 이어간 비율"],
         ["4. 결과 점검", (w) => <>{cell(w.stages.s4)}<p className="text-xs text-slate-500">원인 일치 {w.stages.s4.pairs >= 5 ? `${w.stages.s4.agree}%` : `부족(${w.stages.s4.pairs})`}</p></>, "제출 전 확인을 한 과제 ÷ 제출 과제"],
