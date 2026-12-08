@@ -569,7 +569,11 @@ function QInput({ q, v, set, locked }: Any) {
   }
   if (q.qtype === "classify") {
     const cats: string[] = q.data?.categories ?? [];
-    return <div className="grid gap-2">{choices.map((c: string) => <div key={c} className="flex items-center gap-2"><span className="flex-1 text-lg">{c}</span><select disabled={locked} className={inputCls + " w-48"} value={v?.[c] ?? ""} onChange={(e) => set({ ...(v ?? {}), [c]: e.target.value })}><option value="">고르기</option>{cats.map((k) => <option key={k}>{k}</option>)}</select></div>)}</div>;
+    // 낱말마다 갈래 버튼을 한 번 누르면 고르기(패드에서 목록 열기 없이). 다시 누르면 취소
+    return <div className="grid gap-2">{choices.map((c: string) => <div key={c} className="flex flex-wrap items-center gap-2 rounded-2xl bg-slate-50 p-2 ring-1 ring-slate-200"><span className="min-w-[8rem] flex-1 px-1 text-lg">{c}</span><div className="flex flex-wrap gap-1.5">{cats.map((k) => {
+      const on = v?.[c] === k;
+      return <button key={k} type="button" disabled={locked} onClick={() => { const nv = { ...(v ?? {}) }; if (on) delete nv[c]; else nv[c] = k; set(nv); }} className={`min-h-12 min-w-[4.5rem] rounded-xl px-3 text-lg font-semibold transition active:scale-95 ${on ? "bg-indigo-600 text-white shadow" : "bg-white text-slate-700 ring-1 ring-slate-300"}`}>{k}</button>;
+    })}</div></div>)}</div>;
   }
   if (q.qtype === "steps") {
     const n = q.data?.steps ?? 2;
