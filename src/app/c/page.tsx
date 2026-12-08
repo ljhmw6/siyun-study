@@ -427,7 +427,6 @@ function Assignment({ a, api, say, reloadA, onMathDone }: Any) {
             {q.data?.text && <p className={`mb-2 whitespace-pre-wrap rounded-lg p-3 ${q.subject === "writing" ? "bg-teal-50 text-xl leading-relaxed ring-1 ring-teal-200" : "bg-slate-50"}`}>{q.data.text}</p>}
             {q.data?.table && <table className="mb-2 w-full border text-center"><tbody>{q.data.table.map((row: string[], ri: number) => <tr key={ri} className={ri === 0 ? "bg-slate-50 font-semibold" : ""}>{row.map((c, ci) => <td key={ci} className="border p-1">{c}</td>)}</tr>)}</tbody></table>}
             {photoMode ? <QView q={q} /> : <QInput q={q} v={ans[q.id]} set={(v: Any) => setAns({ ...ans, [q.id]: v })} locked={submitted} />}
-            {!submitted && <KpsoGuide q={q} />}
             {submitted && r && q.data?.role !== "opener" && <p className="mt-2 text-lg">{r.pending ? "⏳ 부모님이 확인하는 중" : r.correct ? "⭕ 맞았어" : "❌ 다시 살펴보자 (오답 탭)"}</p>}
             <button className="mt-1 text-sm text-slate-400 underline" onClick={async () => { await api("question.flag", { question_id: q.id }); say("부모님께 알렸어"); }}>문제가 이상해</button>
           </Card>
@@ -506,7 +505,6 @@ function MathSolve({ a, api, say, reloadA, onDone }: Any) {
           {q.data?.text && <p className="mb-2 whitespace-pre-wrap rounded-lg bg-slate-50 p-3">{q.data.text}</p>}
           {q.data?.table && <table className="mb-2 w-full border text-center text-lg"><tbody>{q.data.table.map((row: string[], ri: number) => <tr key={ri} className={ri === 0 ? "bg-slate-50 font-semibold" : ""}>{row.map((c, ci) => <td key={ci} className="border p-1.5">{c}</td>)}</tr>)}</tbody></table>}
           <QView q={q} />
-          {!submitted && <KpsoGuide q={q} />}
           {r && <p className="mt-3 text-lg">{r.pending ? "⏳ 부모님이 확인하는 중" : r.correct ? "⭕ 맞았어" : "❌ 다시 살펴보자 (오답 탭)"}</p>}
           <button className="mt-2 text-sm text-slate-400 underline" onClick={async () => { await api("question.flag", { question_id: q.id }); say("부모님께 알렸어"); }}>문제가 이상해</button>
         </Card>
@@ -546,10 +544,6 @@ function KpsoTag({ q }: Any) {
   if (!k || q.data?.role === "opener") return null;
   return <div className="mb-2 flex flex-wrap gap-1.5">{q.data?.role === "check" ? <Pill tone="slate">개념 확인</Pill> : <>{k.type && <Pill tone="indigo">유형 {k.type}</Pill>}{k.think && <Pill tone="green">{k.think}</Pill>}</>}</div>;
 }
-function KpsoGuide({ q }: Any) {
-  if (!q?.data?.guide) return null;
-  return <details className="mt-2"><summary className="cursor-pointer text-slate-500">🧭 막혔을 때만 열기 · 생각의 길잡이</summary><p className="mt-1 rounded-xl bg-amber-50 p-3 text-lg">{q.data.guide}</p></details>;
-}
 
 // 수학처럼 노트에 푸는 문제: 보기만 보여 주고 고르지는 않는다
 function QView({ q }: Any) {
@@ -569,7 +563,11 @@ function QInput({ q, v, set, locked }: Any) {
   }
   if (q.qtype === "classify") {
     const cats: string[] = q.data?.categories ?? [];
-    return <div className="grid gap-2">{choices.map((c: string) => <div key={c} className="flex items-center gap-2"><span className="flex-1 text-lg">{c}</span><select disabled={locked} className={inputCls + " w-48"} value={v?.[c] ?? ""} onChange={(e) => set({ ...(v ?? {}), [c]: e.target.value })}><option value="">고르기</option>{cats.map((k) => <option key={k}>{k}</option>)}</select></div>)}</div>;
+    // 낱말마다 갈래 버튼을 한 번 누르면 고르기(패드에서 목록 열기 없이). 다시 누르면 취소
+    return <div className="grid gap-2">{choices.map((c: string) => <div key={c} className="flex flex-wrap items-center gap-2 rounded-2xl bg-slate-50 p-2 ring-1 ring-slate-200"><span className="min-w-[8rem] flex-1 px-1 text-lg">{c}</span><div className="flex flex-wrap gap-1.5">{cats.map((k) => {
+      const on = v?.[c] === k;
+      return <button key={k} type="button" disabled={locked} onClick={() => { const nv = { ...(v ?? {}) }; if (on) delete nv[c]; else nv[c] = k; set(nv); }} className={`min-h-12 min-w-[4.5rem] rounded-xl px-3 text-lg font-semibold transition active:scale-95 ${on ? "bg-indigo-600 text-white shadow" : "bg-white text-slate-700 ring-1 ring-slate-300"}`}>{k}</button>;
+    })}</div></div>)}</div>;
   }
   if (q.qtype === "steps") {
     const n = q.data?.steps ?? 2;

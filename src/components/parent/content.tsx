@@ -184,26 +184,57 @@ export function answerText(a: Any, choices: Any[] | null): string {
   return JSON.stringify(a);
 }
 
-// 개념 카드: 아이는 문제를 낸 뒤에만 보고, 오답 탭에서 다시 볼 수 있다. 승인한 카드만 보인다
+// 개념 카드: 사회는 문제를 낸 뒤에만, 과학(KPSO)은 첫날 문제 전에 본다. 승인한 카드만 아이에게 보인다
+function CardBody({ body }: { body: string }) {
+  // ■로 시작하는 줄은 소제목, 나머지는 문단(아이 화면과 같은 모양)
+  const parts: { h: string | null; lines: string[] }[] = [];
+  for (const line of String(body ?? "").split("\n")) {
+    if (line.trim().startsWith("■")) parts.push({ h: line.trim().replace(/^■\s*/, ""), lines: [] });
+    else if (line.trim()) { if (!parts.length) parts.push({ h: null, lines: [] }); parts[parts.length - 1].lines.push(line); }
+  }
+  return <div className="grid gap-2">{parts.map((p, i) => <div key={i} className="rounded-xl bg-sky-50/60 p-3">{p.h && <p className="mb-1 font-bold text-sky-800">{p.h}</p>}{p.lines.map((l, j) => <p key={j} className="leading-relaxed text-slate-700">{l}</p>)}</div>)}</div>;
+}
+
 function ConceptCards({ api, say }: P) {
   const [list, setList] = useState<Any[]>([]);
-  const [units, setUnits] = useState<Record<string, string>>({});
+  const [units, setUnits] = useState<Record<string, { name: string; seq: number }>>({});
   const [edit, setEdit] = useState<Any | null>(null);
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  const [subj, setSubj] = useState("all");
+  const [st, setSt] = useState("draft");
   const load = useCallback(async () => {
-    const [c, u] = await Promise.all([api("crud.list", { table: "contents", eq: { kind: "concept" }, order: "created_at" }), api("crud.list", { table: "units", select: "id,code,title", order: "seq" })]);
-    setList(c); setUnits(Object.fromEntries(u.map((x: Any) => [x.id, `${x.code} ${x.title}`])));
+    const [c, u] = await Promise.all([api("crud.list", { table: "contents", eq: { kind: "concept" }, order: "created_at", limit: 2000 }), api("crud.list", { table: "units", select: "id,code,title,seq,subject", order: "seq", limit: 2000 })]);
+    setList(c); setUnits(Object.fromEntries(u.map((x: Any, i: number) => [x.id, { name: `${x.code ?? ""} ${x.title}`.trim(), seq: i }])));
   }, [api]);
   useEffect(() => { load(); }, [load]);
   const save = async (row: Any, msg: string) => { await api("crud.save", { table: "contents", row }); say(msg); setEdit(null); load(); };
   const tone: Record<string, "amber" | "green" | "rose"> = { draft: "amber", approved: "green", rejected: "rose" };
   const label: Record<string, string> = { draft: "검토 대기", approved: "승인됨", rejected: "반려" };
+  const subjects = [...new Set(list.map((c) => c.subject))];
+  const bySubj = list.filter((c) => subj === "all" || c.subject === subj);
+  const count = (s: string) => bySubj.filter((c) => c.review_status === s).length;
+  const shown = bySubj.filter((c) => st === "all" || c.review_status === st).sort((a, b) => (units[a.unit_id]?.seq ?? 9e9) - (units[b.unit_id]?.seq ?? 9e9));
+  const drafts = shown.filter((c) => c.review_status === "draft");
+  const approveAll = async () => {
+    if (!confirm(`검토 대기 카드 ${drafts.length}장을 모두 승인할까요?`)) return;
+    await api("crud.save", { table: "contents", rows: drafts.map((c) => ({ ...c, review_status: "approved" })) });
+    say(`${drafts.length}장을 승인했어요`); load();
+  };
   return (
     <>
-      <p className="mb-3 text-sm text-slate-500">시윤이는 문제를 먼저 풀고, 제출한 뒤에 이 카드를 읽어요. 틀린 문제를 다시 풀 때 오답 탭에서도 볼 수 있어요. 승인한 카드만 보여요.</p>
-      {!list.length && <Empty icon="📘">개념 카드가 아직 없어요.</Empty>}
-      {list.map((c) => (
-        <Card key={c.id} className="mb-3">
-          <div className="mb-2 flex flex-wrap items-center gap-2"><Pill tone={tone[c.review_status] ?? "slate"}>{label[c.review_status] ?? c.review_status}</Pill><span className="text-sm text-slate-500">{SUBJECT_LABEL[c.subject] ?? c.subject} · {units[c.unit_id] ?? "단원 없음"}</span></div>
+      <p className="mb-3 text-sm text-slate-500">승인한 카드만 시윤이에게 보여요. 사회는 문제를 낸 뒤에, 과학은 첫날 문제 전에 읽어요. 오답을 다시 풀 때도 볼 수 있어요.</p>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <Segmented active={subj} onChange={setSubj} items={[["all", "전체 과목"], ...subjects.map((s): [string, string] => [s, SUBJECT_LABEL[s] ?? s])]} />
+        <Segmented active={st} onChange={setSt} items={[["draft", `검토 대기 ${count("draft")}`], ["approved", `승인됨 ${count("approved")}`], ["rejected", `반려 ${count("rejected")}`], ["all", "전체"]]} />
+      </div>
+      {drafts.length > 1 && <div className="mb-3 flex flex-wrap items-center gap-2 rounded-2xl bg-amber-50 p-3 ring-1 ring-amber-200"><span className="flex-1 text-amber-900">검토 대기 카드가 {drafts.length}장 있어요. 내용을 훑어본 뒤 한 번에 승인할 수 있어요.</span><Btn onClick={approveAll}>{drafts.length}장 모두 승인</Btn></div>}
+      {!shown.length && <Empty icon="📘">{st === "draft" ? "검토할 개념 카드가 없어요." : "해당하는 개념 카드가 없어요."}</Empty>}
+      <div className="grid gap-3 lg:grid-cols-2">
+      {shown.map((c) => {
+        const isOpen = open[c.id] ?? c.review_status === "draft";
+        return (
+        <Card key={c.id} className={c.review_status === "draft" ? "ring-2 ring-amber-200" : ""}>
+          <div className="mb-2 flex flex-wrap items-center gap-2"><Pill tone={tone[c.review_status] ?? "slate"}>{label[c.review_status] ?? c.review_status}</Pill><span className="text-sm text-slate-500">{SUBJECT_LABEL[c.subject] ?? c.subject} · {units[c.unit_id]?.name ?? "단원 없음"}</span></div>
           {edit?.id === c.id ? (
             <>
               <Field label="제목"><input className={inputCls} value={edit.title} onChange={(e) => setEdit({ ...edit, title: e.target.value })} /></Field>
@@ -212,8 +243,8 @@ function ConceptCards({ api, say }: P) {
             </>
           ) : (
             <>
-              <h3 className="text-lg font-bold">{c.title}</h3>
-              <div className="mt-1 whitespace-pre-wrap text-slate-700">{c.body}</div>
+              <button type="button" className="flex w-full items-center gap-2 text-left" onClick={() => setOpen({ ...open, [c.id]: !isOpen })}><h3 className="flex-1 text-lg font-bold">📘 {c.title}</h3><span className="text-sm text-slate-400">{isOpen ? "접기 ▲" : "펼치기 ▼"}</span></button>
+              {isOpen && <div className="mt-2"><CardBody body={c.body} /></div>}
               <div className="mt-3 flex flex-wrap gap-2">
                 {c.review_status !== "approved" && <Btn onClick={() => save({ ...c, review_status: "approved" }, "승인했어요")}>승인</Btn>}
                 {c.review_status !== "rejected" && <Btn kind="sub" onClick={() => save({ ...c, review_status: "rejected" }, "반려했어요")}>반려</Btn>}
@@ -222,7 +253,9 @@ function ConceptCards({ api, say }: P) {
             </>
           )}
         </Card>
-      ))}
+        );
+      })}
+      </div>
     </>
   );
 }
