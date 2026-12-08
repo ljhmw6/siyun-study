@@ -20,7 +20,7 @@ async function signed(attemptIds: string[]) {
 // 기간 자료 묶음(주간·월간 보고서 공통)
 async function rangeData(start: string, end: string) {
     const q = (tb: string, col: string, sel = "*") => d().from(tb).select(sel).gte(col, start).lte(col, end);
-    const [items, rl, el, ar, mood, ef, refl, checks, wl, props, notes, evs, plans] = await Promise.all([
+    const [items, rl, el, ar, mood, ef, refl, checks, wl, props, notes, evs, plans, sa] = await Promise.all([
       q("schedule_items", "date", "id,date,kind,subject,title,status,start_time,started_at,completed_at,self_started,est_minutes,est_correct"),
       q("routine_logs", "date"), q("english_logs", "date"), q("arith_sessions", "date", "date,level,total,correct,first_try_correct,seconds,completed"),
       q("mood_logs", "date"), q("ef_observations", "date"),
@@ -31,8 +31,11 @@ async function rangeData(start: string, end: string) {
       q("daily_notes", "date"),
       d().from("item_events").select("schedule_item_id,kind,by,at,data").gte("at", start).lte("at", end + "T23:59:59").order("at"),
       d().from("action_plans").select("*").gte("created_at", start).lte("created_at", end + "T23:59:59"),
+      // 풀이 분석(수학·과학 AI 판독, 반려된 판독 제외). 기준: docs/AI_처리지침.md
+      d().from("solve_analyses").select("subject,question_id,attempt_kind,solved_on,answer_correct,reasoning,a,ai_outputs(status)").gte("solved_on", start).lte("solved_on", end).order("solved_on"),
     ]);
-    return { from: start, to: end, items: items.data, routine_logs: rl.data, english_logs: el.data, arith: ar.data, mood: mood.data, ef: ef.data, reflections: refl.data, checkins: checks.data, wrong_log: wl.data, progress_proposals: props.data, parent_daily_notes: notes.data, item_events: evs.data, action_plans: plans.data };
+    const solve = ((sa.data ?? []) as any[]).filter((x) => x.ai_outputs?.status !== "rejected").map(({ ai_outputs: _o, ...x }) => x);
+    return { from: start, to: end, items: items.data, routine_logs: rl.data, english_logs: el.data, arith: ar.data, mood: mood.data, ef: ef.data, reflections: refl.data, checkins: checks.data, wrong_log: wl.data, progress_proposals: props.data, parent_daily_notes: notes.data, item_events: evs.data, action_plans: plans.data, solve_analyses: solve };
 }
 
 // 요청 하나를 처리하는 데 필요한 자료 묶음
@@ -162,11 +165,14 @@ export const worker: Record<string, H> = {
     }
     return out;
   },
-  // output 형식: photo_assist/essay_assist {items:[{attempt_answer_id?,question_id?,number?,suggest_correct,confidence,reason,feedback(시윤이에게 보내는 글, 반말),cause?}], causes?, summary}
+  // 처리 지침 전체: docs/AI_처리지침.md
+  // output 형식: photo_assist/essay_assist {items:[{attempt_answer_id?,question_id?,number?,suggest_correct,confidence,reason,feedback(시윤이에게 보내는 글, 반말),cause?,analysis}], causes?, summary}
+  //   수학·과학은 items[].analysis(풀이 분석 기준 12항목)를 꼭 채움 → DB 트리거가 solve_analyses에 저장, 보고서가 참고
   //   items[].feedback은 부모 채점 화면 '시윤이에게 보여줄 한마디' 칸에 미리 채워진다
   // flag_reply {summary(부모용: 문제가 정말 이상한지), feedback(시윤이에게 보낼 답장, 반말), fix?(고칠 점)}
   // similar_gen {feedback(오답 피드백 칸에 미리 채움), questions:[{prompt,qtype,choices?,data?,difficulty,answer,explanation,intent,auto_gradable}]}
-  // weekly_report {summary, learning_change, behavior_change, self_started[], unfinished[], needed_help[], wrong_patterns[], improved[], focus_next, mood_signals[], progress_check, suggestions[], coach:{first_steps:{subject:text}, questions[], focus}}
+  // weekly_report {summary, learning_change, behavior_change, self_started[], unfinished[], needed_help[], wrong_patterns[], improved[], focus_next, mood_signals[], progress_check, suggestions[], coach:{first_steps:{subject:text}, questions[], focus}, thinking}
+  //   thinking: solve_analyses로 쓰는 수학·과학 풀이 분석 {math?, science?} 각 {accuracy, reasoning_ok, lucky_correct[], sound_wrong[], error_types[], strategy, independence, retry, note}
   // monthly_report: weekly_report와 같은 칸(coach 제외) + trend[{week, self_start, independent, accuracy, note}] (주별 추세, 숫자는 자료에서 계산), next_month[] (다음 달 집중할 것)
   async submit(b) {
     const r = must(await d().from("ai_requests").select("*").eq("id", req(b.request_id, "request_id")).single()) as any;
