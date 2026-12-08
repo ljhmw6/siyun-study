@@ -544,7 +544,20 @@ export const child: Record<string, H> = {
     const total = await xpTotal();
     const recent = must(await d().from("xp_events").select("date,code,xp").order("created_at", { ascending: false }).limit(30));
     const rules = must(await d().from("xp_rules").select("code,label"));
-    return { ...total, recent, rules };
+    // 받은 코인을 하나씩 나열하지 않고 날짜·종류별로 묶어서 보낸다(최근 14일)
+    const today = seoulToday();
+    const ev = must(await d().from("xp_events").select("date,code,xp").gte("date", addDays(today, -13))) as any[];
+    const byDate = new Map<string, Map<string, { n: number; xp: number }>>();
+    for (const e of ev) {
+      const m = byDate.get(e.date) ?? new Map();
+      const c = m.get(e.code) ?? { n: 0, xp: 0 };
+      c.n += 1; c.xp += e.xp; m.set(e.code, c); byDate.set(e.date, m);
+    }
+    const days = [...byDate.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([date, m]) => {
+      const items = [...m.entries()].map(([code, c]) => ({ code, ...c })).sort((a, b) => b.xp - a.xp);
+      return { date, total: items.reduce((s, i) => s + i.xp, 0), items };
+    });
+    return { ...total, recent, rules, today, days };
   },
 
   async rewards() {

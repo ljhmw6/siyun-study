@@ -849,9 +849,87 @@ function Rewards({ api, say }: Any) {
       <H>보상 제안하기</H>
       <SuggestBox api={api} say={say} reload={load} list={d.suggestions ?? []} />
       {d.claims.length > 0 && <><H>신청 기록</H>{d.claims.map((c: Any) => <p key={c.id}>{c.created_at.slice(0, 10)} · <Pill tone={c.status === "approved" ? "green" : c.status === "rejected" ? "rose" : "amber"}>{{ pending: "기다리는 중", approved: "받았어", rejected: "다음에" }[c.status as string]}</Pill></p>)}</>}
-      <H>최근 받은 코인</H>
-      {x.recent.map((e: Any, i: number) => <p key={i} className="text-slate-700">{e.date} · {label(e.code)} +{e.xp}</p>)}
+      <H>받은 코인</H>
+      <CoinLog x={x} label={label} />
     </>
+  );
+}
+
+// 받은 코인: 하나씩 나열하지 않고 오늘 합계 + 7일 막대 + 종류별 묶음, 지난 날은 "더 보기" 뒤에
+type CoinDay = { date: string; total: number; items: { code: string; n: number; xp: number }[] };
+const md = (iso: string) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`;
+const wdOf = (iso: string) => WD[new Date(iso + "T12:00:00+09:00").getUTCDay()];
+const shiftDay = (iso: string, n: number) => { const t = new Date(iso + "T12:00:00Z"); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+function coinDays(x: Any): CoinDay[] {
+  if (Array.isArray(x.days)) return x.days;
+  // 예전 서버(최근 30개만 줌)일 때는 화면에서 묶는다
+  const m = new Map<string, Map<string, { n: number; xp: number }>>();
+  for (const e of x.recent ?? []) { const d = m.get(e.date) ?? new Map(); const c = d.get(e.code) ?? { n: 0, xp: 0 }; c.n += 1; c.xp += e.xp; d.set(e.code, c); m.set(e.date, d); }
+  return [...m.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([date, d]) => { const items = [...d.entries()].map(([code, c]) => ({ code, ...c })).sort((a, b) => b.xp - a.xp); return { date, total: items.reduce((s, i) => s + i.xp, 0), items }; });
+}
+function CoinLog({ x, label }: { x: Any; label: (c: string) => string }) {
+  const [more, setMore] = useState(false);
+  const [now] = useState(() => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10));
+  const days = coinDays(x);
+  const today: string = x.today ?? now;
+  const byDate = new Map(days.map((d) => [d.date, d]));
+  const td = byDate.get(today);
+  const yd = byDate.get(shiftDay(today, -1));
+  const week = Array.from({ length: 7 }, (_, i) => { const date = shiftDay(today, i - 6); return { date, total: byDate.get(date)?.total ?? 0 }; });
+  const weekMax = Math.max(1, ...week.map((w) => w.total));
+  const weekSum = week.reduce((s, w) => s + w.total, 0);
+  const items = td?.items ?? [];
+  const top = items.slice(0, 4);
+  const rest = items.slice(4);
+  const itemMax = Math.max(1, ...items.map((i) => i.xp));
+  const older = days.filter((d) => d.date < today);
+  const olderMax = Math.max(1, ...older.map((d) => d.total));
+  return (
+    <Card className="p-4 lg:p-5">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-6">
+        <div>
+          <div className="flex items-end justify-between gap-3">
+            <div><p className="text-sm text-slate-500">오늘 받은 코인</p><p className="text-4xl font-extrabold text-amber-600">+{td?.total ?? 0}</p></div>
+            <p className="pb-1 text-right text-sm text-slate-500">어제 +{yd?.total ?? 0}<br />7일 동안 +{weekSum}</p>
+          </div>
+          <div className="mt-4 flex h-28 items-end gap-1.5" aria-label="최근 7일 받은 코인">
+            {week.map((w) => { const isT = w.date === today; return (
+              <div key={w.date} className="flex h-full flex-1 flex-col items-center justify-end">
+                <span className={`text-xs font-semibold ${isT ? "text-amber-600" : "text-slate-500"}`}>{w.total || ""}</span>
+                <div className={`mt-0.5 w-full max-w-9 rounded-t-lg ${isT ? "bg-amber-500" : "bg-amber-200"}`} style={{ height: `${w.total ? Math.max(6, Math.round((w.total / weekMax) * 72)) : 2}px` }} />
+                <span className={`mt-1 text-xs ${isT ? "font-bold text-slate-900" : "text-slate-400"}`}>{isT ? "오늘" : wdOf(w.date)}</span>
+              </div>); })}
+          </div>
+        </div>
+        <div>
+          <p className="mb-2 text-sm font-semibold text-slate-600">오늘 어디서 받았어?</p>
+          {items.length === 0 ? <p className="text-slate-500">아직 없어. 하나 끝내면 여기 쌓여!</p> : (
+            <div className="space-y-2">
+              {top.map((i) => <CoinRow key={i.code} name={label(i.code)} n={i.n} xp={i.xp} max={itemMax} />)}
+              {rest.length > 0 && <CoinRow name={`그 밖에 ${rest.length}가지`} n={rest.reduce((s, i) => s + i.n, 0)} xp={rest.reduce((s, i) => s + i.xp, 0)} max={itemMax} dim />}
+            </div>
+          )}
+        </div>
+      </div>
+      {older.length > 0 && (
+        <div className="mt-4 border-t border-slate-100 pt-3">
+          <button type="button" onClick={() => setMore(!more)} className="min-h-11 w-full rounded-2xl bg-slate-50 font-semibold text-slate-600 active:scale-[0.99]">{more ? "접기 ▲" : `지난 날 더 보기 (${older.length}일) ▼`}</button>
+          {more && <div className="mt-3 space-y-3">{older.map((d) => (
+            <div key={d.date}>
+              <div className="flex items-center gap-3"><span className="w-16 shrink-0 text-sm font-semibold text-slate-700">{md(d.date)} ({wdOf(d.date)})</span><div className="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-amber-300" style={{ width: `${Math.round((d.total / olderMax) * 100)}%` }} /></div><b className="w-12 shrink-0 text-right text-amber-600">+{d.total}</b></div>
+              <p className="ml-[4.75rem] mt-0.5 truncate text-sm text-slate-500">{d.items.slice(0, 3).map((i) => `${label(i.code)}${i.n > 1 ? ` ${i.n}번` : ""}`).join(" · ")}{d.items.length > 3 ? ` 외 ${d.items.length - 3}` : ""}</p>
+            </div>))}</div>}
+        </div>
+      )}
+    </Card>
+  );
+}
+function CoinRow({ name, n, xp, max, dim }: { name: string; n: number; xp: number; max: number; dim?: boolean }) {
+  return (
+    <div>
+      <div className="flex items-baseline justify-between gap-2 text-sm"><span className={`truncate ${dim ? "text-slate-500" : "text-slate-700"}`}>{name}{n > 1 ? <span className="text-slate-400"> · {n}번</span> : null}</span><b className="shrink-0 text-amber-600">+{xp}</b></div>
+      <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100"><div className={`h-full rounded-full ${dim ? "bg-slate-300" : "bg-amber-400"}`} style={{ width: `${Math.max(4, Math.round((xp / max) * 100))}%` }} /></div>
+    </div>
   );
 }
 
