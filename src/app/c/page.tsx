@@ -401,8 +401,10 @@ function Assignment({ a, api, say, reloadA, onMathDone }: Any) {
   // 수학은 문제를 화면에서 보고, 노트에 식과 풀이를 써서 사진으로만 낸다(답 입력 없음)
   const photoMode = isPhotoWork(as, questions);
   const sci = as.subject === "science";
+  // 과학 첫날(개념 확인)은 문제 먼저 → 제출 뒤 카드, 둘째 날(서술형)은 카드를 먼저 보여 준다(12/8 지향 결정)
+  const sciCardFirst = sci && questions.length > 0 && !questions.some((q: Any) => q.data?.day === 1);
   const pendingPhotos = submitted && !results.length;
-  if (photoMode && questions.length > 0) return <>{sci && (a.concepts ?? []).length > 0 && <details className="mb-3" open={!submitted}><summary className="cursor-pointer text-lg font-semibold text-indigo-700">📘 개념 카드 {submitted ? "다시 보기" : "먼저 읽기"}</summary><div className="mt-2"><ConceptCards cards={a.concepts} /></div></details>}<MathSolve a={a} api={api} say={say} reloadA={reloadA} onDone={onMathDone} /></>;
+  if (photoMode && questions.length > 0) return <>{(sciCardFirst || (sci && submitted)) && (a.concepts ?? []).length > 0 && <details className="mb-3" open={!submitted}><summary className="cursor-pointer text-lg font-semibold text-indigo-700">📘 개념 카드 {submitted ? "다시 보기" : "먼저 읽기"}</summary><div className="mt-2"><ConceptCards cards={a.concepts} /></div></details>}<MathSolve a={a} api={api} say={say} reloadA={reloadA} onDone={onMathDone} /></>;
   return (
     <div>
       {sc.ui}
@@ -410,9 +412,10 @@ function Assignment({ a, api, say, reloadA, onMathDone }: Any) {
       {as.mode === "paper" && as.pages ? <PaperList material={material} pages={as.pages} /> : material && <p className="mb-2 text-slate-600">교재: {material.title} {as.pages && `· ${as.pages}`}</p>}
       {as.instructions && <Card className="mb-3 whitespace-pre-wrap">{as.instructions}</Card>}
       {a.opener && <Card className="mb-3 bg-violet-50 ring-violet-200"><p className="font-semibold text-violet-800">💭 첫날 질문: {a.opener.prompt}</p><p className="mt-1 whitespace-pre-wrap text-lg">내 생각: {String(a.opener.answer)}</p><p className="mt-1 text-slate-600">오늘 문제를 풀고 나서 지금은 어떻게 생각하는지 떠올려 봐.</p></Card>}
-      {sci && !submitted && (a.concepts ?? []).length > 0 && <ConceptCards cards={a.concepts} lead="먼저 개념 카드와 KJSO 학습지를 읽고 문제를 풀자." />}
-      {submitted && (a.concepts ?? []).length > 0 && !sci && <ConceptCards cards={a.concepts} lead="다 풀었으니 이제 개념 카드를 읽어 봐. 틀린 문제는 읽고 나서 오답 탭에서 다시 풀자." />}
-      {submitted && sci && (a.concepts ?? []).length > 0 && <details className="mb-3"><summary className="cursor-pointer text-lg font-semibold text-indigo-700">📘 개념 카드 다시 보기</summary><div className="mt-2"><ConceptCards cards={a.concepts} /></div></details>}
+      {sciCardFirst && !submitted && (a.concepts ?? []).length > 0 && <ConceptCards cards={a.concepts} lead="지난번에 본 개념 카드야. 다시 떠올리고 서술형을 풀자." />}
+      {sci && !sciCardFirst && !submitted && <Card className="mb-3 bg-sky-50 text-lg">💪 먼저 아는 만큼 풀어 보자. 다 내면 개념 카드가 열려.</Card>}
+      {submitted && (a.concepts ?? []).length > 0 && (!sci || !sciCardFirst) && <ConceptCards cards={a.concepts} lead="다 풀었으니 이제 개념 카드를 읽어 봐. 틀린 문제는 읽고 나서 오답 탭에서 다시 풀자." />}
+      {submitted && sciCardFirst && (a.concepts ?? []).length > 0 && <details className="mb-3"><summary className="cursor-pointer text-lg font-semibold text-indigo-700">📘 개념 카드 다시 보기</summary><div className="mt-2"><ConceptCards cards={a.concepts} /></div></details>}
       {submitted && sci && <Card className="mb-3 bg-sky-50 text-lg">📘 채점이 끝나면 틀린 문제는 KJSO 학습지에서 그 부분을 찾아 읽고 오답 탭에서 다시 풀자.</Card>}
       {contents.map((c: Any) => <Card key={c.id} className="mb-3"><h3 className="mb-1 text-lg font-bold">{c.title}</h3><div className="whitespace-pre-wrap text-lg leading-relaxed">{c.body}</div>{c.source_ref && <p className="mt-1 text-sm text-slate-500">{c.source_ref}</p>}</Card>)}
       {as.mode === "online" && <div className="mb-3 grid items-start gap-3 lg:grid-cols-2">{questions.map((q: Any, idx: number) => {
