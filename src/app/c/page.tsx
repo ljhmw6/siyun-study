@@ -657,20 +657,51 @@ function Wrong({ api, say, reload }: Any) {
   );
 }
 
-// 개념 카드: 문제를 낸 뒤에만 서버가 보내 준다
+// 개념 카드: 사회는 문제를 낸 뒤에, 과학은 첫날 문제 전에 서버가 보내 준다
+// ■ 줄마다 색이 다른 작은 카드로 나누고, "말: 뜻" 줄은 앞말을 굵게, → 는 눈에 띄게 보여 준다
+const CARD_TONES = [
+  { box: "bg-sky-50 ring-sky-200", head: "bg-sky-500", dot: "text-sky-500" },
+  { box: "bg-amber-50 ring-amber-200", head: "bg-amber-500", dot: "text-amber-500" },
+  { box: "bg-emerald-50 ring-emerald-200", head: "bg-emerald-500", dot: "text-emerald-500" },
+  { box: "bg-violet-50 ring-violet-200", head: "bg-violet-500", dot: "text-violet-500" },
+  { box: "bg-rose-50 ring-rose-200", head: "bg-rose-500", dot: "text-rose-500" },
+];
+function CardLine({ text, dot }: { text: string; dot: string }) {
+  const t = text.replace(/^[·•\-]\s*/, "");
+  const m = /^([^:：]{1,14})[:：]\s*(.+)$/.exec(t);
+  const withArrow = (x: string) => x.split(/(→)/).map((p, i) => p === "→" ? <b key={i} className="mx-1 text-indigo-600">→</b> : <span key={i}>{p}</span>);
+  return <li className="flex gap-2 leading-relaxed"><span className={`mt-0.5 text-xl leading-none ${dot}`}>●</span><span className="flex-1">{m ? <><b className="text-slate-900">{m[1]}</b><span className="text-slate-400"> : </span>{withArrow(m[2])}</> : withArrow(t)}</span></li>;
+}
 function ConceptCards({ cards, lead }: { cards: Any[]; lead?: string }) {
   return (
     <div className="mb-3">
       {lead && <p className="mb-2 text-lg font-semibold text-indigo-700">{lead}</p>}
-      {cards.map((c: Any) => (
-        <Card key={c.id} className="mb-3 border-l-4 border-indigo-400 bg-indigo-50/40">
-          <h3 className="mb-2 text-xl font-extrabold">📘 {c.title}</h3>
-          <div className="space-y-1 text-lg leading-relaxed">{String(c.body ?? "").split("\n").map((line: string, i: number) =>
-            line.startsWith("■") ? <p key={i} className="pt-2 font-bold text-indigo-800">{line.slice(1).trim()}</p>
-            : line.trim() === "" ? null
-            : <p key={i} className="pl-2 text-slate-700">{line}</p>)}</div>
-        </Card>
-      ))}
+      {cards.map((c: Any) => {
+        const lines = String(c.body ?? "").split("\n");
+        const sheet = lines.find((l) => l.startsWith("📄"));
+        const parts: { h: string; lines: string[] }[] = [];
+        for (const l of lines) {
+          if (l.startsWith("📄") || !l.trim()) continue;
+          if (l.trim().startsWith("■")) parts.push({ h: l.trim().replace(/^■\s*/, ""), lines: [] });
+          else { if (!parts.length) parts.push({ h: "", lines: [] }); parts[parts.length - 1].lines.push(l.trim()); }
+        }
+        return (
+          <div key={c.id} className="mb-4 rounded-3xl bg-white p-4 shadow-sm ring-1 ring-indigo-100">
+            <div className="mb-3 flex flex-wrap items-center gap-2"><h3 className="flex-1 text-2xl font-extrabold text-indigo-900">📘 {c.title}</h3>{sheet && <span className="rounded-full bg-indigo-100 px-3 py-1 text-base font-semibold text-indigo-700">{sheet}</span>}</div>
+            <div className="grid gap-3 lg:grid-cols-2">
+              {parts.map((p, k) => {
+                const tone = CARD_TONES[k % CARD_TONES.length];
+                return (
+                  <section key={k} className={`rounded-2xl p-3 ring-1 ${tone.box}`}>
+                    {p.h && <p className="mb-2 flex items-center gap-2 text-lg font-extrabold text-slate-800"><span className={`grid h-7 w-7 place-items-center rounded-full text-base text-white ${tone.head}`}>{k + 1}</span>{p.h}</p>}
+                    <ul className="space-y-1.5 text-lg text-slate-700">{p.lines.map((l, i) => <CardLine key={i} text={l} dot={tone.dot} />)}</ul>
+                  </section>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }
