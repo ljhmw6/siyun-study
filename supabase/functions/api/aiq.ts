@@ -277,12 +277,12 @@ export const worker: Record<string, H> = {
   },
   // 처리 지침 전체: docs/AI_처리지침.md
   // output 형식: photo_assist/essay_assist {items:[{attempt_answer_id?,question_id?,number?,suggest_correct,confidence,reason,feedback(시윤이에게 보내는 글, 반말),cause?,analysis}], causes?, summary}
-  //   수학·과학은 items[].analysis(풀이 분석 기준 12항목)를 꼭 채움 → DB 트리거가 solve_analyses에 저장, 보고서가 참고
+  //   수학·과학·영작은 items[].analysis(풀이 분석 기준 12항목, 영작은 analysis.writing 추가)를 꼭 채움 → DB 트리거가 solve_analyses에 저장, 보고서가 참고
   //   items[].feedback은 부모 채점 화면 '시윤이에게 보여줄 한마디' 칸에 미리 채워진다
   // flag_reply {summary(부모용: 문제가 정말 이상한지), feedback(시윤이에게 보낼 답장, 반말), fix?(고칠 점)}
   // similar_gen {feedback(오답 피드백 칸에 미리 채움), questions:[{prompt,qtype,choices?,data?,difficulty,answer,explanation,intent,auto_gradable}]}
   // weekly_report {summary, learning_change, behavior_change, self_started[], unfinished[], needed_help[], wrong_patterns[], improved[], focus_next, mood_signals[], progress_check, suggestions[], coach:{first_steps:{subject:text}, questions[], focus}, thinking}
-  //   thinking: solve_analyses로 쓰는 수학·과학 풀이 분석 {math?, science?} 각 {accuracy, reasoning_ok, lucky_correct[], sound_wrong[], error_types[], strategy, independence, retry, note}
+  //   thinking: solve_analyses로 쓰는 풀이 분석 {math?, science?, writing?} 각 {accuracy, reasoning_ok, lucky_correct[], sound_wrong[], error_types[], strategy, independence, retry, note}
   // 12/9부터 보고서 v:2 형식(docs/AI_처리지침.md 2장). 결론 F = {text, level:"사실"|"패턴"|"가설"|"유보", basis, refs:[{t,date|id,label}]}
   //   weekly v2: {v:2, period, summary, learning, exec, emotion, observations, strengths[], improvements[], next_watch[], thinking, coach}
   //   monthly v2: {v:2, period, profile, areas, gap[], thinking_style, exec_traits[], emotion_traits[], vs_last_month, next_month}

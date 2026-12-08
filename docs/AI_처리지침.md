@@ -50,6 +50,24 @@
   "answer_correct":false,"reasoning":"타당","verdict":"이해는 됐고 계산 실수만 있음"}}
 ```
 
+### 영작 (essay_assist, subject writing) — 지향 12/9
+영작도 같은 `analysis`를 채우고(계산 정확도는 `판단불가`), 문장을 **어떻게 쓰는지** 특성을 `analysis.writing`에 더한다.
+| 키 | 볼 것 | 값 |
+|---|---|---|
+| `word_use` | 오늘의 단어를 뜻·품사에 맞게 썼는지 | `{level, note}` |
+| `structure` | 주어+동사, 문장 형식 | `{level, note}` |
+| `grammar` | 시제·수 일치·관사·전치사 | `{level, errors[]}` |
+| `mechanics` | 대문자·마침표·철자·띄어쓰기 | `{level, errors[]}` |
+| `length` | 단어 수, 조건(6단어 이상) 충족 | `{words, meets}` |
+| `complexity` | 단순(한 덩어리) / 확장(because·and·장소·때 붙임) / 복합(절 두 개 이상) | 문자열 |
+| `expression` | 영어다운 표현인지, 우리말을 그대로 옮긴 듯한지 | `{level, note}` |
+| `content` | 자기 경험·생각을 담았는지, 안전하게 짧게 썼는지 | 한 줄 |
+| `pattern` | `예시 그대로` / `예시 변형` / `새로 만듦` | 문자열 |
+| `self_correction` | 고친 흔적(입력이라 보통 `판단불가`) | 문자열 |
+
+영작 오류 유형: `조건 누락`(길이 등), `어휘 오용`, `문법`, `표기`(대문자·마침표·철자), `우리말식 표현`, `문장 불완전`.
+보고서 `thinking.writing`: 조건 충족률, 오류 유형 반복, 문장 복잡도·예시 의존(pattern)의 변화, 자기 생각을 담는 정도. 맞은 문장도 "예시 그대로"만 반복하면 이해·전이를 단정하지 않는다.
+
 ## 2. 주간·월간 종합 관찰 보고서 (weekly_report / monthly_report) — 12/9 지향 기준
 
 목적: 성적 평가가 아니라 시윤이가 **어떻게 생각하고 배우고 행동하는지 이해**하는 자료. 학습량을 무조건 늘리는 제안은 하지 않는다.
@@ -101,7 +119,7 @@
   observations: { facts:F[], patterns:F[], hypotheses:F[] },
   strengths:F[], improvements:F[],
   next_watch: [{what, why, how}],
-  thinking: (1장 표), coach: {first_steps, questions, focus} (기존대로, 승인 시 아이 화면 반영) }
+  thinking: { math?|science?|writing?: {accuracy, reasoning_ok, lucky_correct[], sound_wrong[], error_types[], strategy, independence, retry, note} }, coach: {first_steps, questions, focus} (기존대로, 승인 시 아이 화면 반영) }
 ```
 
 ### 2-5. 월간 보고서 (`v: 2`) — 주간 요약이 아님
