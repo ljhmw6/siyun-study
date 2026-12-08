@@ -18,9 +18,15 @@ export function WrongMgr({ api, say }: P) {
     const ans = await wrongAnswers(qids).catch(() => [] as Any[]);
     setList(ws.map((w) => ({ ...w, answers: ans.filter((a) => a.question_id === w.question_id || a.question_id === w.retry_question_id) })));
     // 유사 문제 AI 제안에 담긴 '시윤이에게 해 줄 말' → 피드백 칸 미리 채우기용
-    const outs: Any[] = await api("ai.outputs", { feature: "similar_gen" }).catch(() => []);
-    const m: Record<string, string> = {};
-    for (const o of outs) { const t = (o.edited_output ?? o.output)?.feedback; const id = o.target?.wrong_id; if (o.status !== "rejected" && id && t && !m[id]) m[id] = String(t); }
+    // + 사진·서술형 채점 보조의 문제별 한마디(같은 문제의 오답에 연결)
+    const [sim, photo, essay]: Any[][] = await Promise.all(["similar_gen", "photo_assist", "essay_assist"].map((feature) => api("ai.outputs", { feature }).catch(() => [])));
+    const m: Record<string, string> = {}, byQ: Record<string, string> = {};
+    for (const o of sim) { const t = (o.edited_output ?? o.output)?.feedback; const id = o.target?.wrong_id; if (o.status !== "rejected" && id && t && !m[id]) m[id] = String(t); }
+    for (const o of [...photo, ...essay]) {
+      if (o.status === "rejected") continue;
+      for (const it of (o.edited_output ?? o.output)?.items ?? []) if (it?.question_id && it.feedback && it.suggest_correct !== true && !byQ[it.question_id]) byQ[it.question_id] = String(it.feedback);
+    }
+    for (const w of ws) if (!m[w.id] && byQ[w.question_id]) m[w.id] = byQ[w.question_id];
     setAiFb(m);
   }, [api, f]);
   useEffect(() => { load(); }, [load]);
