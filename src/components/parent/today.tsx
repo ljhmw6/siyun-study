@@ -11,7 +11,11 @@ export function Dashboard({ api, say, go }: P & { go: (t: string) => void }) {
   const [d, setD] = useState<Any>(null);
   const load = useCallback(() => api("dashboard").then(setD).catch((e) => say(e.message)), [api, say]);
   useEffect(() => { load(); }, [load]);
+  // 보상 신청에 어떤 보상인지 이름을 붙이기 위한 목록(지난 보상 포함)
+  const [rewards, setRewards] = useState<Any[]>([]);
+  useEffect(() => { api("crud.list", { table: "rewards", select: "id,name" }).then((r) => setRewards(r ?? [])).catch(() => {}); }, [api]);
   if (!d) return <Loading />;
+  const rewardName = (id: string) => rewards.find((r) => r.id === id)?.name ?? "보상";
   const mood = d.mood.filter((m: Any) => m.mood);
   return (
     <>
@@ -29,7 +33,7 @@ export function Dashboard({ api, say, go }: P & { go: (t: string) => void }) {
       <div className="mt-3 flex flex-wrap gap-2"><Btn kind="sub" onClick={async () => { const r = await api("progress.evaluate"); say(`제안 ${r.created}개 만들었어요`); load(); }}>진도 점검하기</Btn><Btn kind="sub" onClick={async () => { const r = await api("schedule.generate", {}); say(`이번 주 일정 ${r.created}개를 만들었어요`); load(); }}>이번 주 일정 만들기</Btn></div>
       {d.coins?.goal?.target && <><H>누적 코인 <span className="text-base font-medium text-slate-400">{d.coins.goal.until.slice(5).replace("-", "/")}까지 {d.coins.goal.target.toLocaleString()}{d.coins.goal.label ? ` · ${d.coins.goal.label}` : ""}</span></H><Card className="mb-3"><p className="mb-2 text-2xl font-extrabold">🏆 {d.coins.earned.toLocaleString()} <span className="text-base font-medium text-slate-500">/ {d.coins.goal.target.toLocaleString()}</span></p><GoalPace earned={d.coins.earned} target={d.coins.goal.target} until={d.coins.goal.until} today={d.today} /></Card></>}
       {d.rewardSuggestions?.length > 0 && <><H>시윤이의 보상 제안 <span className="text-base font-medium text-slate-400">승인하면 보상 목록에 들어가요</span></H>{d.rewardSuggestions.map((g: Any) => <Suggestion key={g.id} g={g} api={api} say={say} reload={load} />)}</>}
-      {d.rewardClaims.length > 0 && <><H>보상 신청</H>{d.rewardClaims.map((c: Any) => <Card key={c.id} className="mb-2 flex flex-wrap items-center gap-2"><span className="min-w-0 flex-1">{c.cost} 코인 신청 ({c.created_at.slice(0, 10)})</span><Btn onClick={async () => { await api("reward.decide", { id: c.id, status: "approved" }); load(); }}>승인</Btn><Btn kind="sub" onClick={async () => { await api("reward.decide", { id: c.id, status: "rejected" }); load(); }}>보류</Btn></Card>)}</>}
+      {d.rewardClaims.length > 0 && <><H>보상 신청</H>{d.rewardClaims.map((c: Any) => <Card key={c.id} className="mb-2 flex flex-wrap items-center gap-2"><span className="min-w-0 flex-1"><b>🎁 {rewardName(c.reward_id)}</b><span className="ml-2 text-sm text-slate-500">{c.cost} 코인 · {fmtDate(c.created_at.slice(0, 10))}</span></span><Btn onClick={async () => { await api("reward.decide", { id: c.id, status: "approved" }); load(); }}>승인</Btn><Btn kind="sub" onClick={async () => { await api("reward.decide", { id: c.id, status: "rejected" }); load(); }}>보류</Btn></Card>)}</>}
       {d.flagged.length > 0 && <><H>시윤이가 이상하다고 표시한 문제</H>{d.flagged.map((q: Any) => <Card key={q.id} className="mb-2">{SUBJECT_LABEL[q.subject]} · {q.prompt?.slice(0, 60)} <span className="text-slate-500">{q.flag_note}</span></Card>)}</>}
       <H>오늘 일정 진행</H>
       {d.late?.length > 0 && <Card className="mb-2 bg-amber-50 p-4 ring-amber-100"><p className="mb-1 font-semibold text-amber-800">밀린 공부 {d.late.length}개 (시윤이 화면에 오늘 것과 함께 보여요{new Date(d.today + "T00:00:00").getDay() === 0 ? ", 오늘 끝내는 날" : ""})</p>{d.late.map((i: Any) => <p key={i.id} className="text-sm text-amber-900">{SUBJECT_ICON[i.subject ?? i.kind] ?? "📌"} {i.date.slice(5).replace("-", "/")} · {i.title}{i.status === "in_progress" ? " (하는 중)" : ""}</p>)}</Card>}
