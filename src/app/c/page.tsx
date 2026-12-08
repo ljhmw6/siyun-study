@@ -848,9 +848,9 @@ function Rewards({ api, say }: Any) {
       <div className="grid lg:grid-cols-2 lg:gap-x-4">{d.rewards.map((r: Any) => <Card key={r.id} className="mb-3 flex items-center gap-4 p-4"><span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-50 text-2xl">🎁</span><div className="flex-1"><b className="text-lg">{r.name}</b><div className="mt-1 flex items-center gap-2"><div className="w-32"><Progress value={Math.min(d.xp.balance, r.cost)} max={r.cost} /></div><span className="text-sm text-slate-500">{r.cost} 코인</span></div></div><Btn disabled={d.xp.balance < r.cost} onClick={async () => { await api("reward.claim", { reward_id: r.id }); say("부모님께 알렸어"); load(); }}>받기</Btn></Card>)}</div>
       <H>보상 제안하기</H>
       <SuggestBox api={api} say={say} reload={load} list={d.suggestions ?? []} />
-      {d.claims.length > 0 && <><H>신청 기록</H>{d.claims.map((c: Any) => <p key={c.id}>{c.created_at.slice(0, 10)} · <Pill tone={c.status === "approved" ? "green" : c.status === "rejected" ? "rose" : "amber"}>{{ pending: "기다리는 중", approved: "받았어", rejected: "다음에" }[c.status as string]}</Pill></p>)}</>}
       <H>받은 코인</H>
       <CoinLog x={x} label={label} />
+      {d.claims.length > 0 && <><H>신청 기록</H><ClaimLog claims={d.claims} rewards={d.rewards} /></>}
     </>
   );
 }
@@ -930,6 +930,50 @@ function CoinRow({ name, n, xp, max, dim }: { name: string; n: number; xp: numbe
       <div className="flex items-baseline justify-between gap-2 text-sm"><span className={`truncate ${dim ? "text-slate-500" : "text-slate-700"}`}>{name}{n > 1 ? <span className="text-slate-400"> · {n}번</span> : null}</span><b className="shrink-0 text-amber-600">+{xp}</b></div>
       <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100"><div className={`h-full rounded-full ${dim ? "bg-slate-300" : "bg-amber-400"}`} style={{ width: `${Math.max(4, Math.round((xp / max) * 100))}%` }} /></div>
     </div>
+  );
+}
+
+// 신청 기록: 보상별로 몇 번 받았는지 묶고, 기다리는 건 위에, 하나씩 보는 건 최근 몇 개만(나머지는 더 보기)
+const CLAIM_ST: Record<string, { t: string; tone: "green" | "rose" | "amber"; icon: string }> = {
+  pending: { t: "기다리는 중", tone: "amber", icon: "⏳" }, approved: { t: "받았어", tone: "green", icon: "✅" }, rejected: { t: "다음에", tone: "rose", icon: "↩️" },
+};
+function ClaimLog({ claims, rewards }: { claims: Any[]; rewards: Any[] }) {
+  const [more, setMore] = useState(false);
+  const name = (c: Any) => rewards.find((r: Any) => r.id === c.reward_id)?.name ?? "지난 보상";
+  const pending = claims.filter((c) => c.status === "pending");
+  const got = claims.filter((c) => c.status === "approved");
+  const byName = new Map<string, { n: number; cost: number }>();
+  for (const c of got) { const k = name(c); const g = byName.get(k) ?? { n: 0, cost: 0 }; g.n += 1; g.cost += c.cost; byName.set(k, g); }
+  const groups = [...byName.entries()].sort((a, b) => b[1].n - a[1].n);
+  const maxN = Math.max(1, ...groups.map(([, g]) => g.n));
+  const spent = got.reduce((s, c) => s + c.cost, 0);
+  const SHOW = 4;
+  const list = more ? claims : claims.slice(0, SHOW);
+  const when = (iso: string) => { const k = new Date(new Date(iso).getTime() + 9 * 3600000).toISOString(); return `${md(k.slice(0, 10))} (${wdOf(k.slice(0, 10))}) ${k.slice(11, 16)}`; };
+  return (
+    <Card className="p-4 lg:p-5">
+      {pending.length > 0 && <div className="mb-4 rounded-2xl bg-amber-50 p-3 ring-1 ring-amber-200"><p className="font-semibold text-amber-800">⏳ 부모님이 보는 중 {pending.length}개</p><p className="mt-1 text-sm text-amber-700">{pending.map(name).join(" · ")}</p></div>}
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-6">
+        <div className="flex items-center gap-4 lg:flex-col lg:items-start">
+          <div><p className="text-sm text-slate-500">지금까지 받은 보상</p><p className="text-4xl font-extrabold text-emerald-600">{got.length}<span className="ml-1 text-lg font-bold text-slate-500">번</span></p></div>
+          <p className="text-sm text-slate-500">코인 {spent.toLocaleString()}개를 썼어</p>
+        </div>
+        <div>
+          <p className="mb-2 text-sm font-semibold text-slate-600">뭘 받았어?</p>
+          {groups.length === 0 ? <p className="text-slate-500">아직 받은 보상이 없어.</p> : <div className="space-y-2">{groups.map(([k, g]) => (
+            <div key={k}>
+              <div className="flex items-baseline justify-between gap-2 text-sm"><span className="truncate text-slate-700">🎁 {k}</span><b className="shrink-0 text-emerald-700">{g.n}번 <span className="font-normal text-slate-400">· {g.cost}코인</span></b></div>
+              <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-emerald-400" style={{ width: `${Math.max(6, Math.round((g.n / maxN) * 100))}%` }} /></div>
+            </div>))}</div>}
+        </div>
+      </div>
+      <div className="mt-4 border-t border-slate-100 pt-3">
+        <p className="mb-2 text-sm font-semibold text-slate-600">최근 신청</p>
+        <div className="divide-y divide-slate-100">{list.map((c) => { const st = CLAIM_ST[c.status] ?? CLAIM_ST.pending; return (
+          <div key={c.id} className="flex items-center gap-3 py-2"><span className="text-lg">{st.icon}</span><span className="min-w-0 flex-1 truncate">{name(c)}</span><span className="hidden text-sm text-slate-400 sm:inline">{when(c.created_at)}</span><Pill tone={st.tone}>{st.t}</Pill></div>); })}</div>
+        {claims.length > SHOW && <button type="button" onClick={() => setMore(!more)} className="mt-2 min-h-11 w-full rounded-2xl bg-slate-50 font-semibold text-slate-600 active:scale-[0.99]">{more ? "접기 ▲" : `더 보기 (${claims.length - SHOW}개) ▼`}</button>}
+      </div>
+    </Card>
   );
 }
 
@@ -1040,37 +1084,87 @@ function Polish({ api, say }: Any) {
 // 내 기록: 지난주의 나와만 비교. 점수·등급 없음
 function Mine({ api }: Any) {
   const [m, setM] = useState<Any>(null);
+  const [more, setMore] = useState(false);
   useEffect(() => { api("mystats").then(setM); }, [api]);
   if (!m) return <Loading />;
-  const row = (label: string, a: number, b: number, unit = "번") => (
-    <div className="flex items-center gap-3 border-t py-3 first:border-t-0"><span className="flex-1 text-lg">{label}</span><span className="w-24 text-center text-slate-500">{b}{unit}</span><b className="w-24 text-center text-xl text-indigo-700">{a}{unit}</b></div>
-  );
   const tw = m.this_week, lw = m.last_week;
-  const gaps = m.recent.filter((p: Any) => p.est_correct != null && p.actual_correct != null).map((p: Any) => p.est_correct - p.actual_correct);
+  const tiles: { icon: string; label: string; a: number; b: number; sub?: string }[] = [
+    { icon: "🚀", label: "스스로 시작", a: tw.self, b: lw.self, sub: tw.started ? `시작한 ${tw.started}개 중` : undefined },
+    { icon: "✅", label: "끝낸 공부", a: tw.done, b: lw.done, sub: tw.planned ? `해야 할 ${tw.planned}개 중` : undefined },
+    { icon: "🎯", label: "정한 행동 실천", a: tw.followed, b: lw.followed },
+    { icon: "💭", label: "채점 뒤 돌아보기", a: tw.plans, b: lw.plans },
+  ];
+  const rec = m.recent.filter((p: Any) => p.est_correct != null && p.actual_correct != null);
+  const gaps = rec.map((p: Any) => p.est_correct - p.actual_correct);
+  const avg = gaps.length ? Math.round((gaps.reduce((a: number, b: number) => a + Math.abs(b), 0) / gaps.length) * 10) / 10 : null;
+  const over = gaps.filter((g: number) => g > 0).length, under = gaps.filter((g: number) => g < 0).length, same = gaps.filter((g: number) => g === 0).length;
+  const verdict = avg == null ? null : avg <= 1 ? "거의 딱 맞혀! 나를 잘 알고 있어 👏" : over > under ? "예상을 조금 크게 하는 편이야" : under > over ? "생각보다 실제로 더 잘하는 편이야" : "맞힐 때도 있고 다를 때도 있어";
+  const maxG = Math.max(1, ...gaps.map((g: number) => Math.abs(g)));
+  const acts = new Map<string, number>();
+  for (const p of m.recent) if (p.next_action) acts.set(p.next_action, (acts.get(p.next_action) ?? 0) + 1);
+  const SHOW = 3;
+  const list = more ? m.recent : m.recent.slice(0, SHOW);
+  const ymd = (iso: string) => new Date(new Date(iso).getTime() + 9 * 3600000).toISOString().slice(0, 10);
   return (
     <>
       <h1 className="text-3xl font-extrabold">📈 내 기록</h1>
       <p className="mb-4 mt-1 text-slate-500">다른 사람이 아니라 지난주의 나랑만 비교해.</p>
-      {m.focus && <Card className="mb-3 bg-amber-50 ring-amber-100 text-lg">🎯 이번 주에 집중할 행동: <b>{m.focus}</b></Card>}
-      <Card>
-        <div className="flex items-center gap-3 pb-2 text-sm text-slate-500"><span className="flex-1" /><span className="w-24 text-center">지난주</span><span className="w-24 text-center">이번 주</span></div>
-        {row("스스로 시작한 공부", tw.self, lw.self)}
-        {row("끝낸 공부", tw.done, lw.done)}
-        {row("지난번에 정한 행동 실천", tw.followed, lw.followed)}
-        {row("채점 뒤 돌아보기", tw.plans, lw.plans)}
-      </Card>
-      <H>예상 vs 실제 (최근 {m.recent.length}번)</H>
-      {!m.recent.length && <Empty icon="🔮">시작 전에 예상하고, 채점 뒤 돌아보기를 하면 여기에 쌓여.</Empty>}
-      {m.recent.length > 0 && <Card>
-        <div className="mb-3 flex items-end gap-2" style={{ height: 120 }}>{m.recent.slice().reverse().map((p: Any, i: number) => {
-          const g = p.est_correct != null && p.actual_correct != null ? p.est_correct - p.actual_correct : null;
-          const h = g == null ? 4 : Math.min(50, Math.abs(g) * 12 + 4);
-          return <div key={i} className="flex flex-1 flex-col items-center justify-center" style={{ height: 120 }} title={`예상 ${p.est_correct ?? "-"} / 실제 ${p.actual_correct ?? "-"}`}><div style={{ height: g != null && g > 0 ? h : 0 }} className="w-3 rounded-t bg-amber-400" /><div className="h-0.5 w-full bg-slate-300" /><div style={{ height: g != null && g < 0 ? h : 0 }} className="w-3 rounded-b bg-sky-400" /></div>;
-        })}</div>
-        <p className="text-sm text-slate-500">가운데 줄이 예상과 실제가 같은 거야. 위로 길면 예상이 더 컸고, 아래로 길면 실제가 더 잘했어. 막대가 짧아질수록 나를 정확히 알고 있는 거야.</p>
-        {gaps.length > 0 && <p className="mt-2 text-lg">평균 차이: <b>{Math.round((gaps.reduce((a: number, b: number) => a + Math.abs(b), 0) / gaps.length) * 10) / 10}개</b></p>}
-        <div className="mt-3 grid gap-1">{m.recent.map((p: Any, i: number) => <p key={i} className="text-slate-700">{p.created_at.slice(5, 10).replace("-", "/")} · {SUBJECT_LABEL[p.subject] ?? ""} · 예상 {p.est_correct ?? "-"}개 → 실제 {p.actual_correct ?? "-"}개{p.est_minutes != null && p.actual_minutes != null ? ` · ${p.est_minutes}분 → ${p.actual_minutes}분` : ""}{p.next_action ? ` · 다음엔: ${p.next_action}` : ""}</p>)}</div>
-      </Card>}
+      {m.focus && <Card className="mb-3 bg-amber-50 text-lg ring-amber-100">🎯 이번 주에 집중할 행동: <b>{m.focus}</b></Card>}
+      <H>이번 주 vs 지난주</H>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{tiles.map((t) => {
+        const diff = t.a - t.b; const mx = Math.max(1, t.a, t.b);
+        return (
+          <Card key={t.label} className="p-4">
+            <p className="text-sm font-semibold text-slate-500">{t.icon} {t.label}</p>
+            <div className="mt-1 flex items-end justify-between gap-2"><p className="text-4xl font-extrabold text-indigo-700">{t.a}</p><span className={`mb-1 rounded-full px-2 py-0.5 text-sm font-bold ${diff > 0 ? "bg-emerald-50 text-emerald-700" : diff < 0 ? "bg-slate-100 text-slate-500" : "bg-slate-50 text-slate-400"}`}>{diff > 0 ? `▲ ${diff}` : diff < 0 ? `▼ ${-diff}` : "같아"}</span></div>
+            {t.sub && <p className="text-xs text-slate-400">{t.sub}</p>}
+            <div className="mt-3 space-y-1.5">
+              <div className="flex items-center gap-2"><span className="w-10 shrink-0 text-xs text-slate-400">지난주</span><div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-slate-300" style={{ width: `${Math.round((t.b / mx) * 100)}%` }} /></div><span className="w-5 text-right text-xs text-slate-400">{t.b}</span></div>
+              <div className="flex items-center gap-2"><span className="w-10 shrink-0 text-xs font-semibold text-indigo-600">이번 주</span><div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-indigo-500" style={{ width: `${Math.round((t.a / mx) * 100)}%` }} /></div><span className="w-5 text-right text-xs font-semibold text-indigo-600">{t.a}</span></div>
+            </div>
+          </Card>);
+      })}</div>
+      <H>예상 vs 실제</H>
+      {!m.recent.length ? <Empty icon="🔮">시작 전에 예상하고, 채점 뒤 돌아보기를 하면 여기에 쌓여.</Empty> : (
+        <Card className="p-4 lg:p-5">
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-6">
+            <div>
+              <p className="text-sm text-slate-500">예상이랑 실제가 평균</p>
+              <p className="text-4xl font-extrabold text-indigo-700">{avg ?? "-"}<span className="ml-1 text-lg font-bold text-slate-500">개 차이</span></p>
+              {verdict && <p className="mt-1 font-semibold text-slate-700">{verdict}</p>}
+              {gaps.length > 0 && <div className="mt-3 flex flex-wrap gap-2 text-sm"><span className="rounded-full bg-emerald-50 px-2.5 py-1 text-emerald-700">딱 맞힘 {same}</span><span className="rounded-full bg-amber-50 px-2.5 py-1 text-amber-700">예상이 컸음 {over}</span><span className="rounded-full bg-sky-50 px-2.5 py-1 text-sky-700">실제가 더 잘함 {under}</span></div>}
+            </div>
+            <div>
+              <div className="flex items-stretch gap-1.5" style={{ height: 120 }}>{rec.slice().reverse().map((p: Any, i: number) => {
+                const g = p.est_correct - p.actual_correct; const h = Math.round((Math.abs(g) / maxG) * 48);
+                return (
+                  <div key={i} className="flex flex-1 flex-col items-center" title={`예상 ${p.est_correct} / 실제 ${p.actual_correct}`}>
+                    <div className="flex w-full flex-1 flex-col items-center justify-end">{g > 0 && <div className="w-full max-w-6 rounded-t-md bg-amber-400" style={{ height: h }} />}</div>
+                    <div className={`h-1.5 w-full max-w-6 rounded-full ${g === 0 ? "bg-emerald-500" : "bg-slate-300"}`} />
+                    <div className="flex w-full flex-1 flex-col items-center justify-start">{g < 0 && <div className="w-full max-w-6 rounded-b-md bg-sky-400" style={{ height: h }} />}</div>
+                    <span className="mt-0.5 text-[10px] text-slate-400">{md(ymd(p.created_at))}</span>
+                  </div>);
+              })}</div>
+              <p className="mt-2 text-xs text-slate-500">가운데 줄이 딱 맞힌 거야. 위(노랑)는 예상이 더 컸고, 아래(파랑)는 실제가 더 잘한 거야. 막대가 짧을수록 나를 잘 아는 거야.</p>
+            </div>
+          </div>
+          {acts.size > 0 && <div className="mt-4 border-t border-slate-100 pt-3"><p className="mb-2 text-sm font-semibold text-slate-600">요즘 내가 정한 행동</p><div className="flex flex-wrap gap-2">{[...acts.entries()].sort((a, b) => b[1] - a[1]).map(([a, n]) => <span key={a} className="rounded-full bg-indigo-50 px-3 py-1 text-sm text-indigo-700">{a}{n > 1 ? ` ×${n}` : ""}</span>)}</div></div>}
+          <div className="mt-4 border-t border-slate-100 pt-3">
+            <p className="mb-2 text-sm font-semibold text-slate-600">최근 돌아보기</p>
+            <div className="divide-y divide-slate-100">{list.map((p: Any, i: number) => {
+              const g = p.est_correct != null && p.actual_correct != null ? p.est_correct - p.actual_correct : null;
+              return (
+                <div key={i} className="flex items-center gap-3 py-2">
+                  <span className="text-xl">{SUBJECT_ICON[p.subject] ?? "📘"}</span>
+                  <div className="min-w-0 flex-1"><p className="truncate font-semibold">{SUBJECT_LABEL[p.subject] ?? "공부"} <span className="font-normal text-slate-400">· {md(ymd(p.created_at))}</span></p>{p.next_action && <p className="truncate text-sm text-slate-500">다음엔: {p.next_action}</p>}</div>
+                  <div className="shrink-0 text-right text-sm"><p>예상 {p.est_correct ?? "-"} → <b>실제 {p.actual_correct ?? "-"}</b></p>{p.est_minutes != null && p.actual_minutes != null && <p className="text-slate-400">{p.est_minutes}분 → {p.actual_minutes}분</p>}</div>
+                  {g != null && <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${g === 0 ? "bg-emerald-500" : g > 0 ? "bg-amber-400" : "bg-sky-400"}`} />}
+                </div>);
+            })}</div>
+            {m.recent.length > SHOW && <button type="button" onClick={() => setMore(!more)} className="mt-2 min-h-11 w-full rounded-2xl bg-slate-50 font-semibold text-slate-600 active:scale-[0.99]">{more ? "접기 ▲" : `더 보기 (${m.recent.length - SHOW}개) ▼`}</button>}
+          </div>
+        </Card>
+      )}
     </>
   );
 }
