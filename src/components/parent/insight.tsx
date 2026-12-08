@@ -11,8 +11,8 @@ const DOM: Record<string, string> = { initiation: "시작하기", planning: "계
 export function Insight({ api }: P) {
   const [sub, setSub] = useState("exec");
   const [s, setS] = useState<Any>(null), [c, setC] = useState<Any>(null), [r, setR] = useState<Any>(null), [ef, setEf] = useState<Any[]>([]), [pr, setPr] = useState<Any[]>([]);
-  const [x, setX] = useState<Any>(null);
-  const load = useCallback(async () => { setX(await api("exec.stats")); setS(await api("stats")); setC(await api("compare")); setR(await api("reflect.view")); setEf(await api("ef.list")); setPr(await api("crud.list", { table: "reflection_prompts" })); }, [api]);
+  const [x, setX] = useState<Any>(null), [kp, setKp] = useState<Any>(null);
+  const load = useCallback(async () => { setX(await api("exec.stats")); setS(await api("stats")); setC(await api("compare")); setR(await api("reflect.view")); setEf(await api("ef.list")); setPr(await api("crud.list", { table: "reflection_prompts" })); setKp(await api("kpso.stats").catch(() => null)); }, [api]);
   useEffect(() => { load(); }, [load]);
   if (!s) return <Loading />;
   const bar = (v: number | null) => <div className="h-3 w-40 rounded bg-slate-200"><div className="h-3 rounded bg-indigo-500" style={{ width: `${v ?? 0}%` }} /></div>;
@@ -31,6 +31,12 @@ export function Insight({ api }: P) {
         </div>
         <H>과목별</H>
         <Card><table className="w-full text-left"><thead><tr className="text-slate-500"><th>과목</th><th>일정 완료</th><th>푼 문제</th><th>처음 정답률</th></tr></thead><tbody>{s.perSubject.map((p: Any) => <tr key={p.subject} className="border-t"><td className="py-2 font-semibold">{p.name}</td><td>{p.done}/{p.planned} {p.completion != null && `(${p.completion}%)`}</td><td>{p.answered}</td><td className="flex items-center gap-2 py-2">{p.accuracy != null ? <>{bar(p.accuracy)}{p.accuracy}%</> : "-"}</td></tr>)}</tbody></table><p className="mt-2 text-sm text-slate-500">영어는 성취도 통계에서 빼고 아래에 했는지만 보여요.</p></Card>
+        {kp?.total > 0 && <>
+          <H>과학 (KPSO 대비) <span className="text-base font-medium text-slate-400">처음 푼 답 {kp.total}개 기준</span></H>
+          <div className="mb-3 grid gap-3 md:grid-cols-3">{([["영역별", kp.area], ["문제 유형별", kp.type], ["사고 유형별 (서술형)", kp.think]] as [string, Any[]][]).map(([t, rows]) => (
+            <Card key={t}><p className="mb-2 font-bold">{t}</p>{rows.length ? rows.map((r: Any) => <div key={r.key} className="flex items-center gap-2 py-1"><span className="w-24 shrink-0 text-sm">{r.key}</span>{bar(r.rate)}<span className="text-sm text-slate-600">{r.rate}% ({r.ok}/{r.n})</span></div>) : <p className="text-sm text-slate-500">아직 없어요</p>}</Card>
+          ))}</div>
+        </>}
         <H>생활·영어</H>
         <Card>루틴 완료율 {s.routine.rate ?? "-"}% ({s.routine.done}/{s.routine.total}) · 영어 실행 {s.english.done}/{s.english.total}회 · 모은 코인 {s.xp}</Card>
         <H>기초연산</H>

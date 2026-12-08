@@ -58,6 +58,8 @@ for op in ["polish.list", "mystats"]:
 s, r = call("child", "reflection.get", {"period": "day"}); check("아이 reflection.get에 coach", s == 200 and "coach" in r.get("data", {}), str(r)[:200])
 for op in ["exec.stats", "polish.list"]:
     s, r = call("parent", op); check(f"부모 {op}", s == 200, str(r)[:200])
+s, r = call("parent", "kpso.stats"); check("부모 kpso.stats 영역·유형 칸", s == 200 and {"total", "area", "type", "think"} <= set(r.get("data", {}).keys()) or s == 403, f"{s} {str(r)[:120]}")
+s, r = call("child", "kpso.stats"); check("아이는 kpso.stats 못 봄", s == 403, s)
 s, r = call("parent", "exec.stats"); e = r.get("data", {})
 check("exec.stats 묶음(exec·learn·stages)", "weeks" in e and all(k in w for w in e["weeks"] for k in ("exec", "learn")), str(e)[:300])
 s, r = call("child", "exec.stats"); check("아이는 실행 통계 불가", s in (400, 403, 404), s)
