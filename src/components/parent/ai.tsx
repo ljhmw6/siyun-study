@@ -5,7 +5,7 @@ import { AiBox } from "./grading";
 
 type Any = any;
 type P = { api: (op: string, a?: Any) => Promise<Any>; say: (m: string) => void };
-const NAME: Record<string, string> = { photo_assist: "사진 채점 보조", essay_assist: "서술형 채점 보조", similar_gen: "유사 문제", weekly_report: "주간 보고서", monthly_report: "월간 보고서" };
+const NAME: Record<string, string> = { photo_assist: "사진 채점 보조", essay_assist: "서술형 채점 보조", similar_gen: "유사 문제", weekly_report: "주간 보고서", monthly_report: "월간 보고서", flag_reply: "이상한 문제 답장" };
 
 export function AiPanel({ api, say }: P) {
   const [reqs, setReqs] = useState<Any[]>([]);

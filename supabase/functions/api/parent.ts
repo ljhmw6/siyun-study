@@ -1,6 +1,6 @@
 // 부모 화면용 API. 모든 데이터 접근 가능(정답, 메모, 관찰 기록 포함)
 import { addDays, CAUSES, db, HttpError, mondayOf, must, PARENT_EVENTS, req, seoulToday, sha256 } from "./shared.ts";
-import { activeMinutes, afterGraded, applyRetryResult, awardXp, kstDate, markResolved, selfStartOk, startDelay, withImages, openWrong, setWrongStatus, createRemediation } from "./domain.ts";
+import { activeMinutes, afterGraded, applyRetryResult, awardXp, kstDate, markResolved, selfStartOk, startDelay, withImages, openWrong, setWrongStatus, createRemediation, ensureWrongReview } from "./domain.ts";
 import { applyProposal, evaluateProgress, generateSchedule } from "./progress.ts";
 import { ARITH_LEVELS } from "./arith.ts";
 
@@ -45,7 +45,7 @@ export const parent: Record<string, H> = {
     const [grading, proposals, flagged, wrong, claims, items, mood, aiReq] = await Promise.all([
       d().from("attempts").select("id", { count: "exact", head: true }).eq("status", "submitted"),
       d().from("progress_proposals").select("*").eq("status", "pending").order("created_at"),
-      d().from("questions").select("id,subject,prompt,flag_note").eq("flagged", true).limit(20),
+      d().from("question_flags").select("id,question_id,note,status,created_at,questions(id,subject,prompt,qtype,choices,data,question_keys(answer,explanation))").eq("status", "open").order("created_at").limit(20),
       d().from("wrong_items").select("status"),
       d().from("reward_claims").select("id,reward_id,cost,created_at").eq("status", "pending"),
       d().from("schedule_items").select("id,date,kind,subject,title,detail,status,started_at,completed_at,start_time,minutes,self_started,est_minutes,est_correct").eq("date", today).order("seq"),
@@ -69,7 +69,12 @@ export const parent: Record<string, H> = {
       const lastH = [...e].reverse().find((x) => x.kind === "help" || x.kind === "parent_help");
       return { ...i, ev: cnt, help: lastH?.kind === "help" ? { at: lastH.at, where: lastH.data?.where ?? null } : null };
     };
-    return { today, gradingQueue: grading.count ?? 0, proposals: proposals.data, flagged: flagged.data, wrongByStatus: wc, rewardClaims: claims.data, items: ((items.data ?? []) as any[]).map(withEv), mood: mood.data, aiRequests: aiReq.data ?? [], rewardSuggestions: sugg, coins, late: late.map(withEv) };
+    // 이상한 문제: AI 답장 제안(반려 제외)을 붙여 부모가 고쳐 보내게 한다
+    const flagRows = (flagged.data ?? []) as any[];
+    const fOut = flagRows.length ? must(await d().from("ai_outputs").select("target,output,edited_output,status").eq("feature", "flag_reply").neq("status", "rejected").order("created_at", { ascending: false })) as any[] : [];
+    const fReq = flagRows.length ? must(await d().from("ai_requests").select("target").eq("feature", "flag_reply").eq("status", "pending")) as any[] : [];
+    const flaggedOut = flagRows.map((f) => { const o = fOut.find((x) => x.target?.flag_id === f.id); const out = o ? (o.edited_output ?? o.output) : null; return { ...f, ai: out ? { summary: out.summary ?? null, feedback: out.feedback ?? null, fix: out.fix ?? null } : null, ai_pending: fReq.some((r) => r.target?.flag_id === f.id) }; });
+    return { today, gradingQueue: grading.count ?? 0, proposals: proposals.data, flagged: flaggedOut, wrongByStatus: wc, rewardClaims: claims.data, items: ((items.data ?? []) as any[]).map(withEv), mood: mood.data, aiRequests: aiReq.data ?? [], rewardSuggestions: sugg, coins, late: late.map(withEv) };
   },
 
   // ---------- 공통 편집 ----------
@@ -244,6 +249,7 @@ export const parent: Record<string, H> = {
       must(await d().from("attempts").update({ status: "graded", graded_at: now() }).eq("id", aa.attempt_id));
       await afterGraded(aa.attempt_id);
     }
+    if (!correct && wrongId) await ensureWrongReview();
     return { ok: true, wrong_item_id: wrongId };
   },
 
@@ -290,7 +296,8 @@ export const parent: Record<string, H> = {
     must(await d().from("attempts").update({ status: "graded", graded_at: now() }).eq("id", att.id));
     if (b.summary && (b.summary.total || b.summary.correct || b.summary.memo)) must(await d().from("grading_notes").insert({ attempt_id: att.id, note: `총 ${b.summary.total || "?"}문제 중 ${b.summary.correct || "?"}개 정답${b.summary.memo ? ` · ${b.summary.memo}` : ""}` }));
     await afterGraded(att.id);
-    return { wrong_items: created };
+    const review = created.length ? await ensureWrongReview() : null;
+    return { wrong_items: created, wrong_review: review };
   },
 
   // ---------- 오답 ----------
@@ -582,6 +589,28 @@ export const parent: Record<string, H> = {
   },
 
   // ---------- 보상 ----------
+  // 이상한 문제 답장 보내기(아이 오늘 화면에 보임) / 보내지 않고 닫기 / AI 답장 요청
+  async "flag.reply"(b) {
+    const f = must(await d().from("question_flags").select("id,question_id").eq("id", req(b.id, "id")).single()) as any;
+    const reply = String(req(b.reply, "reply")).trim().slice(0, 1000);
+    if (!reply) throw new HttpError(400, "보낼 말을 적어 주세요");
+    must(await d().from("question_flags").update({ status: "answered", reply, replied_at: now() }).eq("id", f.id));
+    await unflagIfClear(f.question_id);
+    return { ok: true };
+  },
+  async "flag.close"(b) {
+    const f = must(await d().from("question_flags").select("id,question_id").eq("id", req(b.id, "id")).single()) as any;
+    must(await d().from("question_flags").update({ status: "closed" }).eq("id", f.id));
+    await unflagIfClear(f.question_id);
+    return { ok: true };
+  },
+  async "flag.ai"(b) {
+    const id = req(b.id, "id");
+    const pend = must(await d().from("ai_requests").select("id,target").eq("feature", "flag_reply").eq("status", "pending")) as any[];
+    if (pend.some((x) => x.target?.flag_id === id)) return { duplicate: true };
+    return must(await d().from("ai_requests").insert({ feature: "flag_reply", target: { flag_id: id } }).select("id").single());
+  },
+
   async "reward.decide"(b) {
     must(await d().from("reward_claims").update({ status: req(b.status, "status"), decided_at: now() }).eq("id", req(b.id, "id")));
     return { ok: true };
@@ -622,3 +651,8 @@ export const parent: Record<string, H> = {
     return { start, end: addDays(start, 6) };
   },
 };
+
+async function unflagIfClear(questionId: string) {
+  const left = must(await db().from("question_flags").select("id").eq("question_id", questionId).eq("status", "open")) as any[];
+  if (!left.length) must(await db().from("questions").update({ flagged: false }).eq("id", questionId));
+}

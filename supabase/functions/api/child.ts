@@ -1,6 +1,6 @@
 // 아이 화면용 API. 정답·해설(조건부)·부모 메모·관찰 기록은 절대 내보내지 않는다.
 import { addDays, CAUSES, CHILD_EVENTS, db, HttpError, mondayOf, must, req, seoulToday, weekday, WRONG_OPEN } from "./shared.ts";
-import { activeMinutes, afterGraded, applyRetryResult, assertChildCanSee, autoGrade, awardXp, coinNote, openWrong, Q_PUBLIC, selfStartOk, setWrongStatus, withImages } from "./domain.ts";
+import { activeMinutes, afterGraded, applyRetryResult, assertChildCanSee, autoGrade, awardXp, closeWrongReviewIfClear, coinNote, ensureWrongReview, openWrong, Q_PUBLIC, selfStartOk, setWrongStatus, withImages } from "./domain.ts";
 import { makeSet } from "./arith.ts";
 import { applyStudyTimes } from "./progress.ts";
 
@@ -76,6 +76,7 @@ export const child: Record<string, H> = {
       polish: (must(await d().from("polish_items").select("id").eq("status", "open")) as any[]).length,
       picked, first_up: await firstUp(items0),
       xp: await xpTotal(),
+      flag_replies: await flagReplies(),
     };
   },
 
@@ -286,6 +287,7 @@ export const child: Record<string, H> = {
     if (allAuto) await afterGraded(att.id);
     await awardXp("assignment_submit", att.id);
     if (correctN) await awardXp("correct_first", att.id, seoulToday(), correctN * 2);
+    if (out.some((o) => o.correct === false)) await ensureWrongReview();
     const total = qs.filter((q) => q.data?.role !== "opener").length;
     return { attempt_id: att.id, results: out, correct: correctN, total };
   },
@@ -426,6 +428,7 @@ export const child: Record<string, H> = {
       if (b.photos?.length) await savePhotos(att.id, b.photos);
       must(await d().from("attempt_answers").insert({ attempt_id: att.id, question_id: qid, answer: b.answer ?? null, needs_review: true }));
       if (kind !== "review") await setWrongStatus(w.id, "retry_submitted", "child", "재도전 제출(부모 채점 대기)");
+      await closeWrongReviewIfClear();
       return { pending: true };
     }
     const key = must(await d().from("question_keys").select("answer,auto_gradable").eq("question_id", qid).maybeSingle()) as any;
@@ -434,6 +437,7 @@ export const child: Record<string, H> = {
     must(await d().from("attempt_answers").insert({ attempt_id: att.id, question_id: qid, answer: b.answer ?? null, auto_correct: g.correct, needs_review: g.needsReview, final_correct: g.needsReview ? null : g.correct, graded_by: g.needsReview ? null : "auto", graded_at: g.needsReview ? null : new Date().toISOString(), self_solved: b.self_solved ?? null }));
     if (g.needsReview) {
       if (kind !== "review") await setWrongStatus(w.id, "retry_submitted", "child", "재도전 제출(부모 채점 대기)");
+      await closeWrongReviewIfClear();
       return { pending: true };
     }
     if (kind === "remedial" && g.correct) {
@@ -441,10 +445,12 @@ export const child: Record<string, H> = {
       await setWrongStatus(w.id, "retry_waiting", "system", "보충 문제 정답 → 원래 문제 재도전");
       const rem = must(await d().from("remediations").select("id").eq("wrong_item_id", w.id).eq("status", "open")) as any[];
       for (const r of rem) must(await d().from("remediations").update({ status: "done", completed_at: new Date().toISOString() }).eq("id", r.id));
+      await closeWrongReviewIfClear();
       return { correct: true, next: "retry_original" };
     }
     if (kind === "remedial") return { correct: false };
     await applyRetryResult(w.id, !!g.correct, "system");
+    await closeWrongReviewIfClear();
     return { correct: g.correct };
   },
 
@@ -588,7 +594,20 @@ export const child: Record<string, H> = {
   },
 
   async "question.flag"(b) {
-    must(await d().from("questions").update({ flagged: true, flag_note: String(b.note ?? "아이가 이상하다고 표시").slice(0, 500) }).eq("id", req(b.question_id, "question_id")));
+    const qid = req(b.question_id, "question_id");
+    const note = String(b.note ?? "아이가 이상하다고 표시").slice(0, 500);
+    must(await d().from("questions").update({ flagged: true, flag_note: note }).eq("id", qid));
+    // 같은 문제에 열린 표시가 없을 때만 새로 남기고, AI 답장 요청을 쌓는다(부모 확인 뒤 아이에게 보임)
+    const open = must(await d().from("question_flags").select("id").eq("question_id", qid).eq("status", "open").limit(1)) as any[];
+    if (!open.length) {
+      const f = must(await d().from("question_flags").insert({ question_id: qid, note }).select("id").single()) as any;
+      const on = must(await d().from("ai_features").select("enabled").eq("code", "flag_reply").maybeSingle()) as any;
+      if (on?.enabled) must(await d().from("ai_requests").insert({ feature: "flag_reply", target: { flag_id: f.id } }));
+    }
+    return { ok: true };
+  },
+  async "flag.seen"(b) {
+    must(await d().from("question_flags").update({ seen_at: new Date().toISOString() }).eq("id", req(b.id, "id")).eq("status", "answered"));
     return { ok: true };
   },
 };
@@ -666,6 +685,14 @@ async function weeklyCoins(today: string) {
     const a = rate(addDays(mon, -7), addDays(mon, -1)), b = rate(mon, sun);
     if (a !== null && b !== null && b > a) await awardXp("better_week", ref, today);
   }
+}
+
+// 부모님이 보낸 "이상한 문제" 답장(아직 안 읽은 것)
+async function flagReplies() {
+  const fs = must(await d().from("question_flags").select("id,question_id,reply,replied_at").eq("status", "answered").is("seen_at", null).order("replied_at", { ascending: false }).limit(5)) as any[];
+  if (!fs.length) return [];
+  const qs = must(await d().from("questions").select("id,prompt,subject").in("id", fs.map((f) => f.question_id))) as any[];
+  return fs.map((f) => ({ id: f.id, reply: f.reply, subject: qs.find((q) => q.id === f.question_id)?.subject ?? null, prompt: qs.find((q) => q.id === f.question_id)?.prompt ?? null }));
 }
 
 // 새 단원 첫날인데 같은 과목의 보완·안 끝난 오답이 남아 있으면 그것부터 하자고 알려 준다

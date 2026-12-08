@@ -2,6 +2,7 @@
 import { GoalPace } from "../charts";
 import { useCallback, useEffect, useState } from "react";
 import { Btn, Card, Field, H, inputCls, Pill, Loading, overlayCls, sheetCls, Empty, Stat, PageTitle, fmtDate } from "../ui";
+import { answerText } from "./content";
 import { ITEM_STATUS, STATUS_LABEL, SUBJECT_ICON, SUBJECT_LABEL } from "@/lib/api";
 
 type Any = any;
@@ -34,7 +35,7 @@ export function Dashboard({ api, say, go }: P & { go: (t: string) => void }) {
       {d.coins?.goal?.target && <><H>누적 코인 <span className="text-base font-medium text-slate-400">{d.coins.goal.until.slice(5).replace("-", "/")}까지 {d.coins.goal.target.toLocaleString()}{d.coins.goal.label ? ` · ${d.coins.goal.label}` : ""}</span></H><Card className="mb-3"><p className="mb-2 text-2xl font-extrabold">🏆 {d.coins.earned.toLocaleString()} <span className="text-base font-medium text-slate-500">/ {d.coins.goal.target.toLocaleString()}</span></p><GoalPace earned={d.coins.earned} target={d.coins.goal.target} until={d.coins.goal.until} today={d.today} /></Card></>}
       {d.rewardSuggestions?.length > 0 && <><H>시윤이의 보상 제안 <span className="text-base font-medium text-slate-400">승인하면 보상 목록에 들어가요</span></H>{d.rewardSuggestions.map((g: Any) => <Suggestion key={g.id} g={g} api={api} say={say} reload={load} />)}</>}
       {d.rewardClaims.length > 0 && <><H>보상 신청</H>{d.rewardClaims.map((c: Any) => <Card key={c.id} className="mb-2 flex flex-wrap items-center gap-2"><span className="min-w-0 flex-1"><b>🎁 {rewardName(c.reward_id)}</b><span className="ml-2 text-sm text-slate-500">{c.cost} 코인 · {fmtDate(c.created_at.slice(0, 10))}</span></span><Btn onClick={async () => { await api("reward.decide", { id: c.id, status: "approved" }); load(); }}>승인</Btn><Btn kind="sub" onClick={async () => { await api("reward.decide", { id: c.id, status: "rejected" }); load(); }}>보류</Btn></Card>)}</>}
-      {d.flagged.length > 0 && <><H>시윤이가 이상하다고 표시한 문제</H>{d.flagged.map((q: Any) => <Card key={q.id} className="mb-2">{SUBJECT_LABEL[q.subject]} · {q.prompt?.slice(0, 60)} <span className="text-slate-500">{q.flag_note}</span></Card>)}</>}
+      {d.flagged.length > 0 && <><H>시윤이가 이상하다고 표시한 문제 <span className="text-base font-medium text-slate-400">답장을 보내면 시윤이 오늘 화면에 보여요</span></H>{d.flagged.map((f: Any) => <FlagCard key={f.id} f={f} api={api} say={say} reload={load} />)}</>}
       <H>오늘 일정 진행</H>
       {d.late?.length > 0 && <Card className="mb-2 bg-amber-50 p-4 ring-amber-100"><p className="mb-1 font-semibold text-amber-800">밀린 공부 {d.late.length}개 (시윤이 화면에 오늘 것과 함께 보여요{new Date(d.today + "T00:00:00").getDay() === 0 ? ", 오늘 끝내는 날" : ""})</p>{d.late.map((i: Any) => <p key={i.id} className="text-sm text-amber-900">{SUBJECT_ICON[i.subject ?? i.kind] ?? "📌"} {i.date.slice(5).replace("-", "/")} · {i.title}{i.status === "in_progress" ? " (하는 중)" : ""}</p>)}</Card>}
       {!d.items.length && <Empty icon="🗓️">오늘 일정이 없어요.</Empty>}
@@ -46,6 +47,30 @@ export function Dashboard({ api, say, go }: P & { go: (t: string) => void }) {
 
 // 오늘 일정 한 줄: 시윤이 행동 기록(멈춤·도움·자리 비움)과 부모 개입을 한 번에 남기는 버튼
 const INTERVENE: [string, string][] = [["prompt_start", "시작하라고 말함"], ["parent_help", "도움 줌"], ["parent_did", "대신 해 줌"]];
+// 이상한 문제: AI가 쓴 답장을 미리 채워 두고, 부모가 고쳐 보낸다
+function FlagCard({ f, api, say, reload }: P & { f: Any; reload: () => void }) {
+  const q = f.questions ?? f; // 서버 배포 전(예전 모양)에도 깨지지 않게
+  const k = Array.isArray(q.question_keys) ? q.question_keys[0] : q.question_keys;
+  const ch = (q.choices?.options ?? q.choices) as Any[] | null;
+  const [txt, setTxt] = useState<string | null>(null);
+  const val = txt ?? f.ai?.feedback ?? "";
+  return (
+    <Card className="mb-2">
+      <p className="font-semibold">{SUBJECT_LABEL[q.subject] ?? ""} · {q.prompt ?? "문제"}</p>
+      {ch?.length ? <p className="mt-1 text-sm text-slate-600">{ch.map((c, j) => `${"①②③④⑤⑥⑦⑧"[j] ?? j + 1} ${c}`).join("  ")}</p> : null}
+      {k && <p className="mt-1 text-sm font-semibold text-emerald-700">정답: {answerText(k.answer, ch)}</p>}
+      {k?.explanation && <p className="text-sm text-slate-600">풀이: {k.explanation}</p>}
+      <p className="mt-1 text-sm text-slate-500">{f.created_at ? `${fmtDate(f.created_at.slice(0, 10))} · ` : ""}{f.note ?? f.flag_note}</p>
+      {f.ai?.summary && <p className="mt-2 rounded-lg bg-indigo-50 p-2 text-sm">🤖 {f.ai.summary}{f.ai.fix ? <><br /><b>고칠 점:</b> {f.ai.fix}</> : null}</p>}
+      {!f.ai && <p className="mt-2 text-sm text-slate-500">{f.ai_pending ? "🤖 AI 답장 준비 중이에요(\"AI 요청 처리해줘\"라고 하면 만들어요)" : <Btn size="sm" kind="ghost" onClick={async () => { await api("flag.ai", { id: f.id }); say("AI 답장 요청을 올렸어요"); reload(); }}>🤖 AI 답장 요청</Btn>}</p>}
+      <p className="mt-2 text-sm font-semibold text-slate-600">시윤이에게 보낼 답장</p>
+      <textarea rows={3} className={inputCls + " mt-1"} value={val} onChange={(e) => setTxt(e.target.value)} placeholder="왜 이상해 보였는지, 어떻게 보면 되는지 적어 줘요" />
+      {txt === null && f.ai?.feedback && <p className="text-xs text-indigo-600">🤖 AI 제안으로 미리 채웠어요. 고치거나 지워도 돼요.</p>}
+      <div className="mt-2 flex flex-wrap gap-2"><Btn disabled={!val.trim() || !f.question_id} onClick={async () => { await api("flag.reply", { id: f.id, reply: val }); say("시윤이에게 보냈어요"); reload(); }}>보내기</Btn><Btn kind="ghost" onClick={async () => { await api("flag.close", { id: f.id }); say("보내지 않고 닫았어요"); reload(); }}>보내지 않고 닫기</Btn></div>
+    </Card>
+  );
+}
+
 function TodayItem({ i, api, say, reload }: P & { i: Any; reload: () => void }) {
   const t = (x: string) => new Date(x).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
   const ev = i.ev ?? {};

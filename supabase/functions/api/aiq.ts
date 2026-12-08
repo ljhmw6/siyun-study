@@ -4,7 +4,7 @@ import { addDays, db, HttpError, must, req } from "./shared.ts";
 type H = (b: any) => Promise<unknown>;
 const d = () => db();
 const now = () => new Date().toISOString();
-export const FEATURES = ["photo_assist", "essay_assist", "similar_gen", "weekly_report", "monthly_report"];
+export const FEATURES = ["photo_assist", "essay_assist", "similar_gen", "weekly_report", "monthly_report", "flag_reply"];
 
 async function signed(attemptIds: string[]) {
   if (!attemptIds.length) return [];
@@ -62,6 +62,11 @@ async function jobData(r: any) {
     const causes = must(await d().from("error_causes").select("by,cause,memo").eq("wrong_item_id", w.id));
     const first = w.first_answer_id ? must(await d().from("attempt_answers").select("answer,attempt_id").eq("id", w.first_answer_id).maybeSingle()) as any : null;
     return { wrong: w, question: q, unit, concept, causes, first_answer: first?.answer ?? null, photos: first ? await signed([first.attempt_id]) : [], count: t.n ?? 2 };
+  }
+  if (r.feature === "flag_reply") {
+    const f = must(await d().from("question_flags").select("*").eq("id", req(t.flag_id, "flag_id")).single()) as any;
+    const q = must(await d().from("questions").select("*, question_keys(*)").eq("id", f.question_id).single());
+    return { flag: f, question: q };
   }
   if (r.feature === "weekly_report") {
     const start = req(t.week_start, "week_start");
@@ -159,6 +164,7 @@ export const worker: Record<string, H> = {
   },
   // output 형식: photo_assist/essay_assist {items:[{attempt_answer_id?,question_id?,number?,suggest_correct,confidence,reason,feedback(시윤이에게 보내는 글, 반말),cause?}], causes?, summary}
   //   items[].feedback은 부모 채점 화면 '시윤이에게 보여줄 한마디' 칸에 미리 채워진다
+  // flag_reply {summary(부모용: 문제가 정말 이상한지), feedback(시윤이에게 보낼 답장, 반말), fix?(고칠 점)}
   // similar_gen {feedback(오답 피드백 칸에 미리 채움), questions:[{prompt,qtype,choices?,data?,difficulty,answer,explanation,intent,auto_gradable}]}
   // weekly_report {summary, learning_change, behavior_change, self_started[], unfinished[], needed_help[], wrong_patterns[], improved[], focus_next, mood_signals[], progress_check, suggestions[], coach:{first_steps:{subject:text}, questions[], focus}}
   // monthly_report: weekly_report와 같은 칸(coach 제외) + trend[{week, self_start, independent, accuracy, note}] (주별 추세, 숫자는 자료에서 계산), next_month[] (다음 달 집중할 것)
