@@ -34,7 +34,10 @@ export function Insight({ api }: P) {
   const from = s.from < START ? START : s.from;
   const daily: Any[] = (s.daily ?? []).filter((d: Any) => d.date >= START);
   const planned = daily.reduce((t, d) => t + d.planned, 0), done = daily.reduce((t, d) => t + d.done, 0);
-  const subs: Any[] = s.perSubject ?? [];
+  // 기초연산 답은 arith_sessions에 있다. 서버(api)가 아직 예전 버전이면 0으로 오므로 화면에서 채운다
+  const arDone: Any[] = (s.arith ?? []).filter((a: Any) => a.completed);
+  const arN = arDone.reduce((t, a) => t + (a.total ?? 0), 0), arOk = arDone.reduce((t, a) => t + (a.first_try_correct ?? 0), 0);
+  const subs: Any[] = (s.perSubject ?? []).map((p: Any) => (p.subject === "arith" && !p.answered && arN ? { ...p, answered: arN, ok: arOk, accuracy: pct(arOk, arN) } : p));
   const ansN = subs.reduce((t, p) => t + (p.answered ?? 0), 0), ansOk = subs.reduce((t, p) => t + (p.ok ?? (p.accuracy != null ? Math.round((p.accuracy * p.answered) / 100) : 0)), 0);
   return (
     <>
