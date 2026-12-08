@@ -32,10 +32,24 @@ async function rangeData(start: string, end: string) {
       d().from("item_events").select("schedule_item_id,kind,by,at,data").gte("at", start).lte("at", end + "T23:59:59").order("at"),
       d().from("action_plans").select("*").gte("created_at", start).lte("created_at", end + "T23:59:59"),
       // 풀이 분석(수학·과학 AI 판독, 반려된 판독 제외). 기준: docs/AI_처리지침.md
-      d().from("solve_analyses").select("subject,question_id,attempt_kind,solved_on,answer_correct,reasoning,a,ai_outputs(status)").gte("solved_on", start).lte("solved_on", end).order("solved_on"),
+      d().from("solve_analyses").select("subject,question_id,wrong_item_id,attempt_kind,solved_on,answer_correct,reasoning,a,ai_outputs(status)").gte("solved_on", start).lte("solved_on", end).order("solved_on"),
     ]);
     const solve = ((sa.data ?? []) as any[]).filter((x) => x.ai_outputs?.status !== "rejected").map(({ ai_outputs: _o, ...x }) => x);
     return { from: start, to: end, items: items.data, routine_logs: rl.data, english_logs: el.data, arith: ar.data, mood: mood.data, ef: ef.data, reflections: refl.data, checkins: checks.data, wrong_log: wl.data, progress_proposals: props.data, parent_daily_notes: notes.data, item_events: evs.data, action_plans: plans.data, solve_analyses: solve };
+}
+
+// 오답 다시 풀기 판독용: 그 오답의 첫 풀이·이전 재도전·피드백·첫 풀이 분석(같은 기준으로 비교하려고)
+async function wrongHistory(wid: string | null) {
+  if (!wid) return null;
+  const w = must(await d().from("wrong_items").select("id,question_id,status,first_answer_id,created_at").eq("id", wid).single()) as any;
+  const [tries, fb, log, sa] = await Promise.all([
+    d().from("attempts").select("id,kind,submitted_at,attempt_answers(final_correct)").eq("wrong_item_id", wid).order("created_at"),
+    d().from("feedbacks").select("body,created_at").eq("wrong_item_id", wid),
+    d().from("wrong_status_log").select("from_status,to_status,actor,note,at").eq("wrong_item_id", wid).order("at"),
+    d().from("solve_analyses").select("attempt_kind,solved_on,answer_correct,reasoning,a").or(`wrong_item_id.eq.${wid},attempt_answer_id.eq.${w.first_answer_id}`).order("created_at"),
+  ]);
+  const first = w.first_answer_id ? must(await d().from("attempt_answers").select("attempt_id").eq("id", w.first_answer_id).maybeSingle()) as any : null;
+  return { wrong: w, attempts: tries.data, feedbacks: fb.data, status_log: log.data, analyses: sa.data, first_photos: first ? await signed([first.attempt_id]) : [] };
 }
 
 // 요청 하나를 처리하는 데 필요한 자료 묶음
@@ -47,7 +61,7 @@ async function jobData(r: any) {
     const mat = a?.material_id ? must(await d().from("materials").select("title,series,grade,semester,answer_ref").eq("id", a.material_id).single()) : null;
     const answers = must(await d().from("attempt_answers").select("id,question_id,answer").eq("attempt_id", att.id)) as any[];
     const keys = answers.length ? must(await d().from("questions").select("id,prompt,page,number,question_keys(answer,explanation,rubric)").in("id", answers.map((x) => x.question_id))) : [];
-    return { attempt: att, assignment: a, material: mat, answers, questions: keys, photos: await signed([att.id]) };
+    return { attempt: att, assignment: a, material: mat, answers, questions: keys, photos: await signed([att.id]), history: await wrongHistory(att.wrong_item_id) };
   }
   if (r.feature === "essay_assist") {
     // 여러 답을 한 번에(attempt_answer_ids). 예전 요청은 attempt_answer_id 하나
@@ -55,7 +69,9 @@ async function jobData(r: any) {
     const aas = must(await d().from("attempt_answers").select("*").in("id", ids)) as any[];
     const qs = must(await d().from("questions").select("*, question_keys(*)").in("id", aas.map((x) => x.question_id))) as any[];
     const answers = aas.map((aa) => ({ answer: aa, question: qs.find((q) => q.id === aa.question_id) }));
-    return { answers, answer: answers[0]?.answer, question: answers[0]?.question, photos: await signed([...new Set(aas.map((x) => x.attempt_id))]) };
+    const atts = must(await d().from("attempts").select("wrong_item_id").in("id", [...new Set(aas.map((x) => x.attempt_id))])) as any[];
+    const wid = atts.find((x) => x.wrong_item_id)?.wrong_item_id ?? null;
+    return { answers, answer: answers[0]?.answer, question: answers[0]?.question, photos: await signed([...new Set(aas.map((x) => x.attempt_id))]), history: await wrongHistory(wid) };
   }
   if (r.feature === "similar_gen") {
     const w = must(await d().from("wrong_items").select("*").eq("id", req(t.wrong_id, "wrong_id")).single()) as any;

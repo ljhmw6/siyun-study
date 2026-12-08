@@ -7,6 +7,9 @@
 
 수학 사진 풀이와 과학 답(서술형·사진)을 판독할 때, 문항마다 `items[].analysis`를 채운다.
 오답이면 그 문항의 이전 기록(최초 풀이, `wrong_items`·`wrong_status_log`·`feedbacks`)도 함께 본다.
+**오답 다시 풀기(재도전·보충·복습)도 같은 기준으로 분석한다**(지향 12/9). 작업 자료의 `history`에 첫 풀이 분석·이전 재도전·부모 피드백·상태 기록이 오므로 그것과 비교해서
+`first_result`(첫 풀이 결과), `correction`(무엇을 어떻게 고쳤는지, 같은 실수 반복 여부), `retry_result`(이번 결과), `help_reliance`(피드백·개념 안내·해설을 본 뒤인지)를 채운다.
+재도전 판독이 저장되면 트리거가 첫 풀이 분석 줄에도 `retry_result`·`correction`을 이어 붙인다.
 `ai_outputs`에 넣는 순간 DB 트리거가 `solve_analyses`에 한 줄씩 옮기고, 주간·월간 보고서가 이 표를 읽는다.
 
 ### 평가 원칙
