@@ -39,8 +39,11 @@ export const parent: Record<string, H> = {
     // 진도 점검은 하루 한 번 자동으로(부모 화면을 열 때)
     const evd = must(await d().from("app_settings").select("value").eq("key", "progress_eval_date").maybeSingle()) as any;
     if (evd?.value !== today) {
-      must(await d().from("app_settings").upsert({ key: "progress_eval_date", value: today, updated_at: new Date().toISOString() }));
-      try { await evaluateProgress(); } catch (e) { console.error("evaluateProgress", e); }
+      // 화면이 거의 동시에 두 번 열려도 하루 점검은 한 번만: 날짜를 먼저 바꾼 쪽만 점검한다
+      const won = evd
+        ? must(await d().from("app_settings").update({ value: today, updated_at: new Date().toISOString() }).eq("key", "progress_eval_date").eq("value", JSON.stringify(evd.value)).select("key")) as any[]
+        : (await d().from("app_settings").insert({ key: "progress_eval_date", value: today }).select("key")).data ?? [];
+      if (won.length) { try { await evaluateProgress(); } catch (e) { console.error("evaluateProgress", e); } }
     }
     const [grading, proposals, flagged, wrong, claims, items, mood, aiReq] = await Promise.all([
       d().from("attempts").select("id", { count: "exact", head: true }).eq("status", "submitted"),
