@@ -488,10 +488,12 @@ export const parent: Record<string, H> = {
     return { total: ans.length, area, type, think };
   },
 
-  async "exec.stats"() {
-    const today = seoulToday();
+  // b.end(기준일, 기본 오늘)·b.n(주 수, 기본 4): 보고서가 같은 지표 정의를 그대로 쓰도록 기간을 받는다
+  async "exec.stats"(b = {}) {
+    const today = b.end && b.end < seoulToday() ? b.end : seoulToday();
     const mon0 = mondayOf(today);
-    const weeks = [3, 2, 1, 0].map((k) => addDays(mon0, -7 * k));
+    const nW = Math.min(Math.max(Number(b.n ?? 4), 1), 12);
+    const weeks = Array.from({ length: nW }, (_, i) => addDays(mon0, -7 * (nW - 1 - i)));
     const from = weeks[0];
     const items = must(await d().from("schedule_items").select("id,date,kind,subject,title,status,start_time,started_at,completed_at,self_started,est_correct,est_minutes,assignment_id,seq").gte("date", from).lte("date", today).in("kind", ["study", "arith"]).order("seq")) as any[];
     const stimes = must(await d().from("study_times").select("week_start,weekday").gte("week_start", from)) as any[];
@@ -552,6 +554,17 @@ export const parent: Record<string, H> = {
       const cd: Record<string, Record<string, number>> = {};
       for (const c of wc) { cd[c.by] ??= {}; cd[c.by][c.cause] = (cd[c.by][c.cause] ?? 0) + 1; }
       const rw = rl.filter((r) => r.date >= w && r.date <= end && r.parent_confirmed && r.confirm_kind);
+      // 수행 유형(끝낸 과제): A 스스로 시작해 끝까지 / B 늦게 시작했지만 혼자 끝냄 / C 시작하라는 말을 듣고 함 / D 부모가 직접 도움
+      const types: Record<string, any> = { A: 0, B: 0, C: 0, D: 0, by_subject: {} as Record<string, Record<string, number>> };
+      for (const i of done) {
+        const ks = ev(i).map((e) => e.kind);
+        const t = ks.includes("parent_help") || ks.includes("parent_did") ? "D" : ks.includes("prompt_start") ? "C" : selfStartOk(i) ? "A" : "B";
+        types[t]++;
+        const sj = i.subject ?? i.kind;
+        types.by_subject[sj] ??= { A: 0, B: 0, C: 0, D: 0 };
+        types.by_subject[sj][t]++;
+      }
+      const prompts = its.map((i) => ev(i).filter((e) => e.kind === "prompt_start").length).filter((x) => x > 0);
       // 5단계: 남은 공부가 2개 이상인 날 중 다음 할 일을 스스로 고른 날, 내가 정한 시각에 시작한 날
       const days = [...new Set(its.map((i) => i.date))];
       const multi = days.filter((dt) => its.filter((i) => i.date === dt).length >= 2);
@@ -568,6 +581,9 @@ export const parent: Record<string, H> = {
           interventions: inter,
           daily: { v: pct(dDone.length, dDays.length), n: dDays.length, done: dDone.length },
           routine_self: { v: pct(rw.filter((r) => r.confirm_kind === "self").length, rw.length), n: rw.length },
+          types, repeat_prompt_items: prompts.filter((x) => x >= 2).length,
+          help_asked: its.filter((i) => ev(i).some((e) => e.kind === "help")).length,
+          paused: paused.length,
         },
         stages: {
           s2: { v: pct(started.filter((i) => selfStartOk(i)).length, its.length), n: its.length },

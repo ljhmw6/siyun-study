@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Btn, Card, H, inputCls, Pill, Loading } from "../ui";
 import { POLISH_REASONS, SUBJECT_LABEL } from "@/lib/api";
+import { ReportV2 } from "./report";
 import { answerText } from "./content";
 
 type Any = any;
@@ -181,7 +182,7 @@ export function AiBox({ o, api, say, reload, compact }: P & { o: Any; reload: ()
     <div className="mt-3 rounded-xl border border-indigo-200 bg-indigo-50 p-3">
       <p className="font-semibold">🤖 AI 제안 <Pill tone={o.status === "approved" ? "green" : o.status === "rejected" ? "rose" : "amber"}>{{ pending: "확인 전", approved: "확인함", rejected: "반려" }[o.status as string]}</Pill></p>
       <p className="mb-1 text-sm text-slate-500">AI의 해석이에요. 최종 판단은 부모님이 해요.{compact && Array.isArray(full?.items) && full.items.length > 0 ? " 문제별 의견은 각 문제 아래에 있어요." : ""}</p>
-      <AiView out={out} />
+      {out?.v === 2 ? <><ReportV2 out={out} api={api} /><AiView out={{ thinking: out.thinking, coach: out.coach }} /></> : <AiView out={out} />}
       {o.status === "pending" && <div className="mt-2 flex gap-2"><Btn kind="sub" onClick={async () => { await api("ai.decide", { id: o.id, status: "approved" }); say("확인했어요"); reload(); }}>확인함</Btn><Btn kind="ghost" onClick={async () => { await api("ai.decide", { id: o.id, status: "rejected" }); reload(); }}>반려</Btn></div>}
     </div>
   );
@@ -200,6 +201,7 @@ function AiView({ out }: { out: Any }) {
             <p className="font-semibold">{it.label ?? (it.number ? `${it.number}번` : `문항 ${i + 1}`)} {it.suggest_correct === true ? <Pill tone="green">맞음 제안</Pill> : it.suggest_correct === false ? <Pill tone="rose">틀림 제안</Pill> : <Pill>판단 안 함</Pill>}{it.confidence && it.confidence !== "-" && <span className="ml-1 text-sm text-slate-500">확신 {it.confidence}</span>}</p>
             {it.answer !== undefined && <p className="text-sm text-slate-600">시윤이 답: {String(it.answer)}</p>}
             {it.reason && <p className="text-sm">{it.reason}</p>}
+            {it.analysis && <p className="text-sm text-slate-600">정답 {it.analysis.answer_correct === true ? "O" : it.analysis.answer_correct === false ? "X" : "-"} · 사고 과정 {it.analysis.reasoning ?? "-"}{it.analysis.error_type ? ` · ${it.analysis.error_type}` : ""}{it.analysis.verdict ? ` · ${it.analysis.verdict}` : ""}</p>}
             {it.feedback && <p className="mt-1 rounded bg-teal-50 p-1.5 text-sm text-teal-900">시윤이에게 해 줄 말: {it.feedback}</p>}
           </div>
         ))}</div>
@@ -218,6 +220,15 @@ function AiView({ out }: { out: Any }) {
       {Array.isArray(out.trend) && out.trend.length > 0 && <div className="mt-2 overflow-x-auto"><b>주별 추세</b>
         <table className="mt-1 w-full text-sm"><thead><tr className="text-left text-slate-500"><th className="pr-2">주</th><th className="pr-2">스스로 시작</th><th className="pr-2">개입 없이 끝냄</th><th className="pr-2">정답률</th><th>메모</th></tr></thead>
           <tbody>{out.trend.map((t: Any, i: number) => <tr key={i} className="border-t border-slate-100"><td className="pr-2">{t.week}</td><td className="pr-2">{t.self_start ?? "-"}</td><td className="pr-2">{t.independent ?? "-"}</td><td className="pr-2">{t.accuracy ?? "-"}</td><td>{t.note ?? ""}</td></tr>)}</tbody></table></div>}
+      {out.thinking && Object.entries(out.thinking as Record<string, Any>).map(([k, t]) => t && <div key={k} className="mt-2 rounded bg-white p-2 ring-1 ring-indigo-100"><b>{SUBJECT_LABEL[k] ?? k} 풀이 분석</b>
+        <p className="text-sm">정답률 {t.accuracy ?? "-"} · 사고 과정 타당 {t.reasoning_ok ?? "-"}</p>
+        {list("맞았지만 사고가 부족했던 문제", t.lucky_correct)}
+        {list("틀렸지만 사고는 맞았던 문제", t.sound_wrong)}
+        {list("오류 유형", t.error_types)}
+        {t.strategy && <p className="text-sm"><b>풀이 전략</b> {t.strategy}</p>}
+        {t.independence && <p className="text-sm"><b>독립 해결</b> {t.independence}</p>}
+        {t.retry && <p className="text-sm"><b>재도전</b> {t.retry}</p>}
+        {t.note && <p className="text-sm">{t.note}</p>}</div>)}
       {list("다음 달 집중할 것", out.next_month)}
       {out.coach && <div className="mt-2 rounded bg-white p-2 ring-1 ring-indigo-100"><b>확인하면 시윤이 화면에 반영돼요</b>
         {Object.entries(out.coach.first_steps ?? {}).map(([k, v]) => <p key={k} className="text-sm">· {SUBJECT_LABEL[k] ?? k} 첫 행동 → {String(v)}</p>)}
