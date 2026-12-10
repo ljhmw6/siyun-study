@@ -4,6 +4,7 @@ import { enablePush, pushState, refreshPush, type PushState } from "@/lib/push";
 import { call, CAUSE_PICK, CHILD_CAUSE, coinText, loadKey, NEXT_ACTIONS, POLISH_REASONS, shrinkPhoto, STATUS_LABEL, SUBJECT_ICON, SUBJECT_LABEL, SUBJECT_TONE, WHY_DIFF } from "@/lib/api";
 import { QInput, QView, SayWord } from "@/components/qinput";
 import { GrammarLesson } from "@/components/grammar/lesson";
+import { KVocabSession } from "@/components/kvocab/session";
 import { BottomNav, Btn, Card, Empty, Field, H, inputCls, Loading, overlayCls, Pill, Progress, sheetCls, Toast, useAsync, type Tab } from "@/components/ui";
 
 type Any = any;
@@ -313,13 +314,15 @@ function Checkin({ phase, item, api, onDone }: Any) {
 
 function Work({ item, api, onFinish, onClose, say }: Any) {
   const [a, setA] = useState<Any>(null);
-  useEffect(() => { if (item.assignment_id && item.subject !== "grammar") api("assignment.get", { id: item.assignment_id }).then(setA); }, [item, api]);
+  useEffect(() => { if (item.assignment_id && item.subject !== "grammar" && item.subject !== "kvocab") api("assignment.get", { id: item.assignment_id }).then(setA); }, [item, api]);
   // 과제가 있으면 제출한 뒤에만 '다 했어요'를 보여 준다
   // 영어 문법은 자기 화면이 진행 상태를 알려 준다(영작까지 내면 '다 했어')
   const grammar = item.subject === "grammar";
+  const kvocab = item.subject === "kvocab";
+  const own = grammar || kvocab; // 자기 화면이 진행 상태를 알려 주는 과목
   const [gDone, setGDone] = useState(false);
   const onGState = useCallback((s: { done: boolean }) => setGDone(s.done), []);
-  const submitted = grammar ? gDone : !item.assignment_id || (a?.attempts ?? []).some((t: Any) => t.status === "submitted" || t.status === "graded");
+  const submitted = own ? gDone : !item.assignment_id || (a?.attempts ?? []).some((t: Any) => t.status === "submitted" || t.status === "graded");
   // 수학(사진 제출)은 제출하면 바로 오늘 공부 완료(따로 '다 했어요' 없음)
   const mathMode = isPhotoWork(a?.assignment, a?.questions ?? []);
   const finishMath = async () => { const r = await api("item.complete", { id: item.id }); const c = coinText(r?.coins); if (c) say(c); onClose(); };
@@ -342,10 +345,11 @@ function Work({ item, api, onFinish, onClose, say }: Any) {
     <div>
       <div className="mb-4 flex items-center gap-3"><span className={`flex h-14 w-14 items-center justify-center rounded-2xl text-3xl ${(SUBJECT_TONE[item.subject] ?? { bg: "bg-slate-50" }).bg}`}>{SUBJECT_ICON[item.subject ?? item.kind] ?? "📌"}</span><div><h2 className="text-2xl font-extrabold">{item.title}</h2>{item.detail && <p className="text-lg text-slate-600">{item.detail}</p>}</div></div>
       {grammar && <GrammarLesson itemId={item.id} api={api} say={say} onState={onGState} />}
-      {!grammar && item.assignment_id && !a && <Loading />}
-      {!grammar && a && <Assignment a={a} api={api} say={say} onMathDone={finishMath} reloadA={() => api("assignment.get", { id: item.assignment_id }).then(setA)} />}
-      {!grammar && !item.assignment_id && <Card>공부할 교재와 범위는 위에 적혀 있어. 다 했으면 아래 버튼을 눌러.</Card>}
-      <div className="sticky bottom-20 mt-6 lg:bottom-4 flex items-center gap-2 rounded-3xl bg-white/90 p-2 shadow-lg ring-1 ring-slate-100 backdrop-blur">{mathMode ? <p className="flex-1 px-3 text-base text-slate-500">{submitted ? "제출 완료! 부모님이 채점할 거야" : "모든 문제 사진을 올리고 제출하면 끝!"}</p> : submitted ? <Btn size="lg" className="flex-1" onClick={onFinish}>다 했어 ✓</Btn> : <p className="flex-1 px-3 text-base text-slate-500">{grammar ? "영작까지 내면 '다 했어' 버튼이 나와" : a ? "제출하면 '다 했어' 버튼이 나와" : ""}</p>}<Btn kind="sub" size="lg" onClick={() => setHelpOpen(true)}>{helped ? "🙋 다시 부르기" : "🙋 도움"}</Btn><Btn kind="sub" size="lg" onClick={later}>잠깐 멈춤</Btn></div>
+      {kvocab && <KVocabSession itemId={item.id} api={api} say={say} onState={onGState} />}
+      {!own && item.assignment_id && !a && <Loading />}
+      {!own && a && <Assignment a={a} api={api} say={say} onMathDone={finishMath} reloadA={() => api("assignment.get", { id: item.assignment_id }).then(setA)} />}
+      {!own && !item.assignment_id && <Card>공부할 교재와 범위는 위에 적혀 있어. 다 했으면 아래 버튼을 눌러.</Card>}
+      <div className="sticky bottom-20 mt-6 lg:bottom-4 flex items-center gap-2 rounded-3xl bg-white/90 p-2 shadow-lg ring-1 ring-slate-100 backdrop-blur">{mathMode ? <p className="flex-1 px-3 text-base text-slate-500">{submitted ? "제출 완료! 부모님이 채점할 거야" : "모든 문제 사진을 올리고 제출하면 끝!"}</p> : submitted ? <Btn size="lg" className="flex-1" onClick={onFinish}>다 했어 ✓</Btn> : <p className="flex-1 px-3 text-base text-slate-500">{grammar ? "영작까지 내면 '다 했어' 버튼이 나와" : kvocab ? "마무리 퀴즈까지 풀면 '다 했어' 버튼이 나와" : a ? "제출하면 '다 했어' 버튼이 나와" : ""}</p>}<Btn kind="sub" size="lg" onClick={() => setHelpOpen(true)}>{helped ? "🙋 다시 부르기" : "🙋 도움"}</Btn><Btn kind="sub" size="lg" onClick={later}>잠깐 멈춤</Btn></div>
       {helpOpen && <div className="fixed inset-0 z-40 flex items-end justify-center bg-slate-900/40 p-3 backdrop-blur-sm sm:items-center" onClick={() => setHelpOpen(false)}>
         <div className="w-full max-w-lg rounded-3xl bg-white p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
           <h2 className="mb-1 text-2xl font-extrabold">🙋 어디서 막혔어?</h2>

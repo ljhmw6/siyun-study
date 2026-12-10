@@ -120,9 +120,9 @@ async function buildSchedule(from: string, to: string) {
       if (notStarted(s.code, date)) continue;
       // 끝나는 날이 정해진 과목(예: 예전 단어 영작은 12/13까지)
       if (st.config?.until && date > String(st.config.until)) continue;
-      // 영어 문법: 칸만 만들고, 시윤이가 열 때 '아직 안 끝난 첫 주제'를 붙인다(못 끝내면 다음 주제로 안 넘어감)
+      // 영어 문법·국어 어휘: 칸만 만들고, 시윤이가 열 때 '아직 안 끝난 첫 주제(파트)'를 붙인다(못 끝내면 다음으로 안 넘어감)
       if (st.config?.batch === "lesson") {
-        rows.push({ date, kind: "study", subject: s.code, title: s.name, detail: "오늘의 문법 주제 · 만화 · 개념 · 9문제 · 영작", minutes: st.minutes ?? null, seq: seq++, source: "rule" });
+        rows.push({ date, kind: "study", subject: s.code, title: s.name, detail: st.config?.detail ?? "오늘의 문법 주제 · 만화 · 개념 · 9문제 · 영작", minutes: st.minutes ?? null, seq: seq++, source: "rule" });
         continue;
       }
       used[s.code] ??= await usedQuestions(s.code);
