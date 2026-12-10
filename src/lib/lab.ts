@@ -132,3 +132,23 @@ export function coachActivity(a: Record<string, any>): Coach[] { // eslint-disab
   if (!out.length) out.push({ q: "숫자로 잴 수 있는 게 있었어? 있으면 표에 적거나 사진을 남겨 봐." });
   return out;
 }
+
+// ---------- 성장 관찰: 역량 10영역 × 4단계(부모가 근거 활동 기록과 함께 남김) ----------
+export const COMPETENCIES: [key: string, label: string, observe: string][] = [
+  ["initiative", "자발적 시작", "누가 말하기 전에 스스로 시작했나"],
+  ["questioning", "질문 만들기", "궁금한 것을 확인할 수 있는 질문으로 바꿨나"],
+  ["planning", "계획 세우기", "단계를 나누고 끝났다는 기준을 정했나"],
+  ["execution", "실행", "계획한 일을 실제로 손으로 해 봤나"],
+  ["persistence", "끝까지 하기", "막히거나 지루해도 다시 돌아와 이어 갔나"],
+  ["problem_solving", "문제 해결", "막힌 원인을 찾고 하나씩 바꿔 봤나"],
+  ["evidence", "근거 남기기", "사진·숫자·관찰로 근거를 남겼나"],
+  ["completion", "완성", "완료 기준까지 결과물을 만들었나"],
+  ["explanation", "설명하기", "한 일과 알게 된 것을 남에게 설명했나"],
+  ["reflection", "돌아보기", "예상과 실제의 차이를 스스로 짚었나"],
+];
+export const LEVELS: [key: string, label: string, desc: string, tone: string][] = [
+  ["not_yet", "아직", "아직 보이지 않음", "bg-slate-300"],
+  ["needs_help", "도움 받아", "어른이 이끌어 줘야 함", "bg-amber-400"],
+  ["partial", "일부 스스로", "일부는 혼자, 일부는 도움", "bg-sky-500"],
+  ["independent", "혼자서", "스스로 해냄", "bg-emerald-500"],
+];
