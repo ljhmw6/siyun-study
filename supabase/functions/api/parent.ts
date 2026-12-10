@@ -283,6 +283,7 @@ export const parent: Record<string, H> = {
       created.push(wid);
     }
     // 과제에 들어 있던 나머지 문제는 정답으로 기록(정답률·진도 판단에 쓰임)
+    let okFbCount = 0;
     if (a?.question_ids?.length && att.kind === "first") {
       const wrongQ = new Set((must(await d().from("attempt_answers").select("question_id").eq("attempt_id", att.id).eq("final_correct", false)) as any[]).map((x) => x.question_id));
       // 맞았지만 보완으로 고른 문제: 정답으로 세되 보완 목록에 넣고, 처음 정답 코인은 반(1)
@@ -292,6 +293,11 @@ export const parent: Record<string, H> = {
       if (okRows.length) {
         const ins = must(await d().from("attempt_answers").insert(okRows).select("id,question_id,needs_more,more_reasons")) as any[];
         for (const r of ins.filter((x) => x.needs_more)) must(await d().from("polish_items").upsert({ attempt_answer_id: r.id, question_id: r.question_id, subject: a.subject, reasons: r.more_reasons ?? [] }, { onConflict: "attempt_answer_id" }));
+        // 맞은 문제에 남긴 한마디: 시윤이 '맞은 문제에 온 한마디'(보완 문제는 보완 카드)에 보임
+        const okFb: { question_id: string; body: string }[] = Array.isArray(b.ok_feedback) ? b.ok_feedback : [];
+        const fbRows = okFb.map((f) => ({ r: ins.find((x) => x.question_id === f.question_id), body: String(f.body ?? "").trim().slice(0, 1000) })).filter((x) => x.r && x.body).map((x) => ({ attempt_answer_id: x.r.id, body: x.body, visible_to_child: true }));
+        if (fbRows.length) must(await d().from("feedbacks").insert(fbRows));
+        okFbCount = fbRows.length;
         const nMore = ins.filter((x) => x.needs_more).length;
         await awardXp("correct_first", att.id, seoulToday(), (okRows.length - nMore) * 2 + nMore); // 온라인 과제와 같은 기준(처음에 맞힌 문제당 2, 보완은 1)
       }
@@ -300,7 +306,7 @@ export const parent: Record<string, H> = {
     if (b.summary && (b.summary.total || b.summary.correct || b.summary.memo)) must(await d().from("grading_notes").insert({ attempt_id: att.id, note: `총 ${b.summary.total || "?"}문제 중 ${b.summary.correct || "?"}개 정답${b.summary.memo ? ` · ${b.summary.memo}` : ""}` }));
     await afterGraded(att.id);
     const review = created.length ? await ensureWrongReview() : null;
-    return { wrong_items: created, wrong_review: review };
+    return { wrong_items: created, wrong_review: review, ok_feedback: okFbCount };
   },
 
   // ---------- 오답 ----------

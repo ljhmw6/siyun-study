@@ -28,7 +28,7 @@ function Attempt({ a, photos, api, say, reload }: P & { a: Any; photos: Any[]; r
   const [sum, setSum] = useState({ total: "", correct: "", memo: "" });
   const [picked, setPicked] = useState<string[]>([]);
   const [more, setMore] = useState<Record<string, string[]>>({});
-  // 틀린 문제마다 시윤이에게 보낼 말(AI 한마디로 미리 채움). 채점 완료 때 오답 카드 피드백으로 보냄
+  // 문제마다 시윤이에게 보낼 말(AI 한마디로 미리 채움). 틀린 문제는 오답 카드, 맞은 문제는 '맞은 문제에 온 한마디'로 보냄
   const [qfb, setQfb] = useState<Record<string, string>>({});
   const aiPending = (a.ai ?? []).filter((o: Any) => o.status === "pending");
   const aiFor = (qid: string) => aiItemFor(a.ai ?? [], qid);
@@ -65,13 +65,13 @@ function Attempt({ a, photos, api, say, reload }: P & { a: Any; photos: Any[]; r
                       </div>
                       {qp.length > 0 && <div className="flex flex-wrap content-start gap-2">{qp.map((p, j) => p.url && <a key={j} href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt="풀이 사진" className="max-h-72 rounded-lg ring-1 ring-slate-300" /></a>)}</div>}
                     </div>
-                    <AiInline it={aiFor(qq.id)} hideFeedback={on} />
+                    <AiInline it={aiFor(qq.id)} hideFeedback />
                     <div className="mt-2 flex gap-2">
                       <button onClick={() => { setPicked(on ? picked.filter((x) => x !== qq.id) : [...picked, qq.id]); if (!on) { const m = { ...more }; delete m[qq.id]; setMore(m); } }} className={`flex-1 rounded-lg py-2 text-base font-bold ring-1 ${on ? "bg-rose-500 text-white ring-rose-500" : "bg-slate-50 text-slate-600 ring-slate-300"}`}>{on ? "❌ 틀림 (다시 누르면 취소)" : "틀렸으면 눌러요"}</button>
                       {!on && <button onClick={() => { const m = { ...more }; if (m[qq.id]) delete m[qq.id]; else m[qq.id] = []; setMore(m); }} className={`flex-1 rounded-lg py-2 text-base font-bold ring-1 ${more[qq.id] ? "bg-sky-500 text-white ring-sky-500" : "bg-slate-50 text-slate-600 ring-slate-300"}`}>{more[qq.id] ? "⭕ 맞았지만 보완 (취소)" : "맞았지만 보완"}</button>}
                     </div>
                     {more[qq.id] && <ReasonChips v={more[qq.id]} set={(v) => setMore({ ...more, [qq.id]: v })} />}
-                    {on && <div className="mt-2"><p className="text-sm font-semibold text-slate-600">시윤이에게 보낼 말 <span className="font-normal text-slate-500">(오답 카드에 보여요, 비우면 안 보내요)</span></p>
+                    {<div className="mt-2"><p className="text-sm font-semibold text-slate-600">시윤이에게 보낼 말 <span className="font-normal text-slate-500">({on ? "오답 카드에" : more[qq.id] ? "보완 카드에" : "맞은 문제에 온 한마디로"} 보여요, 비우면 안 보내요)</span></p>
                       <textarea rows={3} className={inputCls + " mt-1"} value={qfb[qq.id] ?? (aiFor(qq.id)?.feedback ?? "")} onChange={(e) => setQfb({ ...qfb, [qq.id]: e.target.value })} placeholder="시윤이에게 한마디(선택)" />
                       {qfb[qq.id] === undefined && aiFor(qq.id)?.feedback && <p className="text-xs text-indigo-600">🤖 AI 제안으로 미리 채웠어요. 고치거나 지워도 돼요.</p>}</div>}
                   </div>
@@ -85,13 +85,15 @@ function Attempt({ a, photos, api, say, reload }: P & { a: Any; photos: Any[]; r
           {wrong.map((w, i) => <div key={i} className="mb-2 flex gap-2"><input className={inputCls + " w-24"} placeholder="쪽" value={w.page} onChange={(e) => setWrong(wrong.map((x, j) => j === i ? { ...x, page: e.target.value } : x))} /><input className={inputCls + " w-28"} placeholder="번호" value={w.number} onChange={(e) => setWrong(wrong.map((x, j) => j === i ? { ...x, number: e.target.value } : x))} /><input className={inputCls} placeholder="메모(나만 봐요)" value={w.note} onChange={(e) => setWrong(wrong.map((x, j) => j === i ? { ...x, note: e.target.value } : x))} /><Btn kind="ghost" onClick={() => setWrong(wrong.filter((_, j) => j !== i))}>×</Btn></div>)}
           <Btn kind="sub" onClick={() => setWrong([...wrong, { page: "", number: "", note: "" }])}>＋ 틀린 문제 추가</Btn>
           <div className="mt-3 flex gap-2"><input className={inputCls + " w-28"} placeholder="총 문제 수" value={sum.total} onChange={(e) => setSum({ ...sum, total: e.target.value })} /><input className={inputCls + " w-28"} placeholder="맞은 수" value={sum.correct} onChange={(e) => setSum({ ...sum, correct: e.target.value })} /><input className={inputCls} placeholder="총평 메모" value={sum.memo} onChange={(e) => setSum({ ...sum, memo: e.target.value })} /></div>
-          <div className="mt-3"><Btn disabled={Object.values(more).some((v) => !v.length)} onClick={async () => { const r = await api("grading.paper", { attempt_id: a.id, subject: a.assignment?.subject, wrong: [...picked.map((id) => ({ question_id: id })), ...wrong.filter((w) => w.number).map((w) => ({ page: w.page ? Number(w.page) : undefined, number: w.number, note: w.note || undefined }))], more: Object.entries(more).map(([question_id, reasons]) => ({ question_id, reasons })), summary: sum });
+          <div className="mt-3"><Btn disabled={Object.values(more).some((v) => !v.length)} onClick={async () => { const r = await api("grading.paper", { attempt_id: a.id, subject: a.assignment?.subject, wrong: [...picked.map((id) => ({ question_id: id })), ...wrong.filter((w) => w.number).map((w) => ({ page: w.page ? Number(w.page) : undefined, number: w.number, note: w.note || undefined }))], more: Object.entries(more).map(([question_id, reasons]) => ({ question_id, reasons })), summary: sum,
+              ok_feedback: (a.assignment?.questions ?? []).filter((qq: Any) => !picked.includes(qq.id)).map((qq: Any) => ({ question_id: qq.id, body: (qfb[qq.id] ?? aiFor(qq.id)?.feedback ?? "").trim() })).filter((x: Any) => x.body) });
             // 표시한 틀린 문제(picked)가 앞에서부터 같은 순서로 오답이 됨 → 그 오답에 보낼 말 붙이기
             let sent = 0;
             for (let i = 0; i < picked.length && i < (r.wrong_items?.length ?? 0); i++) {
               const t = (qfb[picked[i]] ?? aiFor(picked[i])?.feedback ?? "").trim();
               if (t) { await api("wrong.feedback", { wrong_id: r.wrong_items[i], body: t }).catch(() => {}); sent++; }
             }
+            sent += r.ok_feedback ?? 0;
             say(`채점 완료, 오답 ${r.wrong_items.length}개를 시윤이에게 보여요${sent ? ` (한마디 ${sent}개 함께)` : ""}`); reload(); }}>채점 완료</Btn></div>
         </div>
       ) : (
