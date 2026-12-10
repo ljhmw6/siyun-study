@@ -206,7 +206,7 @@ export const child: Record<string, H> = {
   // 맞은 답에 온 한마디(서술형 등): 부모가 채점하며 남긴 의견을 시윤이가 볼 수 있게 최근 2주치만
   async "praise.list"() {
     const since = new Date(Date.now() - 14 * 86400000).toISOString();
-    const fbs = must(await d().from("feedbacks").select("attempt_answer_id,body,created_at").eq("visible_to_child", true).is("wrong_item_id", null).not("attempt_answer_id", "is", null).gte("created_at", since).order("created_at", { ascending: false }).limit(30)) as any[];
+    const fbs = must(await d().from("feedbacks").select("id,attempt_answer_id,body,created_at").eq("visible_to_child", true).is("wrong_item_id", null).is("seen_at", null).not("attempt_answer_id", "is", null).gte("created_at", since).order("created_at", { ascending: false }).limit(30)) as any[];
     if (!fbs.length) return [];
     const aas = must(await d().from("attempt_answers").select("id,question_id,final_correct").in("id", fbs.map((f) => f.attempt_answer_id)).eq("final_correct", true)) as any[];
     if (!aas.length) return [];
@@ -214,7 +214,12 @@ export const child: Record<string, H> = {
     const polSet = new Set(pol.map((x) => x.attempt_answer_id));
     const okAa = aas.filter((x) => !polSet.has(x.id));
     const qs = okAa.length ? await withImages(must(await d().from("questions").select(Q_PUBLIC).in("id", okAa.map((x) => x.question_id))) as any[]) : [];
-    return fbs.flatMap((f) => { const x = okAa.find((y) => y.id === f.attempt_answer_id); return x ? [{ id: f.attempt_answer_id + f.created_at, body: f.body, created_at: f.created_at, question: qs.find((q: any) => q.id === x.question_id) ?? null }] : []; });
+    return fbs.flatMap((f) => { const x = okAa.find((y) => y.id === f.attempt_answer_id); return x ? [{ id: f.id, body: f.body, created_at: f.created_at, question: qs.find((q: any) => q.id === x.question_id) ?? null }] : []; });
+  },
+  // 한마디 확인: 누르면 목록에서 빠짐(맞은 답 한마디만)
+  async "praise.seen"(b) {
+    must(await d().from("feedbacks").update({ seen_at: new Date().toISOString() }).eq("id", req(b.id, "id")).is("wrong_item_id", null).is("seen_at", null));
+    return { ok: true };
   },
   async "polish.submit"(b) {
     const text = String(req(b.text, "text")).trim().slice(0, 2000);
