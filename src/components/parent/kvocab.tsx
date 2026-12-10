@@ -24,7 +24,6 @@ export function KVocabAdmin({ api, say }: P) {
   const total = c.new + c.learning + c.review + c.mastered;
   return (
     <>
-      <h1 className="mb-1 text-2xl font-extrabold tracking-tight text-slate-900">국어 × 영어 어휘</h1>
       <p className="text-slate-500">화·금, 한 번에 8단어(어휘집 파트 1개). 워밍업 복습 → 카드 4개씩 두 묶음(묶음마다 미니 체크) → 마무리 퀴즈 8문제. 못 끝내면 다음 파트로 넘어가지 않아요.</p>
       <div className="mt-3 grid gap-3 sm:grid-cols-3">
         <Card className="p-4"><p className="text-sm text-slate-500">진행</p><p className="text-3xl font-extrabold text-amber-600">{o.done_parts}<span className="text-lg text-slate-400"> / 100 파트</span></p><Progress value={o.done_parts} max={100} /><p className="mt-1 text-xs text-slate-400">단어를 넣은 파트 {o.loaded_parts}개 (1~{o.max_part})</p></Card>
