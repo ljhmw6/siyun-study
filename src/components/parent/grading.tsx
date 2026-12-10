@@ -110,7 +110,7 @@ function Answer({ x, a, api, say, reload }: P & { x: Any; a: Any; reload: () => 
   const fb = fbEdit ?? aiFb;
   const k = x.question?.question_keys;
   const key = Array.isArray(k) ? k[0] : k;
-  async function g(correct: boolean, reasons?: string[]) { await api("grading.answer", { attempt_answer_id: x.id, correct, more_reasons: reasons, feedback: fb || undefined, note: note || undefined }); say(reasons ? "맞았지만 보완으로 기록, 시윤이가 보완해서 다시 내요" : correct ? "맞음으로 기록" : "틀림으로 기록, 시윤이에게 오답이 보여요"); reload(); }
+  async function g(correct: boolean, reasons?: string[]) { await api("grading.answer", { attempt_answer_id: x.id, correct, more_reasons: reasons, feedback: fb || undefined, note: note || undefined }); say(reasons ? "맞았지만 보완으로 기록, 시윤이가 보완해서 다시 내요" : correct ? (fb ? "맞음으로 기록, 한마디는 시윤이의 오답 탭에 보여요" : "맞음으로 기록") : "틀림으로 기록, 시윤이에게 오답이 보여요"); reload(); }
   return (
     <div className="rounded-xl bg-slate-50 p-3">
       <p className="font-semibold">{x.question?.prompt ?? `${x.question?.page ?? ""}쪽 ${x.question?.number ?? ""}번`}</p>

@@ -657,6 +657,7 @@ function Wrong({ api, say, reload }: Any) {
       <h1 className="text-3xl font-extrabold">🔁 틀린 문제 다시 보기</h1>
       <p className="mb-4 mt-1 text-slate-500">틀려도 괜찮아. 왜 틀렸는지 알고 고치면 실력이 쑥 커져.</p>
       <Polish api={api} say={say} />
+      <Praise api={api} />
       {!todo.length && !waiting.length && <Empty icon="🎉">지금 다시 볼 문제가 없어.</Empty>}
       <div className="grid items-start lg:grid-cols-2 lg:gap-x-4">{todo.map((w) => <WrongCard key={w.id} w={w} api={api} say={say} reload={() => { load(); reload(); }} />)}</div>
       {waiting.length > 0 && <><H>부모님이 확인하는 중</H>{waiting.map((w) => <Card key={w.id} className="mb-2">{w.question?.prompt ?? "문제"} <Pill tone="amber">확인 중</Pill></Card>)}</>}
@@ -1054,6 +1055,25 @@ function ReviewCard({ r, api, reload, say }: Any) {
       {act === "직접 쓰기" && <input className={inputCls + " mt-2"} value={own} onChange={(e) => setOwn(e.target.value)} placeholder="다음엔 이렇게 해 볼래" />}
       <div className="mt-3"><Btn disabled={!why || !next} onClick={async () => { await api("plan.save", { id: r.id, why_diff: why, next_action: next }); say("정했어. 다음 같은 과목 할 때 다시 보여 줄게"); reload(); }}>정했어</Btn></div>
     </Card>
+  );
+}
+
+// 맞은 답에 온 한마디: 서술형 등에서 맞았을 때 부모님·AI가 남긴 의견
+function Praise({ api }: Any) {
+  const [list, setList] = useState<Any[] | null>(null);
+  useEffect(() => { api("praise.list").then(setList).catch(() => setList([])); }, [api]);
+  if (!list?.length) return null;
+  return (
+    <>
+      <H>💬 맞은 문제에 온 한마디</H>
+      <div className="grid items-start lg:grid-cols-2 lg:gap-x-4">{list.map((p) => (
+        <Card key={p.id} className="mb-3">
+          <p className="mb-1 text-slate-500">⭕ 맞았어</p>
+          {p.question?.image_url ? <QImage url={p.question.image_url} /> : <p className="text-lg font-semibold">{p.question?.prompt ?? "문제"}</p>}
+          <p className="mt-2 rounded-lg bg-amber-50 p-2">💬 {p.body}</p>
+        </Card>
+      ))}</div>
+    </>
   );
 }
 
