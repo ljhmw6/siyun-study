@@ -1062,6 +1062,7 @@ function ReviewCard({ r, api, reload, say }: Any) {
 function Praise({ api }: Any) {
   const [list, setList] = useState<Any[] | null>(null);
   useEffect(() => { api("praise.list").then(setList).catch(() => setList([])); }, [api]);
+  const seen = async (id: string) => { setList((l) => (l ?? []).filter((x) => x.id !== id)); await api("praise.seen", { id }).catch(() => {}); };
   if (!list?.length) return null;
   return (
     <>
@@ -1071,6 +1072,7 @@ function Praise({ api }: Any) {
           <p className="mb-1 text-slate-500">⭕ 맞았어</p>
           {p.question?.image_url ? <QImage url={p.question.image_url} /> : <p className="text-lg font-semibold">{p.question?.prompt ?? "문제"}</p>}
           <p className="mt-2 rounded-lg bg-amber-50 p-2">💬 {p.body}</p>
+          <Btn size="sm" kind="sub" className="mt-2" onClick={() => seen(p.id)}>확인했어</Btn>
         </Card>
       ))}</div>
     </>
