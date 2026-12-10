@@ -1,6 +1,6 @@
 # 영어 문법 1~4번(1부 영어 문장의 기초) 학습 콘텐츠 초안: 개념·예문·확인 9문제·영작 2문장
 # 원본: D:\study\영어\초등_기초_영문법_1부_영어_문장의_기초_세부파트별_문제추가.docx (지향 제공)
-# 만화: D:\study\영어\01~04.png → public/grammar/01~04.webp
+# 만화(12/11 교체): D:\study\영어\학습만화 N_1.png(도입)·N_2.png(핵심) → public/grammar/NN_1.webp·NN_2.webp
 # 실행: python3 content/grammar_w1_2.py → supabase/migrations/20261211000032_grammar_1_4.sql
 # 그 뒤 주제는 2주치(4개)씩 이 파일 형식으로 이어서 만든다(grammar_w3_4.py …).
 import json
@@ -46,8 +46,8 @@ LESSONS = []
 LESSONS.append(dict(
  n=1, part=1, part_title="영어 문장의 기초", title="단어와 문장의 구성", src=f"{SRC1} · 1. 단어와 문장의 구성(1-1~1-4), 세부 확인 문제 1-1",
  objectives=["단어·구·문장이 어떻게 다른지 말할 수 있어", "완전한 문장에는 주어와 동사가 있다는 걸 알아", "문장을 대문자로 시작하고 문장부호로 끝낼 수 있어"],
- cartoon=[{"src": "/grammar/01.webp", "caption": "1. 단어와 문장의 구성"}],
- cartoon_note="단어(cat)가 모이면 문장(The cat sleeps.)이 돼. 문장은 보통 주어 + 동사 (+ 목적어) 순서로 만들어.\n\n🔎 **만화 바로잡기**: 2번 칸에서 The는 주어, cat은 동사, sleeps는 목적어로 표시돼 있는데 이건 잘못된 표시야. **The cat 전체가 주어**, **sleeps가 동사**이고, 이 문장에는 **목적어가 없어**. 오늘 개념 설명에서 정확하게 배워 보자!",
+ cartoon=[{"src": "/grammar/01_1.webp", "caption": "도입 만화"}, {"src": "/grammar/01_2.webp", "caption": "핵심 만화"}],
+ cartoon_note="단어(book) → 구(a big book) → 문장(I read a book.)! 단어나 구는 뜻은 있지만 **누가 무엇을 하는지**까지 말해야 완전한 문장이 돼.\nI read a book.에서 **I는 주어**, **read는 동사**, **a book은 목적어**야. 목적어 없이 Birds fly.처럼 주어 + 동사만으로도 문장이 될 수 있어.",
  sections=[
   sec("intro", "오늘 배울 내용", [
    t("영어 문장은 단어를 아무렇게나 모아 놓은 게 아니야. 단어가 **어떤 순서로**, **어떤 역할로** 놓였는지에 따라 뜻이 달라져."),
@@ -121,8 +121,8 @@ LESSONS.append(dict(
 LESSONS.append(dict(
  n=2, part=1, part_title="영어 문장의 기초", title="영어 문장의 기본 어순", src=f"{SRC1} · 2. 영어 문장의 기본 어순(2-1~2-6), 세부 확인 문제 1-2",
  objectives=["영어 문장의 기본 순서(주어 + 동사 + 목적어)를 알아", "목적어가 필요 없는 문장(주어 + 동사)도 있다는 걸 알아", "우리말을 영어 순서로 바꿔 말할 수 있어"],
- cartoon=[{"src": "/grammar/02.webp", "caption": "2. 영어 문장의 기본 어순"}],
- cartoon_note="영어 문장은 보통 **주어(S) + 동사(V) + 목적어(O)** 순서야. I like apples. / She plays the piano. / They have a dog.\n\n🔎 **만화 바로잡기**: 만화에는 \"She plays piano.\"라고 나와 있는데, 악기를 연주한다고 할 때는 보통 **the**를 붙여서 **She plays the piano.**라고 해.",
+ cartoon=[{"src": "/grammar/02_1.webp", "caption": "도입 만화"}, {"src": "/grammar/02_2.webp", "caption": "핵심 만화"}],
+ cartoon_note="The dog follows the boy.와 The boy follows the dog.는 단어는 같은데 뜻이 완전히 달라. 영어는 **순서**가 뜻을 정해!\n기본 순서는 **주어(S) + 동사(V) (+ 목적어(O))**. I like apples. / She reads books. / They have a dog. 그리고 I run.이나 The baby sleeps.처럼 목적어가 없는 문장도 있어.",
  sections=[
   sec("intro", "오늘 배울 내용", [
    t("**어순**은 문장 안에서 단어가 놓이는 **순서**야."),
@@ -193,8 +193,8 @@ LESSONS.append(dict(
 LESSONS.append(dict(
  n=3, part=1, part_title="영어 문장의 기초", title="주어와 동사 이해하기", src=f"{SRC1} · 3. 주어와 동사 이해하기(3-1~3-5), 세부 확인 문제 1-3",
  objectives=["문장에서 주어(누가/무엇이)를 찾을 수 있어", "동사가 행동뿐 아니라 상태도 나타낸다는 걸 알아", "주어가 여러 단어 덩어리일 수도 있다는 걸 알아"],
- cartoon=[{"src": "/grammar/03.webp", "caption": "3. 주어와 동사 이해하기"}],
- cartoon_note="주어는 **누가**, 동사는 **무엇을 해**! I run. / She sings. / They play soccer. / He is happy.\n\n💡 만화에서는 동사를 '무엇을 하는지'로 설명했는데, He is happy.의 **is**처럼 **상태**를 나타내는 동사도 있어. 오늘 설명에서 같이 알아보자!",
+ cartoon=[{"src": "/grammar/03_1.webp", "caption": "도입 만화"}, {"src": "/grammar/03_2.webp", "caption": "핵심 만화"}],
+ cartoon_note="주어는 **누가**, 동사는 **무엇을 해 / 어때**! The thief runs away.에서 **The thief 전체가 주어**, **runs가 동사**야. away는 '멀리'라는 뜻을 더해 주는 말이야.\nThe cat sleeps.도 The cat이 주어, sleeps가 동사. 💡 He is happy.의 **is**처럼 행동이 아니라 **상태**를 나타내는 동사도 있어.",
  sections=[
   sec("intro", "오늘 배울 내용", [
    t("영어 문장의 중심은 **주어**와 **동사**야. 문장을 읽거나 만들 때 이 둘을 가장 먼저 찾는 습관이 중요해."),
@@ -267,8 +267,8 @@ LESSONS.append(dict(
 LESSONS.append(dict(
  n=4, part=1, part_title="영어 문장의 기초", title="문장의 종류", src=f"{SRC1} · 4. 문장의 종류(4-1~4-7), 세부 확인 문제 1-4, 마무리 종합 연습",
  objectives=["평서문·의문문·부정문·명령문·감탄문이 무엇을 하려는 문장인지 알아", "문장 끝의 . ? ! 를 알맞게 쓸 수 있어", "간단한 문장을 다른 종류로 바꿔 볼 수 있어"],
- cartoon=[{"src": "/grammar/04.webp", "caption": "4. 문장의 종류"}],
- cartoon_note="평서문은 **사실**을, 의문문은 **질문**을, 부정문은 **아니라고**, 명령문은 **시키거나 부탁**을, 감탄문은 **놀람·기쁨**을 말해.\nI like books. / Do you like books? / I don't like books. / Read a book! / Wow! It's amazing!",
+ cartoon=[{"src": "/grammar/04_1.webp", "caption": "도입 만화"}, {"src": "/grammar/04_2.webp", "caption": "핵심 만화"}],
+ cartoon_note="평서문은 **사실·생각**을, 의문문은 **질문**을, 부정문은 **아니라고**, 명령문은 **시키거나 부탁**을, 감탄문은 **놀람·기쁨**을 말해.\nI like cats. / Do you like cats? / I don't like cats. / Be quiet! / What a cute cat!\n\n🔎 **만화 바로잡기**: 의문문 Do you like cats?의 뜻은 '**너는** 고양이를 좋아하니?'야(만화에는 '나는'이라고 잘못 써 있어). 그리고 Wow!는 놀람을 나타내는 말이지만 그 자체로는 문장이 아니야. 감탄문은 **What a cute cat!**, **How cute!**처럼 What이나 How로 만들어. 오늘 개념에서 자세히 배워 보자!",
  sections=[
   sec("intro", "오늘 배울 내용", [
    t("같은 내용이라도 **말하는 목적**에 따라 문장 모양과 끝에 쓰는 부호가 달라져."),
