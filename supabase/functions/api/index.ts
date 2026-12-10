@@ -3,6 +3,7 @@ import { db, HttpError, must, sha256 } from "./shared.ts";
 import { child } from "./child.ts";
 import { parent } from "./parent.ts";
 import { parentAi, worker } from "./aiq.ts";
+import { grammarChild, grammarParent } from "./grammar.ts";
 
 const ALLOWED_ORIGINS = (Deno.env.get("ALLOWED_ORIGINS") ?? "*").split(",").map((s) => s.trim());
 
@@ -17,8 +18,8 @@ function cors(origin: string | null) {
 }
 
 const ROUTES: Record<string, Record<string, (b: any) => Promise<unknown>>> = {
-  child,
-  parent: { ...parent, ...parentAi, "child.today": child.today },
+  child: { ...child, ...grammarChild },
+  parent: { ...parent, ...parentAi, ...grammarParent, "child.today": child.today },
   worker,
 };
 
