@@ -4,11 +4,11 @@
 
 insert into subjects(code,name,seq,mode,in_stats) values ('grammar','영어 문법',8,'online',true) on conflict (code) do nothing;
 
--- 영어는 12/14부터 국어·사회와 돌아가며 주 2회(요일은 지향 확정 전 수·토로 둠). 하루 1주제.
+-- 영어는 12/14부터 국어·사회와 돌아가며 주 2회(월·목, 지향 12/10 결정). 하루 1주제.
 -- config.batch 'lesson': 일정에는 칸만 만들고, 시윤이가 열 때 '아직 안 끝난 첫 주제'를 붙인다(못 끝내면 다음 주제로 안 넘어감)
 -- config.retry_in_place: 확인 문제를 틀리면 그 자리에서 한 번 더 풀고, 또 틀리면 정답·해설(12/6 원칙). false면 바로 정답·해설
 insert into subject_settings(subject,days,amount,minutes,active,config)
-values ('grammar','{3,6}','문법 1주제 (만화·개념·9문제·영작)',30,true,'{"batch":"lesson","retry_in_place":true}')
+values ('grammar','{1,4}','문법 1주제 (만화·개념·9문제·영작)',30,true,'{"batch":"lesson","retry_in_place":true}')
 on conflict (subject) do nothing;
 
 -- 기존 영작(단어 영작)은 12/13까지만. 12/14부터는 문법 수업 안의 영작으로 바뀐다
