@@ -25,7 +25,7 @@ export function GrammarAdmin({ api, say }: P) {
   const cur = ls.find((l) => l.status !== "done" && l.review_status === "approved");
   const answered = ls.flatMap((l) => l.quiz).filter((q: Any) => q.correct_first !== null);
   const rate = answered.length ? Math.round((answered.filter((q: Any) => q.correct_first).length / answered.length) * 100) : null;
-  const drafts = ls.filter((l) => l.review_status === "draft");
+  const drafts = ls.filter((l) => l.review_status === "draft" && l.quiz_count > 0);
   const sel = ls.find((l) => l.id === open);
   return (
     <>
@@ -40,14 +40,15 @@ export function GrammarAdmin({ api, say }: P) {
       <div className="mt-4"><Segmented items={[["progress", "주제별"], ["weak", "자주 틀리는 개념"], ["writing", "영작 기록"]]} active={view} onChange={setView} /></div>
 
       {view === "progress" && <div className="mt-3 grid gap-2">{ls.map((l) => (
-        <button key={l.id} onClick={() => setOpen(l.id)} className="flex min-h-14 items-center gap-2 rounded-2xl bg-white px-4 py-2 text-left ring-1 ring-slate-200 hover:bg-indigo-50">
-          <span className="w-10 shrink-0 font-bold text-slate-400">#{l.n}</span>
-          <span className="min-w-0 flex-1 truncate font-semibold">{l.title}</span>
-          {l.review_status !== "approved" && <Pill tone="amber">{l.review_status === "draft" ? "초안" : "제외"}</Pill>}
-          {l.needs_review && <Pill tone="rose" >복습 필요</Pill>}
-          {l.quiz_total ? <span className="text-sm font-semibold text-slate-600">{l.quiz_correct}/{l.quiz_total}</span> : null}
-          <Pill tone={ST[l.status]?.[1] ?? "slate"}>{ST[l.status]?.[0]}</Pill>
-          {l.date && <span className="hidden text-sm text-slate-400 sm:inline">{md(l.date)}</span>}
+        <button key={l.id} onClick={() => setOpen(l.id)} className="flex min-h-14 flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl bg-white px-4 py-2 text-left ring-1 ring-slate-200 hover:bg-indigo-50">
+          <span className="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:flex-1"><span className="w-9 shrink-0 font-bold text-slate-400">#{l.n}</span><span className="truncate font-semibold">{l.title}</span></span>
+          <span className="flex flex-wrap items-center gap-1.5 pl-11 sm:pl-0">
+            {l.quiz_count === 0 ? <Pill tone="slate">준비 전</Pill> : l.review_status !== "approved" && <Pill tone="amber">{l.review_status === "draft" ? "초안" : "제외"}</Pill>}
+            {l.needs_review && <Pill tone="rose">복습 필요</Pill>}
+            {l.quiz_total ? <span className="text-sm font-semibold text-slate-600">{l.quiz_correct}/{l.quiz_total}</span> : null}
+            {(l.quiz_count > 0 || l.status !== "not_started") && <Pill tone={ST[l.status]?.[1] ?? "slate"}>{ST[l.status]?.[0]}</Pill>}
+            {l.date && <span className="text-sm text-slate-400">{md(l.date)}</span>}
+          </span>
         </button>
       ))}{!ls.length && <Card className="text-slate-500">아직 넣은 주제가 없어요.</Card>}</div>}
 
@@ -70,6 +71,14 @@ export function GrammarAdmin({ api, say }: P) {
       {sel && <LessonDetail l={sel} api={api} say={say} onClose={() => setOpen(null)} reload={load} />}
     </>
   );
+}
+
+function fmtTry(q: Any, a: Any): string {
+  const ch: string[] = q.choices ?? [];
+  if (typeof a === "number") return ch[a] ?? `${a + 1}번`;
+  if (Array.isArray(a)) return a.map((x) => (typeof x === "number" ? ch[x] ?? x : x)).join(", ");
+  if (a && typeof a === "object") return Object.entries(a).map(([k, v]) => `${k}→${v}`).join(" / ");
+  return String(a ?? "");
 }
 
 function WritingRow({ w }: Any) {
@@ -100,7 +109,7 @@ function LessonDetail({ l, api, say, onClose, reload }: Any) {
             <div key={q.id} className="mb-1.5 flex items-start gap-2 rounded-xl bg-slate-50 p-2">
               <span className={`mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white ${q.correct_first === null ? "bg-slate-300" : q.correct_first ? "bg-emerald-500" : "bg-rose-400"}`}>{i + 1}</span>
               <div className="min-w-0 flex-1 text-sm"><p className="text-slate-700"><Rich text={q.prompt} /></p>
-                <p className="text-slate-500">{q.level ? `${LEVEL[q.level] ?? q.level} · ` : ""}{q.concept ?? ""}{q.tries.length ? ` · 낸 답: ${q.tries.map((t: Any) => `${typeof t.answer === "number" ? `${t.answer + 1}번` : t.answer}${t.correct ? "⭕" : "❌"}`).join(" → ")}` : ""}{q.wrong_status ? ` · 오답 ${q.wrong_status === "resolved" ? "해결" : "진행 중"}` : ""}</p></div>
+                <p className="text-slate-500">{q.level ? `${LEVEL[q.level] ?? q.level} · ` : ""}{q.concept ?? ""}{q.tries.length ? ` · 낸 답: ${q.tries.map((t: Any) => `${fmtTry(q, t.answer)}${t.correct ? "⭕" : "❌"}`).join(" → ")}` : ""}{q.wrong_status ? ` · 오답 ${q.wrong_status === "resolved" ? "해결" : "진행 중"}` : ""}</p></div>
             </div>
           ))}
           {l.writing.length > 0 && <><H>영작 (원문)</H>{l.writing.map((w: Any) => <WritingRow key={w.id} w={w} />)}<p className="text-sm text-slate-500">영작 채점·AI 의견 요청은 기존처럼 채점 탭에서 해요.</p></>}

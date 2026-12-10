@@ -72,7 +72,8 @@ function Cartoon({ lesson, onNext }: Any) {
       {pics.length === 0 ? <Card className="mb-3 text-center text-lg text-slate-500">🎨 이 주제 만화는 아직 준비 중이야. 바로 개념부터 보자!</Card> : (
         <Card className="mb-3">
           {bad[i] ? <p className="py-10 text-center text-lg text-slate-500">그림을 불러오지 못했어. 다음으로 넘어가도 돼.</p>
-            : <img src={pics[i].src} alt={`만화 ${i + 1}`} onError={() => setBad({ ...bad, [i]: true })} className="mx-auto max-h-[70vh] w-auto max-w-full rounded-2xl object-contain" />}
+            : <a href={pics[i].src} target="_blank" rel="noreferrer"><img src={pics[i].src} alt={`만화 ${i + 1}`} onError={() => setBad({ ...bad, [i]: true })} className="mx-auto max-h-[75vh] w-auto max-w-full rounded-2xl object-contain" /></a>}
+          {!bad[i] && <p className="mt-1 text-center text-sm text-slate-400">그림을 누르면 크게 볼 수 있어</p>}
           {pics[i].caption && <p className="mt-2 text-center text-lg text-slate-600">{pics[i].caption}</p>}
           {pics.length > 1 && <div className="mt-3 flex items-center justify-center gap-3">
             <Btn kind="sub" disabled={i === 0} onClick={() => setI(i - 1)}>◀ 앞</Btn>

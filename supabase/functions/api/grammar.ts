@@ -262,7 +262,7 @@ export const grammarParent: Record<string, H> = {
       const quiz = lq.filter((q) => q.subject === "grammar").map((q) => {
         const st = first?.quiz?.[q.id] ?? null;
         if (st && st.correct_first === false && q.data?.concept) { const c = (concepts[q.data.concept] ??= { n: 0, lessons: [] }); c.n++; if (!c.lessons.includes(l.lesson_number)) c.lessons.push(l.lesson_number); }
-        return { id: q.id, prompt: q.prompt, level: q.data?.level ?? null, concept: q.data?.concept ?? null, tries: st?.tries ?? [], correct_first: st?.correct_first ?? null, wrong_status: wrongs.find((w) => w.question_id === q.id)?.status ?? null };
+        return { id: q.id, prompt: q.prompt, choices: q.choices?.options ?? q.choices ?? null, level: q.data?.level ?? null, concept: q.data?.concept ?? null, tries: st?.tries ?? [], correct_first: st?.correct_first ?? null, wrong_status: wrongs.find((w) => w.question_id === q.id)?.status ?? null };
       });
       const writing = lq.filter((q) => q.subject === "writing").map((q) => {
         const a = first?.attempt_id ? aas.find((x) => x.attempt_id === first.attempt_id && x.question_id === q.id) : null;
