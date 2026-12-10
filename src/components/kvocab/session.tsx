@@ -140,7 +140,7 @@ function ChoiceRun({ qs, stage, sid, api, say, wordOf, setQ, onDone, doneLabel, 
       })}</div>
       <Card className="mb-3">
         <p className="mb-1 text-sm font-bold text-slate-400">{i + 1} / {qs.length} · {q.ask}</p>
-        <p className={`mb-4 font-bold leading-relaxed ${q.type === "blank" ? "text-xl" : "text-3xl"}`} lang={q.type === "en_ko" ? "en" : undefined}>{q.prompt}</p>
+        <p className={`mb-4 font-bold leading-relaxed ${q.type === "blank" ? "text-xl" : "text-3xl"}`} lang={q.type === "en_ko" ? "en" : undefined}>{q.prompt}{q.type === "en_ko" && <Speak word={q.prompt} />}</p>
         <div className="grid gap-2 sm:grid-cols-2">{q.options.map((o: string, k: number) => {
           const done = answered(q);
           const tone = done
@@ -164,10 +164,26 @@ function ChoiceRun({ qs, stage, sid, api, say, wordOf, setQ, onDone, doneLabel, 
   );
 }
 
+// 작은 발음 버튼(문제·결과 안의 영어 단어 옆)
+function Speak({ word }: { word: string }) {
+  const say = (e: { stopPropagation: () => void }) => {
+    e.stopPropagation();
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    const synth = window.speechSynthesis;
+    synth.cancel();
+    const u = new SpeechSynthesisUtterance(word);
+    u.lang = "en-US"; u.rate = 0.85;
+    const v = synth.getVoices().find((x) => x.lang?.toLowerCase().startsWith("en-us")) ?? synth.getVoices().find((x) => x.lang?.toLowerCase().startsWith("en"));
+    if (v) u.voice = v;
+    synth.speak(u);
+  };
+  return <button type="button" onClick={say} aria-label={`${word} 발음 듣기`} className="ml-1 inline-flex h-10 min-w-10 items-center justify-center rounded-xl bg-teal-100 px-2 align-middle text-lg text-teal-800 active:scale-95">🔊</button>;
+}
+
 function WordLine({ w }: Any) {
   return (
     <div className="mt-2 text-lg leading-relaxed">
-      <p><b>{w.korean_word}</b>{w.english_word && <> · <b className="text-sky-800" lang="en">{w.english_word}</b></>}</p>
+      <p><b>{w.korean_word}</b>{w.english_word && <> · <b className="text-sky-800" lang="en">{w.english_word}</b><Speak word={w.english_word} /></>}</p>
       <p className="text-slate-700">{w.meaning_ko}</p>
     </div>
   );
@@ -206,8 +222,8 @@ function Match({ q, sid, api, say, setQ, onDone }: Any) {
           })}</div>
         </div>
         {done && <div className={`mt-3 rounded-2xl p-4 ring-1 ${q.correct ? "bg-emerald-50 ring-emerald-200" : "bg-rose-50 ring-rose-200"}`}>
-          <p className="text-xl font-bold">{q.correct ? "⭕ 다 맞혔어!" : "❌ 틀린 짝이 있어. 정답은 이거야"}</p>
-          {!q.correct && q.left.map((l: Any, k: number) => <p key={k} className="text-lg">{l.text} = <b lang="en">{q.right[q.answer[k]]}</b></p>)}
+          <p className="text-xl font-bold">{q.correct ? "⭕ 다 맞혔어! 소리도 들어 봐" : "❌ 틀린 짝이 있어. 정답은 이거야"}</p>
+          {q.left.map((l: Any, k: number) => <p key={k} className="text-lg">{q.right_each?.[k] ? "⭕" : "❌"} {l.text} = <b lang="en">{q.right[q.answer[k]]}</b>{/[A-Za-z]/.test(q.right[q.answer[k]]) && <Speak word={q.right[q.answer[k]]} />}</p>)}
         </div>}
       </Card>
       {!done ? <Btn size="lg" className="w-full" disabled={!full} onClick={submit}>{full ? "확인하기" : "짝을 다 맞춰 봐"}</Btn>
