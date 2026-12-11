@@ -56,6 +56,7 @@ async function attachmentsFor(tx: Tx | typeof sql, kind: string, ids: string[]) 
   return await signAll(await tx`select id, owner_kind, owner_id, storage_path, link, mime, caption, author, created_at from lab.attachments where owner_kind = ${kind} and owner_id = any(${ids}::uuid[]) order by created_at`);
 }
 
+const COMPETENCIES = ["initiative", "questioning", "planning", "execution", "persistence", "problem_solving", "evidence", "completion", "explanation", "reflection"] as const;
 const ACTIVE = ["approval", "on_hold", "planning", "execution", "checkpoint", "finalization", "reflection"];
 const NEED_KEYS = ["purchase", "outside", "online", "personal_info", "danger"] as const;
 const CHECK_KEYS = ["topic", "safety", "cost", "materials", "outside", "online", "privacy"] as const;
@@ -453,6 +454,24 @@ const parent: Record<string, (tx: Tx, a: Any) => Promise<unknown>> = {
     }
     if (prev) await tx`update lab.ai_messages set status = 'visible' where id = ${prev.id}`;
     return { ok: true };
+  },
+  // ---------- 성장 관찰: 실행 지표(뷰에서 계산)와 역량 관찰(근거 활동 기록 필수) ----------
+  async growth(tx) {
+    const num = (r: Any) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, k !== "title" && typeof v === "string" && /^-?\d+$/.test(v) ? Number(v) : v]));
+    const metrics = (await tx`select * from lab.project_metrics order by coalesce(started_at, now()) desc`).map(num);
+    const assessments = await tx`select a.*, p.title as project_title from lab.assessments a join lab.projects p on p.id = a.project_id order by a.created_at desc`;
+    const activities = await tx`select a.id, a.project_id, a.activity_date, a.did, a.minutes, a.self_started, a.milestone_done, a.created_at, p.title as project_title
+      from lab.activities a join lab.projects p on p.id = a.project_id order by a.activity_date desc, a.created_at desc limit 500`;
+    const interventions = await tx`select id, project_id, activity_id, kind, note, created_at from lab.interventions order by created_at desc`;
+    return { metrics, assessments, activities, interventions };
+  },
+  async "assessment.add"(tx, a) {
+    const pid = uuid(a.project_id, "project_id");
+    const competency = oneOf(a.competency, COMPETENCIES, "역량");
+    const level = oneOf(a.level, ["not_yet", "needs_help", "partial", "independent"] as const, "단계");
+    const ev = Array.isArray(a.evidence) ? a.evidence.slice(0, 20).map((x: unknown) => uuid(x, "근거")) : [];
+    if (!ev.length) throw new HttpError(400, "근거 활동 기록을 하나 이상 골라 주세요");
+    return (await tx`insert into lab.assessments (project_id, competency, level, evidence, note) values (${pid}, ${competency}, ${level}, ${ev}::uuid[], ${str(a.note, 1000)}) returning id`)[0];
   },
   async "note.add"(tx, a) {
     const body = str(a.body, 2000); if (!body) throw new HttpError(400, "메모 내용을 적어 주세요");
