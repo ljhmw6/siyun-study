@@ -5,7 +5,7 @@ import { Crud, DaysChips } from "../crud";
 import { ITEM_STATUS, SUBJECT_ICON, SUBJECT_LABEL } from "@/lib/api";
 import { KVocabAdmin } from "./kvocab";
 import { SocialAdmin } from "./social";
-import { GrammarPlan } from "./grammar";
+import { GrammarAdmin, GrammarPlan } from "./grammar";
 
 type Any = any;
 type P = { api: (op: string, a?: Any) => Promise<Any>; say: (m: string) => void };
@@ -69,7 +69,7 @@ const SUBJ_COLOR: Record<string, string> = { math: "bg-indigo-500", science: "bg
 // 진도 계획에 보여 줄 과목. 예전 어휘(vocab)·영작(writing)·사회(social)는 12/13까지만 해서 국어 어휘(kvocab)·영어 문법(grammar)·사회 60회차(society)로 바꿔 보여 준다
 const PLAN_SUBJ = ["math", "science", "society", "kvocab", "grammar"];
 // 자기 관리 화면이 따로 있는 과목(진도 계획 자리에 그 화면을 보여 준다)
-const OWN_ADMIN = ["kvocab", "society"];
+const OWN_ADMIN = ["kvocab", "society", "grammar"];
 const kstToday = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 const addD = (d: string, n: number) => new Date(new Date(d + "T00:00:00Z").getTime() + n * 86400e3).toISOString().slice(0, 10);
 const dayDiff = (a: string, b: string) => Math.round((new Date(b + "T00:00:00Z").getTime() - new Date(a + "T00:00:00Z").getTime()) / 86400e3);
@@ -119,12 +119,12 @@ function Progress({ api, say }: P) {
     <>
       <Timeline plans={o.plans} today={today} />
       <div className="mb-3 mt-6 flex flex-wrap items-center gap-2">{PLAN_SUBJ.map((s) => <button key={s} onClick={() => setSub(s)} className={`min-h-10 rounded-full px-4 font-semibold ring-1 ${sub === s ? "bg-indigo-600 text-white ring-indigo-600" : "bg-white text-slate-600 ring-slate-200"}`}>{SUBJECT_ICON[s]} {SUBJECT_LABEL[s]}</button>)}
-        <span className="ml-auto" />{!OWN_ADMIN.includes(sub) && sub !== "grammar" && <Btn kind="soft" onClick={() => setMake(true)}>＋ 새 계획</Btn>}</div>
+        <span className="ml-auto" />{!OWN_ADMIN.includes(sub) && <Btn kind="soft" onClick={() => setMake(true)}>＋ 새 계획</Btn>}</div>
       {sub === "kvocab" && <KVocabAdmin api={api} say={say} />}
       {sub === "society" && <SocialAdmin api={api} say={say} />}
       {!OWN_ADMIN.includes(sub) && !plans.length && <Empty icon="🗺️">이 과목은 진도 계획이 없어요.</Empty>}
-      {sub === "grammar" && plans.map((p: Any) => <GrammarPlan key={p.id} api={api} plan={p} set={set} today={today} />)}
-      {!OWN_ADMIN.includes(sub) && sub !== "grammar" && plans.map((p: Any) => {
+      {sub === "grammar" && <GrammarAdmin api={api} say={say} top={plans.map((p: Any) => <GrammarPlan key={p.id} api={api} plan={p} set={set} today={today} />)} />}
+      {!OWN_ADMIN.includes(sub) && plans.map((p: Any) => {
         const qs = pool(p.unit_ids);
         const nDone = qs.filter((q: Any) => finished.has(q.id)).length;
         const left = qs.filter((q: Any) => !assigned.has(q.id)).length;
