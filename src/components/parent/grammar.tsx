@@ -140,3 +140,58 @@ function LessonDetail({ l, api, say, onClose, reload }: Any) {
     </div>
   );
 }
+
+// ---------- 일정·진도 탭: 영어 문법 진도 카드 (하루 1주제, 앞 주제를 끝내야 다음 주제) ----------
+const addDay = (d: string, n: number) => new Date(new Date(d + "T00:00:00Z").getTime() + n * 86400e3).toISOString().slice(0, 10);
+function studyDates(days: number[], from: string, count: number, until?: string) {
+  const out: string[] = [];
+  for (let d = from; out.length < count && (!until || d <= until); d = addDay(d, 1)) if (days.includes(new Date(d + "T00:00:00Z").getUTCDay())) out.push(d);
+  return out;
+}
+export function GrammarPlan({ api, plan, set, today }: { api: P["api"]; plan: Any; set: Any; today: string }) {
+  const [o, setO] = useState<Any>(null);
+  useEffect(() => { api("grammar.overview").then(setO).catch(() => setO({ lessons: [] })); }, [api]);
+  if (!o) return <Card className="mb-4"><Loading /></Card>;
+  const L: Any[] = o.lessons ?? [];
+  const total = L.length || 85;
+  const days: number[] = set?.days ?? [];
+  const dayName = days.map((x) => "일월화수목금토"[x]).join("·");
+  const done = L.filter((l) => l.status === "done").length;
+  const doing = L.find((l) => l.status !== "done" && l.status !== "not_started");
+  const passed = studyDates(days, plan.start_date, 999, addDay(today, -1)).length; // 어제까지 지난 공부 날
+  const live = today >= plan.start_date;
+  const gap = done - passed;
+  // 앞으로 공부하는 날(오늘 포함)에 남은 주제를 차례로 하나씩 놓아 본다
+  const rest = L.filter((l) => l.status !== "done");
+  const ahead = studyDates(days, live ? today : plan.start_date, rest.length);
+  const finish = ahead[ahead.length - 1];
+  // 준비: 승인된 주제(문제 포함)가 몇 번째 공부 날까지 이어지나
+  let ready = 0;
+  for (const l of rest) { if (l.review_status === "approved" && l.quiz_count > 0) ready++; else break; }
+  const coverUntil = ready > 0 ? ahead[ready - 1] : undefined;
+  const firstGap = ahead[ready];
+  const draft = rest.filter((l) => l.review_status !== "approved" && l.quiz_count > 0).length;
+  const short = !!firstGap && firstGap <= addDay(today, 14);
+  const next = rest.slice(0, 6);
+  return (
+    <Card className="mb-4">
+      <h3 className="truncate text-xl font-bold">{plan.label.replace(/\s*\(.*\)\s*$/, "")}</h3>
+      <p className="text-sm text-slate-500">{md(plan.start_date)}부터 · {dayName || "요일 미정"} · 하루 1주제 · 앞 주제를 끝내야 다음 주제</p>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <Pill tone={live ? "indigo" : "sky"}>{live ? "진행 중" : `D-${Math.round((new Date(plan.start_date).getTime() - new Date(today).getTime()) / 86400e3)}`}</Pill>
+        {live && passed > 0 && <Pill tone={gap >= 0 ? "green" : gap >= -1 ? "amber" : "rose"}>{gap >= 0 ? (gap === 0 ? "예정대로" : `${gap}주제 앞섬`) : `${-gap}주제 늦음`}</Pill>}
+      </div>
+      <div className="mt-3 grid gap-3 sm:grid-cols-3">
+        <div className="rounded-2xl bg-slate-50 p-3"><p className="text-sm text-slate-500">끝낸 주제</p><p className="text-2xl font-extrabold">{done} / {total}</p><p className="text-xs text-slate-400">{doing ? `지금 ${doing.n}번 ${ST[doing.status]?.[0] ?? ""}` : "영작까지 내면 끝"}</p></div>
+        <div className="rounded-2xl bg-slate-50 p-3"><p className="text-sm text-slate-500">오늘까지 예정</p><p className="text-2xl font-extrabold">{live ? passed : 0}</p><p className="text-xs text-slate-400">{live ? "지난 공부 날 기준" : "–"}</p></div>
+        <div className="rounded-2xl bg-slate-50 p-3"><p className="text-sm text-slate-500">이대로 가면 끝나는 날</p><p className="text-2xl font-extrabold">{finish ? `${finish.slice(0, 4) !== today.slice(0, 4) ? `${finish.slice(0, 4)}년 ` : ""}${md(finish)}` : "–"}</p><p className="text-xs text-slate-400">남은 {rest.length}주제 · 주 {days.length}회</p></div>
+      </div>
+      <div className="mt-4"><Progress value={done} max={total} /></div>
+      {firstGap && <p className={`mt-3 rounded-xl p-3 text-sm ${short ? "bg-amber-50 text-amber-800" : "bg-slate-50 text-slate-500"}`}>{short ? "⚠️ " : "📦 "}{coverUntil ? `승인된 주제는 ${md(coverUntil)}까지 분량이라` : "아직 승인된 주제가 없어서"} {md(firstGap)}부터 할 주제가 없어요.{draft ? ` 초안 ${draft}개는 '영어 문법' 탭에서 승인하면 바로 이어져요.` : " 2주씩 앞서 만들 예정이에요. (Claude에게 \"영어 문법 다음 주제 만들어줘\")"}</p>}
+      <details className="mt-3"><summary className="cursor-pointer text-sm font-semibold text-indigo-700">다음 주제 {next.length}개 보기</summary>
+        <ol className="mt-2 divide-y divide-slate-100">{next.map((l, k) => <li key={l.id} className="flex items-center gap-3 py-2"><span className="w-10 shrink-0 text-sm font-semibold text-slate-400">{ahead[k] ? md(ahead[k]) : ""}</span><span className="min-w-0 flex-1 font-semibold">{l.n}. {l.title}</span>{l.quiz_count === 0 ? <Pill tone="slate">준비 전</Pill> : l.review_status !== "approved" ? <Pill tone="amber">초안</Pill> : <Pill tone={ST[l.status]?.[1] ?? "slate"}>{ST[l.status]?.[0] ?? l.status}</Pill>}</li>)}</ol>
+        <p className="mt-2 text-xs text-slate-500">날짜는 시윤이가 공부하는 날마다 한 주제씩 끝낸다고 쳤을 때예요. 못 끝내면 다음 날로 밀려요.</p>
+      </details>
+    </Card>
+  );
+}
