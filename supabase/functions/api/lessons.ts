@@ -3,7 +3,8 @@
 // - 실제 결과는 각 과목 진행 기록의 퀴즈 점수(첫 시도 기준). 영작·서술형은 부모 채점이라 예상 비교에서 뺀다
 // - 국어 어휘는 attempts에 남지 않으므로(문제가 그때그때 만들어짐) vocab_sessions 마무리 퀴즈로 정답률을 센다
 // api 함수와 작은 insight 함수가 함께 쓴다(shared.ts만 의존)
-import { addDays, db, seoulToday } from "./shared.ts";
+import { addDays, db, HttpError, seoulToday } from "./shared.ts";
+import { activeMinutes } from "./domain.ts";
 
 const d = () => db();
 const NIL = "00000000-0000-0000-0000-000000000000";
@@ -106,5 +107,35 @@ export const insightOps: Record<string, (b: any) => Promise<unknown>> = {
     const from = [b.from ?? addDays(to, -27), "2026-12-07"].sort()[1];
     const r = await lessonReport(from, to);
     return { from, to, ...r, kvocab: { ...r.kvocab, stat: await kvocabStat(from, to) } };
+  },
+};
+
+// 채점 뒤 돌아보기(회차형 과목): 끝낸 회차의 예상(맞힐 개수·시간) vs 실제 퀴즈 점수·걸린 시간. 이미 돌아본 것은 뺀다
+export async function lessonReviewReady(today: string, onlyId?: string) {
+  const COLS = "id,date,kind,subject,title,status,assignment_id,started_at,completed_at,est_correct,est_minutes";
+  let q = d().from("schedule_items").select(COLS);
+  q = onlyId ? q.eq("id", onlyId) : q.eq("kind", "study").eq("status", "done").gte("date", addDays(today, -14)).in("subject", Object.keys(LESSON_Q)).order("date", { ascending: false });
+  const its = (ok(await q) as any[]).filter((i) => isLesson(i.subject));
+  if (!its.length) return [];
+  const done = onlyId ? [] : (ok(await d().from("action_plans").select("schedule_item_id").in("schedule_item_id", its.map((i) => i.id))) as any[]).map((p) => p.schedule_item_id);
+  const left = its.filter((i) => !done.includes(i.id));
+  if (!left.length) return [];
+  const res = await lessonResults(left);
+  const evs = ok(await d().from("item_events").select("schedule_item_id,kind,at").in("schedule_item_id", left.map((i) => i.id)).in("kind", ["pause", "resume"])) as any[];
+  return left.filter((i) => res.has(i.id)).map((i) => ({ id: i.id, date: i.date, subject: i.subject, title: i.title, est_correct: i.est_correct, correct: res.get(i.id)!.correct, total: res.get(i.id)!.total, est_minutes: i.est_minutes, minutes: activeMinutes(i, evs.filter((e) => e.schedule_item_id === i.id)) }));
+}
+
+// 아이 화면용(api 재배포 전에도 회차형 과목 돌아보기가 되게)
+export const insightChild: Record<string, (b: any) => Promise<unknown>> = {
+  async "insight.review"() {
+    return (await lessonReviewReady(seoulToday())).slice(0, 3);
+  },
+  async "insight.plan_save"(b) {
+    const r = (await lessonReviewReady(seoulToday(), String(b.id ?? "")))[0];
+    if (!r) throw new HttpError(400, "돌아볼 공부를 찾지 못했어");
+    const cut = (x: unknown) => (x == null || String(x).trim() === "" ? null : String(x).trim().slice(0, 200));
+    const up = await d().from("action_plans").upsert({ schedule_item_id: r.id, subject: r.subject, why_diff: cut(b.why_diff), next_action: cut(b.next_action), est_correct: r.est_correct ?? null, actual_correct: r.correct, total: r.total, est_minutes: r.est_minutes ?? null, actual_minutes: r.minutes ?? null }, { onConflict: "schedule_item_id" });
+    if (up.error) throw new HttpError(500, up.error.message);
+    return { ok: true };
   },
 };
