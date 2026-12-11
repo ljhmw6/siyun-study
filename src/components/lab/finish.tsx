@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Btn, Field, inputCls } from "@/components/ui";
 import { shrinkPhoto } from "@/lib/api";
-import { CRITERIA, fmtDay, REFLECT_QS, RESULT_KINDS } from "@/lib/lab";
+import { CRITERIA, fmtDay, localToday, REFLECT_QS, RESULT_KINDS } from "@/lib/lab";
 import { Panel, Scale, Title } from "./bits";
-import { toneOf } from "./views";
+import { daysSince, toneOf } from "./views";
 
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 type Api = (op: string, args?: Any) => Promise<Any>;
@@ -126,7 +126,7 @@ function Pair({ label, before, after, max, unit = "", note }: { label: string; b
 export function Compare({ d, r }: { d: Any; r: Any }) {
   const pr = submitted(d);
   const first = d.activities.length ? String(d.activities[d.activities.length - 1].activity_date).slice(0, 10) : null;
-  const days = r?.post_days ?? (first ? Math.max(1, Math.round((Date.now() - new Date(first).getTime()) / 86400_000) + 1) : null);
+  const days = r?.post_days ?? (first ? Math.max(1, daysSince(first, localToday()) + 1) : null);
   return (
     <div className="space-y-4">
       <Pair label="걸린 기간" before={pr.est_days ?? null} after={days} max={Math.max(pr.est_days ?? 0, days ?? 0, 1)} unit="일" note="실제 = 첫 기록부터 지금까지" />
