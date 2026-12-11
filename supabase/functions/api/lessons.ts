@@ -5,6 +5,7 @@
 // api 함수와 작은 insight 함수가 함께 쓴다(shared.ts만 의존)
 import { addDays, db, HttpError, seoulToday } from "./shared.ts";
 import { activeMinutes } from "./domain.ts";
+import { activeTime, TIME_EVENTS, timeChild, timeOps } from "./timing.ts";
 
 const d = () => db();
 const NIL = "00000000-0000-0000-0000-000000000000";
@@ -67,8 +68,20 @@ export async function lessonPred(from: string, to: string) {
 // 보고서용: 회차별 퀴즈 결과·그 자리 다시 풀기·국어 단어 상태
 export async function lessonReport(from: string, to: string) {
   const range = (q: any) => q.gte("completed_at", addDays(from, -1) + "T15:00:00Z").lte("completed_at", to + "T15:00:00Z");
+  // 걸린 시간: 공부 칸의 멈춤·자동 멈춤·화면 떠남을 빼고, 계획 시간의 3배를 넘으면 측정 이상(null)
+  const timeOf = async (rows: any[]) => {
+    const ids = [...new Set(rows.map((r) => r.schedule_item_id).filter(Boolean))] as string[];
+    const its = ids.length ? ok(await d().from("schedule_items").select("id,minutes").in("id", ids)) as any[] : [];
+    const evs = ids.length ? ok(await d().from("item_events").select("schedule_item_id,kind,at,data").in("schedule_item_id", ids).in("kind", TIME_EVENTS)) as any[] : [];
+    return (r: any) => {
+      if (!r.started_at || !r.completed_at) return { minutes: null, outlier: false };
+      const t = activeTime({ started_at: r.started_at, completed_at: r.completed_at, minutes: its.find((i) => i.id === r.schedule_item_id)?.minutes ?? 15 }, evs.filter((e) => e.schedule_item_id === r.schedule_item_id && r.schedule_item_id));
+      return t ? { minutes: t.outlier ? null : t.minutes, outlier: t.outlier } : { minutes: null, outlier: false };
+    };
+  };
   const one = async (table: string, lessonTable: string) => {
-    const ps = ok(await range(d().from(table).select("lesson_id,is_review,quiz,quiz_correct,quiz_total,started_at,completed_at").not("completed_at", "is", null))) as any[];
+    const ps = ok(await range(d().from(table).select("lesson_id,is_review,quiz,quiz_correct,quiz_total,started_at,completed_at,schedule_item_id").not("completed_at", "is", null))) as any[];
+    const tm = await timeOf(ps);
     const ls = ps.length ? ok(await d().from(lessonTable).select("id,lesson_number,title").in("id", ps.map((p) => p.lesson_id))) as any[] : [];
     return ps.map((p) => {
       const l = ls.find((x) => x.id === p.lesson_id);
@@ -78,11 +91,12 @@ export async function lessonReport(from: string, to: string) {
         lesson: l?.lesson_number ?? null, title: l?.title ?? null, review: p.is_review, date: kst(p.completed_at),
         quiz_correct: p.quiz_correct, quiz_total: p.quiz_total,
         retried_in_place: again.length, retry_ok: again.filter((t) => t.tries[1]?.correct).length, shown_answer: tries.filter((t) => t.shown_answer).length,
-        minutes: p.started_at ? Math.round((Date.parse(p.completed_at) - Date.parse(p.started_at)) / 60000) : null,
+        ...tm(p),
       };
     }).sort((a, b) => a.date.localeCompare(b.date));
   };
-  const ss = ok(await range(d().from("vocab_sessions").select("part_number,warmup_correct,warmup_total,final_correct,final_total,started_at,completed_at").eq("status", "done"))) as any[];
+  const ss = ok(await range(d().from("vocab_sessions").select("part_number,warmup_correct,warmup_total,final_correct,final_total,started_at,completed_at,schedule_item_id").eq("status", "done"))) as any[];
+  const ktm = await timeOf(ss);
   const wp = ok(await d().from("vocab_word_progress").select("word_id,status,wrong_count,correct_count")) as any[];
   const status: Record<string, number> = { new: 0, learning: 0, review: 0, mastered: 0 };
   for (const w of wp) status[w.status] = (status[w.status] ?? 0) + 1;
@@ -92,7 +106,7 @@ export async function lessonReport(from: string, to: string) {
     grammar: await one("grammar_progress", "grammar_lessons"),
     society: await one("social_progress", "social_lessons"),
     kvocab: {
-      sessions: ss.map((s) => ({ part: s.part_number, date: kst(s.completed_at), warmup: s.warmup_total ? `${s.warmup_correct}/${s.warmup_total}` : null, final: `${s.final_correct}/${s.final_total}`, minutes: Math.round((Date.parse(s.completed_at) - Date.parse(s.started_at)) / 60000) })).sort((a, b) => a.date.localeCompare(b.date)),
+      sessions: ss.map((s) => ({ part: s.part_number, date: kst(s.completed_at), warmup: s.warmup_total ? `${s.warmup_correct}/${s.warmup_total}` : null, final: `${s.final_correct}/${s.final_total}`, ...ktm(s) })).sort((a, b) => a.date.localeCompare(b.date)),
       word_status: status,
       often_wrong: often.map((w) => { const x = words.find((v) => v.id === w.word_id); return { word: x?.korean_word ?? null, english: x?.english_word ?? null, wrong: w.wrong_count, right: w.correct_count }; }),
     },
@@ -102,6 +116,7 @@ export async function lessonReport(from: string, to: string) {
 
 // 작은 insight 함수(부모·AI 처리)가 내보내는 동작. api를 다시 배포하기 전에도 관찰 탭·보고서가 이 자료를 쓸 수 있게
 export const insightOps: Record<string, (b: any) => Promise<unknown>> = {
+  ...timeOps,
   async "insight.lessons"(b = {}) {
     const to = b.to ?? seoulToday();
     const from = [b.from ?? addDays(to, -27), "2026-12-07"].sort()[1];
@@ -112,7 +127,7 @@ export const insightOps: Record<string, (b: any) => Promise<unknown>> = {
 
 // 채점 뒤 돌아보기(회차형 과목): 끝낸 회차의 예상(맞힐 개수·시간) vs 실제 퀴즈 점수·걸린 시간. 이미 돌아본 것은 뺀다
 export async function lessonReviewReady(today: string, onlyId?: string) {
-  const COLS = "id,date,kind,subject,title,status,assignment_id,started_at,completed_at,est_correct,est_minutes";
+  const COLS = "id,date,kind,subject,title,status,assignment_id,started_at,completed_at,est_correct,est_minutes,minutes";
   let q = d().from("schedule_items").select(COLS);
   q = onlyId ? q.eq("id", onlyId) : q.eq("kind", "study").eq("status", "done").gte("date", addDays(today, -14)).in("subject", Object.keys(LESSON_Q)).order("date", { ascending: false });
   const its = (ok(await q) as any[]).filter((i) => isLesson(i.subject));
@@ -121,12 +136,13 @@ export async function lessonReviewReady(today: string, onlyId?: string) {
   const left = its.filter((i) => !done.includes(i.id));
   if (!left.length) return [];
   const res = await lessonResults(left);
-  const evs = ok(await d().from("item_events").select("schedule_item_id,kind,at").in("schedule_item_id", left.map((i) => i.id)).in("kind", ["pause", "resume"])) as any[];
+  const evs = ok(await d().from("item_events").select("schedule_item_id,kind,at,data").in("schedule_item_id", left.map((i) => i.id)).in("kind", TIME_EVENTS)) as any[];
   return left.filter((i) => res.has(i.id)).map((i) => ({ id: i.id, date: i.date, subject: i.subject, title: i.title, est_correct: i.est_correct, correct: res.get(i.id)!.correct, total: res.get(i.id)!.total, est_minutes: i.est_minutes, minutes: activeMinutes(i, evs.filter((e) => e.schedule_item_id === i.id)) }));
 }
 
 // 아이 화면용(api 재배포 전에도 회차형 과목 돌아보기가 되게)
 export const insightChild: Record<string, (b: any) => Promise<unknown>> = {
+  ...timeChild,
   async "insight.review"() {
     return (await lessonReviewReady(seoulToday())).slice(0, 3);
   },

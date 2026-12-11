@@ -510,7 +510,7 @@ export const parent: Record<string, H> = {
     const nW = Math.min(Math.max(Number(b.n ?? 4), 1), 12);
     const weeks = Array.from({ length: nW }, (_, i) => addDays(mon0, -7 * (nW - 1 - i)));
     const from = weeks[0];
-    const items = must(await d().from("schedule_items").select("id,date,kind,subject,title,status,start_time,started_at,completed_at,self_started,est_correct,est_minutes,assignment_id,seq").gte("date", from).lte("date", today).in("kind", ["study", "arith"]).order("seq")) as any[];
+    const items = must(await d().from("schedule_items").select("id,date,kind,subject,title,status,start_time,started_at,completed_at,self_started,est_correct,est_minutes,minutes,assignment_id,seq").gte("date", from).lte("date", today).in("kind", ["study", "arith"]).order("seq")) as any[];
     const stimes = must(await d().from("study_times").select("week_start,weekday").gte("week_start", from)) as any[];
     const ids = items.map((i) => i.id);
     const evs = ids.length ? must(await d().from("item_events").select("schedule_item_id,kind,by,data,at").in("schedule_item_id", ids)) as any[] : [];

@@ -58,7 +58,7 @@ export default function Child() {
 
   useEffect(() => { setKey(loadKey("c")); }, []);
   useEffect(() => { if (key) refreshPush(key).catch(() => {}); }, [key]);
-  const api = useCallback((op: string, args: Any = {}): Promise<Any> => call<Any>(key!, op, args), [key]);
+  const api = useCallback((op: string, args: Any = {}, opts: Any = {}): Promise<Any> => call<Any>(key!, op, args, opts), [key]);
   // 회차형 과목(영어 문법·사회·국어 어휘) 돌아보기는 작은 insight 함수에서 받아 합친다(예상은 확인·마무리 퀴즈 기준)
   const reload = useCallback(async () => { if (key) { const [t, lr] = await Promise.all([run(() => api("today")), api("insight.review").catch(() => null)]); if (t) setToday(lr ? { ...t, review: [...(t.review ?? []).filter((r: Any) => !(r.subject in LESSON_Q)), ...lr].slice(0, 3) } : t); } }, [key, api]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { reload(); }, [reload]);
@@ -323,6 +323,50 @@ function Checkin({ phase, item, api, onDone }: Any) {
   );
 }
 
+// 공부 시계: 이 화면이 열려 있고 시윤이가 실제로 하고 있을 때만 시간이 흐르게 한다(지향 12/12)
+// - 열면 이 과목 시계 켜기(하는 중인 다른 과목은 서버가 자동 멈춤) · 닫거나 다른 탭으로 가면 자동 멈춤
+// - 화면이 꺼지거나 다른 앱으로 가면 자동 멈춤, 돌아오면 다시 켜기
+// - 오래 손을 안 대면(수학 15분·그 외 5분) "아직 하는 중이야?"라고 묻고, 2분 동안 대답이 없으면 마지막으로 만진 때부터 멈춘 걸로 친다
+const IDLE_MIN: Record<string, number> = { math: 15 };
+function useStudyClock(api: Any, item: Any, onRest: () => void) {
+  const [ask, setAsk] = useState<null | "ask" | "paused">(null);
+  const last = useRef(0);
+  const askedAt = useRef(0);
+  const askRef = useRef<typeof ask>(null);
+  const set = useCallback((v: typeof ask) => { askRef.current = v; setAsk(v); }, []);
+  const track = useCallback((on: boolean, extra: Any = {}) => api("insight.track", { id: item.id, on, ...extra }, { keepalive: !on }).catch(() => {}), [api, item.id]);
+  useEffect(() => {
+    last.current = Date.now();
+    track(true);
+    const touch = () => { last.current = Date.now(); };
+    const evs = ["pointerdown", "keydown", "input", "scroll", "touchstart", "wheel"];
+    evs.forEach((e) => document.addEventListener(e, touch, { capture: true, passive: true }));
+    const onVis = () => {
+      if (document.visibilityState === "hidden") track(false, { why: "hidden" });
+      else { last.current = Date.now(); if (askRef.current !== "paused") track(true); }
+    };
+    document.addEventListener("visibilitychange", onVis);
+    const idleMs = (IDLE_MIN[item.subject] ?? 5) * 60000;
+    const tick = setInterval(() => {
+      if (document.visibilityState === "hidden") return;
+      const now = Date.now();
+      if (!askRef.current && now - last.current > idleMs) { askedAt.current = now; set("ask"); }
+      else if (askRef.current === "ask" && now - askedAt.current > 2 * 60000) { track(false, { why: "idle", since: new Date(last.current).toISOString() }); set("paused"); }
+    }, 20000);
+    return () => { clearInterval(tick); evs.forEach((e) => document.removeEventListener(e, touch, { capture: true })); document.removeEventListener("visibilitychange", onVis); track(false, { why: "leave" }); };
+  }, [track, item.subject, set]);
+  const goOn = () => { if (askRef.current === "paused") track(true); last.current = Date.now(); set(null); };
+  const ui = ask && (
+    <div className={overlayCls}><div className={sheetCls + " max-w-md text-center"}>
+      <p className="text-5xl">{ask === "ask" ? "👀" : "⏸"}</p>
+      <p className="mt-2 text-2xl font-extrabold">{ask === "ask" ? "아직 하는 중이야?" : "시간을 잠깐 멈춰 뒀어"}</p>
+      <p className="mt-1 text-lg text-slate-600">{ask === "ask" ? "한동안 화면을 안 만져서 물어봐. 노트에 푸는 중이면 '하는 중'을 눌러 줘" : "오래 손을 안 대서 공부 시간이 안 흐르게 해 뒀어. 다시 할 때 눌러 줘"}</p>
+      <div className="mt-4 flex justify-center gap-2"><Btn size="lg" onClick={goOn}>{ask === "ask" ? "응, 하는 중이야" : "다시 할래 ▶"}</Btn>{ask === "ask" && <Btn kind="sub" size="lg" onClick={() => { set(null); onRest(); }}>잠깐 쉴래</Btn>}</div>
+    </div></div>
+  );
+  return ui;
+}
+
 function Work({ item, api, onFinish, onClose, say }: Any) {
   const [a, setA] = useState<Any>(null);
   useEffect(() => { if (item.assignment_id && item.subject !== "grammar" && item.subject !== "kvocab" && item.subject !== "society") api("assignment.get", { id: item.assignment_id }).then(setA); }, [item, api]);
@@ -353,12 +397,14 @@ function Work({ item, api, onFinish, onClose, say }: Any) {
     return () => document.removeEventListener("visibilitychange", onVis);
   }, [api, item.id]);
   const later = async () => { await api("item.event", { id: item.id, kind: "pause" }).catch(() => {}); onClose(); };
+  const clock = useStudyClock(api, item, later);
   const askHelp = async (where: string) => { setHelpOpen(false); await api("item.event", { id: item.id, kind: "help", data: { where } }).catch(() => {}); setHelped(true); say("부모님께 알렸어. 기다리는 동안 할 수 있는 문제부터 해 보자"); };
   return (
     <ItemCtx.Provider value={{ id: item.id, plan: item.last_plan ?? null, say }}>
     <div>
       <div className="mb-4 flex items-center gap-3"><span className={`flex h-14 w-14 items-center justify-center rounded-2xl text-3xl ${(SUBJECT_TONE[item.subject] ?? { bg: "bg-slate-50" }).bg}`}>{SUBJECT_ICON[item.subject ?? item.kind] ?? "📌"}</span><div><h2 className="text-2xl font-extrabold">{item.title}</h2>{item.detail && <p className="text-lg text-slate-600">{item.detail}</p>}</div></div>
       {sc.ui}
+      {clock}
       {grammar && <GrammarLesson itemId={item.id} api={api} say={say} onState={onGState} confirm={sc.ask} />}
       {kvocab && <KVocabSession itemId={item.id} api={api} say={say} onState={onGState} />}
       {society && <SocialLesson itemId={item.id} api={api} say={say} onState={onGState} confirm={sc.ask} />}
@@ -581,13 +627,14 @@ function KpsoTag({ q }: Any) {
 
 // 수학처럼 노트에 푸는 문제: 보기만 보여 주고 고르지는 않는다
 // ---------- 기초연산 ----------
-function Arith({ api, onClose }: Any) {
+function Arith({ item, api, onClose }: Any) {
   const [s, setS] = useState<Any>(null);
   const [i, setI] = useState(0);
   const [val, setVal] = useState("");
   const [fb, setFb] = useState<string | null>(null);
   const [t0] = useState(Date.now());
   const [res, setRes] = useState<Any>(null);
+  const clock = useStudyClock(api, item, () => onClose(false));
   useEffect(() => { api("arith.start").then((x: Any) => { setS(x); const done = new Set(x.answers.filter((a: Any) => a.correct).map((a: Any) => a.i)); let k = 0; while (done.has(k)) k++; setI(k); }); }, [api]);
   if (!s) return <Loading />;
   if (res) return <Card className="mx-auto max-w-md py-10 text-center"><p className="text-6xl">🎉</p><h2 className="mt-3 text-3xl font-extrabold">연습 끝!</h2><p className="my-3 text-xl text-slate-600">{res.total}문제 중 <b className="text-indigo-600">{res.correct}개</b> 맞혔고,<br />한 번에 맞힌 건 <b className="text-indigo-600">{res.first_try_correct}개</b>야.</p><Btn size="lg" onClick={() => onClose(true)}>오늘 화면으로</Btn></Card>;
@@ -611,6 +658,7 @@ function Arith({ api, onClose }: Any) {
   const keys = ["7", "8", "9", "4", "5", "6", "1", "2", "3", "±", "0", "⌫"];
   return (
     <div className="mx-auto max-w-md text-center lg:max-w-5xl">
+      {clock}
       <div className="mb-2 flex items-center justify-between"><Btn kind="ghost" size="sm" onClick={() => onClose(false)}>← 나중에 이어서</Btn><Pill tone="indigo">{i + 1} / {s.total}</Pill></div>
       <Progress value={i} max={s.total} />
       <div className="lg:mt-4 lg:grid lg:grid-cols-2 lg:items-stretch lg:gap-6">

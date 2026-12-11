@@ -10,7 +10,8 @@ type P = { api: (op: string, a?: Any) => Promise<Any>; say: (m: string) => void 
 
 export function Dashboard({ api, say, go }: P & { go: (t: string) => void }) {
   const [d, setD] = useState<Any>(null);
-  const load = useCallback(() => api("dashboard").then(setD).catch((e) => say(e.message)), [api, say]);
+  // 실제 걸린 시간(멈춤·자동 멈춤·화면 떠난 시간 뺀 것)은 insight 함수에서 따로 받는다
+  const load = useCallback(() => Promise.all([api("dashboard"), api("insight.times", { from: undefined, to: undefined }).catch(() => null)]).then(([x, tm]) => setD({ ...x, times: Object.fromEntries((tm?.items ?? []).map((r: Any) => [r.id, r])) })).catch((e) => say(e.message)), [api, say]);
   useEffect(() => { load(); }, [load]);
   // 보상 신청에 어떤 보상인지 이름을 붙이기 위한 목록(지난 보상 포함)
   const [rewards, setRewards] = useState<Any[]>([]);
@@ -39,7 +40,7 @@ export function Dashboard({ api, say, go }: P & { go: (t: string) => void }) {
       <H>오늘 일정 진행</H>
       {d.late?.length > 0 && <Card className="mb-2 bg-amber-50 p-4 ring-amber-100"><p className="mb-1 font-semibold text-amber-800">밀린 공부 {d.late.length}개 (시윤이 화면에 오늘 것과 함께 보여요{new Date(d.today + "T00:00:00").getDay() === 0 ? ", 오늘 끝내는 날" : ""})</p>{d.late.map((i: Any) => <p key={i.id} className="text-sm text-amber-900">{SUBJECT_ICON[i.subject ?? i.kind] ?? "📌"} {i.date.slice(5).replace("-", "/")} · {i.title}{i.status === "in_progress" ? " (하는 중)" : ""}</p>)}</Card>}
       {!d.items.length && <Empty icon="🗓️">오늘 일정이 없어요.</Empty>}
-      {d.items.filter((i: Any) => i.kind !== "english").map((i: Any) => <TodayItem key={i.id} i={i} api={api} say={say} reload={load} />)}
+      {d.items.filter((i: Any) => i.kind !== "english").map((i: Any) => <TodayItem key={i.id} i={{ ...i, time: d.times?.[i.id] }} api={api} say={say} reload={load} />)}
       {mood.length > 0 && <><H>최근 마음 기록 (시윤이가 직접 고른 값)</H><div className="flex flex-wrap gap-2">{mood.map((m: Any, i: number) => <Pill key={i} tone={m.mood <= 2 ? "rose" : m.mood === 3 ? "amber" : "green"}>{m.date.slice(5)} {["😢", "🙁", "😐", "🙂", "😄"][m.mood - 1]} 공부 마음 {m.energy ?? "-"}{m.note ? ` · ${m.note}` : ""}</Pill>)}</div></>}
     </>
   );
@@ -78,7 +79,7 @@ function TodayItem({ i, api, say, reload }: P & { i: Any; reload: () => void }) 
   const study = i.kind === "study" || i.kind === "arith";
   return (
     <Card className="mb-2 p-4">
-      <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3"><div className="flex min-w-0 flex-1 items-start gap-3"><span className="w-8 shrink-0 text-center text-2xl">{SUBJECT_ICON[i.subject ?? i.kind] ?? "📌"}</span><div className="min-w-0 flex-1"><b className="block leading-snug">{i.title}</b>{i.detail && <p className="text-sm text-slate-500">{i.detail}</p>}</div></div><div className="flex flex-wrap items-center gap-2 pl-11 sm:pl-0"><Pill tone={i.status === "done" ? "green" : i.status === "in_progress" ? "amber" : "slate"}>{{ planned: "예정", in_progress: "하는 중", done: "끝", skipped: "건너뜀" }[i.status as string]}</Pill>{i.started_at && <span className="whitespace-nowrap text-sm text-slate-500">{t(i.started_at)}~{i.completed_at ? t(i.completed_at) : ""}</span>}</div></div>
+      <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3"><div className="flex min-w-0 flex-1 items-start gap-3"><span className="w-8 shrink-0 text-center text-2xl">{SUBJECT_ICON[i.subject ?? i.kind] ?? "📌"}</span><div className="min-w-0 flex-1"><b className="block leading-snug">{i.title}</b>{i.detail && <p className="text-sm text-slate-500">{i.detail}</p>}</div></div><div className="flex flex-wrap items-center gap-2 pl-11 sm:pl-0"><Pill tone={i.status === "done" ? "green" : i.status === "in_progress" ? "amber" : "slate"}>{{ planned: "예정", in_progress: "하는 중", done: "끝", skipped: "건너뜀" }[i.status as string]}</Pill>{i.started_at && <span className="whitespace-nowrap text-sm text-slate-500">{t(i.started_at)}~{i.completed_at ? t(i.completed_at) : ""}{i.time?.minutes != null && (i.time.outlier ? <b className="ml-1 text-rose-600" title={`시작~끝 ${i.time.raw}분 · 쉰 시간 빼도 ${i.time.minutes}분이라 통계에서 뺐어요`}>· 측정 이상(통계 제외)</b> : <b className="ml-1 text-slate-700">· 실제 {i.time.minutes}분</b>)}</span>}</div></div>
       {marks.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5 pl-11">{marks.map((m) => <Pill key={m} tone="slate">{m}</Pill>)}</div>}
       {study && i.status !== "done" && <div className="mt-2 flex flex-wrap gap-2 pl-11">{INTERVENE.map(([k, l]) => <button key={k} className="min-h-10 rounded-full bg-slate-100 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-200" onClick={async () => { await api("item.intervene", { id: i.id, kind: k }); say(`'${l}' 기록했어요`); reload(); }}>{l}</button>)}</div>}
     </Card>

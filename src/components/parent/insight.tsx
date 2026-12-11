@@ -356,12 +356,12 @@ function Lessons({ l }: { l: Any }) {
       {rows.map((r, i) => { const e = est(r.subject, r.date); return (
         <div key={i} className="border-t border-slate-100 py-2 first:border-0 first:pt-0">
           <div className="flex items-baseline justify-between gap-2"><b className="min-w-0 truncate text-slate-800">{SUBJECT_LABEL[r.subject]} {r.lesson}. {r.title}</b><span className="shrink-0 text-sm text-slate-500">{md(r.date)}</span></div>
-          <p className="text-sm text-slate-600"><b className="text-slate-900">{r.quiz_correct}/{r.quiz_total}</b>{e != null && ` · 예상 ${e}`}{r.retried_in_place > 0 && ` · 다시 풀기 ${r.retried_in_place}개 중 ${r.retry_ok}개 맞힘`}{r.shown_answer > 0 && ` · 해설 본 문제 ${r.shown_answer}`}{r.minutes != null && ` · ${r.minutes}분`}</p>
+          <p className="text-sm text-slate-600"><b className="text-slate-900">{r.quiz_correct}/{r.quiz_total}</b>{e != null && ` · 예상 ${e}`}{r.retried_in_place > 0 && ` · 다시 풀기 ${r.retried_in_place}개 중 ${r.retry_ok}개 맞힘`}{r.shown_answer > 0 && ` · 해설 본 문제 ${r.shown_answer}`}{r.minutes != null ? ` · ${r.minutes}분` : r.outlier ? " · 시간 측정 이상" : ""}</p>
         </div>); })}
       {kv.map((k, i) => { const e = est("kvocab", k.date); return (
         <div key={`k${i}`} className="border-t border-slate-100 py-2 first:border-0 first:pt-0">
           <div className="flex items-baseline justify-between gap-2"><b className="text-slate-800">국어 어휘 파트 {k.part}</b><span className="text-sm text-slate-500">{md(k.date)}</span></div>
-          <p className="text-sm text-slate-600">마무리 <b className="text-slate-900">{k.final}</b>{e != null && ` · 예상 ${e}`}{k.warmup && ` · 복습 ${k.warmup}`} · {k.minutes}분</p>
+          <p className="text-sm text-slate-600">마무리 <b className="text-slate-900">{k.final}</b>{e != null && ` · 예상 ${e}`}{k.warmup && ` · 복습 ${k.warmup}`}{k.minutes != null ? ` · ${k.minutes}분` : k.outlier ? " · 시간 측정 이상" : ""}</p>
         </div>); })}
       {wTot > 0 && <div className="mt-2 border-t border-slate-100 pt-2.5">
         <p className="mb-1 text-sm font-semibold text-slate-500">국어 단어 {wTot}개</p>
