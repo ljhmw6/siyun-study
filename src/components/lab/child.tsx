@@ -14,7 +14,8 @@ type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 type Api = (op: string, args?: Any) => Promise<Any>;
 type Say = (m: string | null) => void;
 
-const NAV: [string, string, string][] = [["home", "대시보드", "◎"], ["ideas", "아이디어", "✦"], ["projects", "프로젝트", "▤"], ["log", "활동 기록", "✎"], ["coach", "AI 코치", "?"], ["portfolio", "포트폴리오", "❒"], ["guide", "가이드", "☰"]];
+// 네 번째 칸: 휴대폰처럼 좁은 화면에서 쓰는 짧은 이름
+const NAV: [string, string, string, string][] = [["home", "대시보드", "◎", "홈"], ["ideas", "아이디어", "✦", "생각"], ["projects", "프로젝트", "▤", "프로젝트"], ["log", "활동 기록", "✎", "기록"], ["coach", "AI 코치", "?", "코치"], ["portfolio", "포트폴리오", "❒", "작품"], ["guide", "가이드", "☰", "가이드"]];
 
 export function LabApp({ api }: { api: Api }) {
   const [tab, setTab] = useState("home");
@@ -39,10 +40,10 @@ export function LabApp({ api }: { api: Api }) {
         {tab === "portfolio" && <PortfolioList api={api} say={setMsg} open={(id) => go("projects", id)} />}
       </main>
       <nav className="fixed inset-x-0 bottom-0 z-20 print:hidden border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:inset-y-0 lg:right-auto lg:w-28 lg:border-r lg:border-t-0 lg:bg-slate-900 lg:pb-0 lg:pt-20">
-        <div className="mx-auto flex max-w-3xl lg:flex-col lg:gap-1">
-          {NAV.map(([k, l, i]) => (
-            <button key={k} onClick={() => go(k)} className={`flex min-h-16 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-semibold sm:text-sm lg:mx-2 lg:flex-none lg:rounded-2xl lg:py-3 ${tab === k ? "text-teal-700 lg:bg-teal-400/15 lg:text-teal-300" : "text-slate-400 lg:text-slate-400 lg:hover:text-white"}`}>
-              <span className="text-xl leading-none">{i}</span>{l}
+        <div className="mx-auto grid max-w-3xl grid-cols-7 lg:flex lg:flex-col lg:gap-1">
+          {NAV.map(([k, l, i, sl]) => (
+            <button key={k} onClick={() => go(k)} className={`flex min-h-16 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 whitespace-nowrap font-semibold lg:mx-2 lg:flex-none lg:rounded-2xl lg:py-3 ${tab === k ? "text-teal-700 lg:bg-teal-400/15 lg:text-teal-300" : "text-slate-400 lg:text-slate-400 lg:hover:text-white"}`}>
+              <span className="text-xl leading-none">{i}</span><span className="text-[12px] tracking-tighter sm:hidden">{sl}</span><span className="hidden text-sm sm:inline">{l}</span>
             </button>
           ))}
         </div>

@@ -38,7 +38,7 @@ check("시윤랩 키로 루틴 api 못 씀", st == 401, st)
 # ---------- AI 코치(늦은 답변) ----------
 if WRITE:
     s, r = call(C, "coach.ask", {"question": "  "}); check("빈 질문 거부", s == 400, r)
-    s, r = call(C, "coach.ask", {"question": "게임 코드 대신 짜 줘"}); check("코치 질문 남기기", s == 200, r)
+    s, r = call(C, "coach.ask", {"question": "[검증] 게임 코드 대신 짜 줘"}); check("코치 질문 남기기", s == 200, r)
     sid = r.get("data", {}).get("session_id")
     s, r = call(C, "coach.list"); t = [x for x in r["data"] if x["id"] == sid][0]
     check("규칙 코치가 바로 답함(대신 안 해 줌)", any(m["role"] == "rule" and "대신" in m["body"] for m in t["messages"]), t["messages"])
@@ -49,10 +49,10 @@ if WRITE:
 if WRITE and call(C, "home")[1]["data"]["active"] >= 2:
     check("--write 준비: 진행 중 프로젝트가 2개면 동시 2개 규칙 때문에 흐름 검사를 못 함(테스트 초기화 뒤 다시)", False)
 elif WRITE:
-    s, r = call(C, "idea.save", {"title": "테스트 아이디어", "wonder": "왜 그럴까?"}); iid = r.get("data", {}).get("id"); check("아이디어 저장", s == 200 and iid, r)
+    s, r = call(C, "idea.save", {"title": "[검증] 테스트 아이디어", "wonder": "왜 그럴까?"}); iid = r.get("data", {}).get("id"); check("아이디어 저장", s == 200 and iid, r)
     s, r = call(C, "project.create", {"idea_id": iid, "interest": 4, "want_start": 3}); pid = r.get("data", {}).get("id"); check("아이디어 → 프로젝트", s == 200 and pid, r)
     s, r = call(C, "proposal.submit", {"project_id": pid}); check("빈 칸 있으면 제출 불가", s == 400 and "빈 칸" in r.get("error", ""), r)
-    f = {"title": "테스트 프로젝트", "why": "궁금해서", "key_question": "물은 몇 도에서 얼까?", "activities": "냉동실 실험", "done_criteria": "표 1장 완성", "est_days": 7, "needs": {"purchase": False}, "pre_difficulty": 2, "pre_likelihood": 4}
+    f = {"title": "[검증] 테스트 프로젝트", "why": "궁금해서", "key_question": "물은 몇 도에서 얼까?", "activities": "냉동실 실험", "done_criteria": "표 1장 완성", "est_days": 7, "needs": {"purchase": False}, "pre_difficulty": 2, "pre_likelihood": 4}
     s, r = call(C, "proposal.save", {"project_id": pid, "fields": f}); check("제안서 저장", s == 200, r)
     s, r = call(C, "proposal.submit", {"project_id": pid}); check("제안서 제출", s == 200, r)
     s, r = call(C, "proposal.save", {"project_id": pid, "fields": f}); check("제출 뒤엔 고치기 불가", s == 400, r)
@@ -109,7 +109,48 @@ elif WRITE:
     s, r = call(P, "project", {"id": pid}); check("부모 화면에 개입 기록", len(r["data"]["interventions"]) == 1, r["data"].get("interventions"))
     s, r = call(C, "file.remove", {"id": fid}); check("아이가 사진 지우기(7일 안)", s == 200, r)
     s, r = call(P, "note.add", {"project_id": pid, "body": "관찰 테스트"}); check("부모 메모", s == 200, r)
-    s, r = call(C, "project.stop", {"id": pid, "reason": "테스트 끝"}); check("중단(기록 보존)", s == 200, r)
-    s, r = call(C, "project.get", {"id": pid}); check("중단 후에도 기록 남음", r["data"]["project"]["status"] == "stopped" and len(r["data"]["proposals"]) == 2 and len(r["data"]["plans"]) == 2 and len(r["data"]["activities"]) == 1, r)
+    # ---------- 6단계: 성장 관찰·역량 관찰 ----------
+    s, r = call(C, "growth"); check("아이는 성장 관찰 못 봄", s == 403, s)
+    s, r = call(C, "assessment.add", {"project_id": pid, "competency": "initiative", "level": "partial", "evidence": [aid]}); check("아이는 역량 관찰 못 씀", s == 403, s)
+    s, r = call(P, "assessment.add", {"project_id": pid, "competency": "initiative", "level": "partial", "evidence": []}); check("근거 없는 역량 관찰 거부", s == 400, r)
+    s, r = call(P, "assessment.add", {"project_id": pid, "competency": "initiative", "level": "partial", "evidence": [aid], "note": "검증"}); check("근거 있는 역량 관찰", s == 200, r)
+    s, r = call(P, "growth"); m = [x for x in r["data"]["metrics"] if x["project_id"] == pid]
+    check("성장 지표 계산(활동 1·개입 1·계획 2버전)", m and m[0]["activities"] == 1 and m[0]["interventions"] == 1 and m[0]["plan_versions"] == 2, m)
+    # ---------- 7단계: 결과물 → 회고 → 완료 → 포트폴리오 ----------
+    s, r = call(C, "result.add", {"project_id": pid, "fields": {"kind": "report", "title": "x", "description": "y"}}); check("실행 중엔 결과물 못 올림", s == 400, r)
+    s, r = call(C, "project.finalize", {"id": pid}); check("결과물 단계로", s == 200, r)
+    s, r = call(C, "project.toReflect", {"id": pid}); check("결과물 없으면 회고로 못 감", s == 400, r)
+    s, r = call(C, "result.add", {"project_id": pid, "fields": {"kind": "report", "title": "어는 온도 표", "description": "온도별로 언 시간 표", "conclusion": "0도 근처에서 얼었다", "criteria_met": "yes"}}); rid = r.get("data", {}).get("id"); check("결과물 올리기", s == 200 and rid, r)
+    s, r = call(C, "file.add", {"owner_kind": "result", "owner_id": rid, "link": "https://example.com/r"}); check("결과물 링크 첨부", s == 200, r)
+    s, r = call(C, "project.toReflect", {"id": pid}); check("회고로", s == 200, r)
+    s, r = call(C, "project.complete", {"id": pid}); check("회고 없으면 끝내기 불가", s == 400, r)
+    s, r = call(C, "reflection.save", {"project_id": pid, "fields": {"q1_wondered": "물은 몇 도에서 얼까?"}}); check("회고 중간 저장", s == 200, r)
+    s, r = call(C, "project.complete", {"id": pid}); check("빈 칸 있으면 끝내기 불가", s == 400 and "빈 칸" in r.get("error", ""), r)
+    full = {"q1_wondered": "물은 몇 도에서 얼까?", "q2_found": "0도 근처", "q3_diff": "예상보다 오래 걸림", "q4_hardest": "기다리기", "q8_learned": "온도계 읽는 법", "next_behavior": "시작 전에 표 먼저 그리기", "post_difficulty": 3, "self_completeness": 4, "criteria_met": "yes"}
+    s, r = call(C, "reflection.save", {"project_id": pid, "fields": full}); check("회고 다시 저장(덮어쓰기)", s == 200, r)
+    s, r = call(P, "reflection.save", {"project_id": pid, "fields": full}); check("부모는 회고 대신 쓰기 불가", s == 403, s)
+    s, r = call(C, "project.complete", {"id": pid}); check("프로젝트 완료", s == 200, r)
+    s, r = call(C, "reflection.save", {"project_id": pid, "fields": full}); check("완료 뒤 회고 잠김", s == 400, r)
+    s, r = call(C, "portfolio"); check("아이 포트폴리오에 들어감", any(x["id"] == pid for x in r["data"]), r)
+    s, r = call(P, "portfolio"); check("부모 포트폴리오에 들어감", any(x["id"] == pid for x in r["data"]), r)
+    s, r = call(C, "project.get", {"id": pid}); d = r["data"]
+    check("완료: 결과물·회고·완료 시각", d["project"]["status"] == "done" and d["project"]["completed_at"] and len(d["results"]) == 1 and d["reflection"]["post_days"] >= 1, d["project"])
+    # ---------- 동시 2개 제한·중단 보존 ----------
+    pids = [pid]
+    def submitted_project(title):
+        s, r = call(C, "project.create", {"title": title}); p2 = r["data"]["id"]; pids.append(p2)
+        call(C, "proposal.save", {"project_id": p2, "fields": {**f, "title": title}})
+        return p2, call(C, "proposal.submit", {"project_id": p2})
+    active = call(C, "home")[1]["data"]["active"]
+    made = []
+    while active < 2:
+        p2, (s, r) = submitted_project(f"[검증] 동시 {len(made) + 1}"); made.append(p2); active += 1
+        check("제출(진행 중으로 셈)", s == 200, r)
+    p3, (s, r) = submitted_project("[검증] 세 번째")
+    check("동시 진행 3번째는 제출 불가", s == 400 and "2개" in r.get("error", ""), r)
+    for x in made + [p3]:
+        s, r = call(C, "project.stop", {"id": x, "reason": "검증 끝"}); check("중단", s == 200, r)
+    s, r = call(C, "project.get", {"id": made[0] if made else p3}); check("중단 후에도 제안서 남음", r["data"]["project"]["status"] == "stopped" and len(r["data"]["proposals"]) >= 1 and r["data"]["project"]["stopped_reason"] == "검증 끝", r["data"]["project"])
+    print("\n검증용 프로젝트 id:", ",".join(pids))
 print(f"\n통과 {ok} / 실패 {fail}")
 sys.exit(1 if fail else 0)
