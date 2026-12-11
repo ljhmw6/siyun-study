@@ -1,6 +1,6 @@
 "use client";
 // 부모 화면: 영어 문법 85주제 진행 현황·주제별 기록·영작 원문·자주 틀리는 개념·초안 승인·복습 지정
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Btn, Card, H, inputCls, Loading, Pill, Progress, Segmented } from "../ui";
 import { Section, Rich } from "../grammar/blocks";
 
@@ -13,7 +13,8 @@ const LEVEL: Record<string, string> = { basic: "기본", apply: "적용", think:
 const md = (iso: string | null) => (iso ? `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}` : "");
 const kst = (ts: string | null) => (ts ? new Date(new Date(ts).getTime() + 9 * 3600e3).toISOString().slice(0, 10) : null);
 
-export function GrammarAdmin({ api, say }: P) {
+// 일정·진도 > 진도 계획의 영어 문법 자리에 들어간다(12/11부터 대메뉴 없음). top = 진도 예측 카드
+export function GrammarAdmin({ api, say, top }: P & { top?: ReactNode }) {
   const [o, setO] = useState<Any>(null);
   const [view, setView] = useState("progress");
   const [open, setOpen] = useState<string | null>(null);
@@ -29,10 +30,10 @@ export function GrammarAdmin({ api, say }: P) {
   const sel = ls.find((l) => l.id === open);
   return (
     <>
-      <h1 className="mb-1 text-2xl font-extrabold tracking-tight text-slate-900">영어 문법</h1>
+      {top}
       <p className="text-slate-500">만화 → 개념 → 예문 → 확인 9문제 → 영작 2문장. 하루 한 주제, 못 끝내면 다음 주제로 넘어가지 않아요.</p>
       <div className="mt-3 grid gap-3 sm:grid-cols-3">
-        <Card className="p-4"><p className="text-sm text-slate-500">진행</p><p className="text-3xl font-extrabold text-indigo-700">{done}<span className="text-lg text-slate-400"> / 85</span></p><Progress value={done} max={85} /></Card>
+        {!top && <Card className="p-4"><p className="text-sm text-slate-500">진행</p><p className="text-3xl font-extrabold text-indigo-700">{done}<span className="text-lg text-slate-400"> / 85</span></p><Progress value={done} max={85} /></Card>}
         <Card className="p-4"><p className="text-sm text-slate-500">지금 주제</p><p className="truncate text-lg font-bold">{cur ? `#${cur.n} ${cur.title}` : "준비된 주제 없음"}</p>{cur && <Pill tone={ST[cur.status]?.[1] ?? "slate"}>{ST[cur.status]?.[0]}</Pill>}</Card>
         <Card className="p-4"><p className="text-sm text-slate-500">확인 문제 첫 시도 정답률</p><p className="text-3xl font-extrabold text-emerald-600">{rate ?? "-"}{rate != null && <span className="text-lg">%</span>}</p><p className="text-xs text-slate-400">{answered.length}문제 기준 · 영작 평가는 따로</p></Card>
       </div>
@@ -187,7 +188,7 @@ export function GrammarPlan({ api, plan, set, today }: { api: P["api"]; plan: An
         <div className="rounded-2xl bg-slate-50 p-3"><p className="text-sm text-slate-500">이대로 가면 끝나는 날</p><p className="text-2xl font-extrabold">{finish ? `${finish.slice(0, 4) !== today.slice(0, 4) ? `${finish.slice(0, 4)}년 ` : ""}${md(finish)}` : "–"}</p><p className="text-xs text-slate-400">남은 {rest.length}주제 · 주 {days.length}회</p></div>
       </div>
       <div className="mt-4"><Progress value={done} max={total} /></div>
-      {firstGap && <p className={`mt-3 rounded-xl p-3 text-sm ${short ? "bg-amber-50 text-amber-800" : "bg-slate-50 text-slate-500"}`}>{short ? "⚠️ " : "📦 "}{coverUntil ? `승인된 주제는 ${md(coverUntil)}까지 분량이라` : "아직 승인된 주제가 없어서"} {md(firstGap)}부터 할 주제가 없어요.{draft ? ` 초안 ${draft}개는 '영어 문법' 탭에서 승인하면 바로 이어져요.` : " 2주씩 앞서 만들 예정이에요. (Claude에게 \"영어 문법 다음 주제 만들어줘\")"}</p>}
+      {firstGap && <p className={`mt-3 rounded-xl p-3 text-sm ${short ? "bg-amber-50 text-amber-800" : "bg-slate-50 text-slate-500"}`}>{short ? "⚠️ " : "📦 "}{coverUntil ? `승인된 주제는 ${md(coverUntil)}까지 분량이라` : "아직 승인된 주제가 없어서"} {md(firstGap)}부터 할 주제가 없어요.{draft ? ` 초안 ${draft}개는 아래 '승인 기다리는 주제'에서 승인하면 바로 이어져요.` : " 2주씩 앞서 만들 예정이에요. (Claude에게 \"영어 문법 다음 주제 만들어줘\")"}</p>}
       <details className="mt-3"><summary className="cursor-pointer text-sm font-semibold text-indigo-700">다음 주제 {next.length}개 보기</summary>
         <ol className="mt-2 divide-y divide-slate-100">{next.map((l, k) => <li key={l.id} className="flex items-center gap-3 py-2"><span className="w-10 shrink-0 text-sm font-semibold text-slate-400">{ahead[k] ? md(ahead[k]) : ""}</span><span className="min-w-0 flex-1 font-semibold">{l.n}. {l.title}</span>{l.quiz_count === 0 ? <Pill tone="slate">준비 전</Pill> : l.review_status !== "approved" ? <Pill tone="amber">초안</Pill> : <Pill tone={ST[l.status]?.[1] ?? "slate"}>{ST[l.status]?.[0] ?? l.status}</Pill>}</li>)}</ol>
         <p className="mt-2 text-xs text-slate-500">날짜는 시윤이가 공부하는 날마다 한 주제씩 끝낸다고 쳤을 때예요. 못 끝내면 다음 날로 밀려요.</p>
