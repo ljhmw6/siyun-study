@@ -1,6 +1,7 @@
 "use client";
 // 부모 화면: 국어×영어 어휘(화·금, 회당 8단어) 진행·회차 기록·자주 틀리는 단어·파트별 단어 상태
 import { useCallback, useEffect, useState } from "react";
+import { Toon } from "../kvocab/session";
 import { Btn, Card, Loading, Pill, Progress, Segmented, overlayCls, sheetCls } from "../ui";
 
 type Any = any;
@@ -75,6 +76,7 @@ function PartDetail({ part, api, say, onClose }: Any) {
       <div className={sheetCls + " max-w-3xl"} onClick={(e) => e.stopPropagation()}>
         <div className="mb-3 flex items-center gap-2"><h2 className="flex-1 text-2xl font-extrabold">파트 {part}</h2><Btn kind="sub" size="sm" onClick={onClose}>닫기 ✕</Btn></div>
         {!d ? <Loading /> : <>
+          <div className="mb-3"><Toon part={part} /></div>
           <div className="grid gap-2">{d.words.map((w: Any) => (
             <div key={w.id} className={`rounded-2xl p-3 ring-1 ${w.active ? "bg-white ring-slate-200" : "bg-slate-50 opacity-60 ring-slate-100"}`}>
               <div className="flex flex-wrap items-center gap-2">

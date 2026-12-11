@@ -13,9 +13,12 @@ const answered = (q: Any) => q.picked !== undefined && q.picked !== null;
 export function KVocabSession({ itemId, api, say, onState }: { itemId: string; api: Any; say: (m: string) => void; onState?: (s: { done: boolean }) => void }) {
   const [g, setG] = useState<Any>(null);
   const [step, setStep] = useState("cards1");
+  const [seenToon, setSeenToon] = useState(false);
+  const [toonOk, setToonOk] = useState<boolean | null>(null);
   const load = useCallback(async () => {
     const r = await api("kvocab.open", { item_id: itemId });
     setG(r);
+    if (r?.session) { const im = new Image(); im.onload = () => setToonOk(true); im.onerror = () => setToonOk(false); im.src = toonSrc(r.session.part_number); }
     if (r?.session) { setStep(r.session.step === "done" ? "final" : r.session.step); onState?.({ done: r.session.status === "done" }); }
   }, [api, itemId, onState]);
   useEffect(() => { load(); }, [load]);
@@ -55,11 +58,18 @@ export function KVocabSession({ itemId, api, say, onState }: { itemId: string; a
         <Card className="mb-3 bg-sky-50 text-lg ring-sky-200">🔁 지난번에 배운 단어부터 잠깐 떠올려 보자. 3분이면 끝나!</Card>
         <ChoiceRun qs={g.warmup} stage="warmup" sid={session.id} api={api} say={say} wordOf={wordOf} setQ={setQ} doneLabel="오늘의 단어 보러 가기" onDone={() => go("cards1")} />
       </>}
-      {step === "cards1" && <Cards words={words.slice(0, 4)} start={1} onDone={() => go("check1")} doneLabel="미니 체크 하러 가기" />}
+      {step === "cards1" && (!seenToon && toonOk !== false
+        ? <>
+          <Card className="mb-3 bg-amber-50 text-lg ring-amber-200">🖼️ 오늘 배울 단어 8개를 만화로 먼저 만나 보자. 그림을 누르면 크게 볼 수 있어.</Card>
+          <Toon part={session.part_number} />
+          <Btn size="lg" className="mt-3 w-full" disabled={toonOk !== true} onClick={() => setSeenToon(true)}>만화 다 봤어, 카드로 하나씩 익히기 →</Btn>
+        </>
+        : <Cards words={words.slice(0, 4)} start={1} onDone={() => go("check1")} doneLabel="미니 체크 하러 가기" />)}
       {step === "check1" && <>
         <Card className="mb-3 bg-sky-50 text-lg ring-sky-200">✅ 방금 본 단어 4개, 뜻을 골라 봐</Card>
         <ChoiceRun qs={g.check1} stage="check1" sid={session.id} api={api} say={say} wordOf={wordOf} setQ={setQ} doneLabel="다음 단어 4개 보기" onDone={() => go("cards2")} />
       </>}
+      {step === "cards2" && toonOk && <ToonAgain part={session.part_number} />}
       {step === "cards2" && <Cards words={words.slice(4, 8)} start={5} onDone={() => go("check2")} doneLabel="짝 맞추기 하러 가기" />}
       {step === "check2" && (g.check2[0]?.type === "match"
         ? <Match q={g.check2[0]} sid={session.id} api={api} say={say} setQ={(q: Any) => setQ("check2", q)} onDone={() => go("final")} />
@@ -71,6 +81,31 @@ export function KVocabSession({ itemId, api, say, onState }: { itemId: string; a
       </>}
     </div>
   );
+}
+
+// 파트 만화(public/kvocab/NNN.webp, 파트마다 1장, 8칸 = 8단어). 파일이 없는 파트는 만화 없이 카드부터.
+export const toonSrc = (part: number) => `/kvocab/${String(part).padStart(3, "0")}.webp`;
+export function Toon({ part }: { part: number }) {
+  const [big, setBig] = useState(false);
+  const [bad, setBad] = useState(false);
+  if (bad) return null;
+  return <>
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    <img src={toonSrc(part)} alt={`파트 ${part} 만화`} onError={() => setBad(true)} onClick={() => setBig(true)}
+      className="block w-full cursor-zoom-in rounded-3xl bg-white shadow-sm ring-1 ring-slate-100" />
+    {big && <div className="fixed inset-0 z-50 overflow-auto bg-black/85 p-2" onClick={() => setBig(false)}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={toonSrc(part)} alt="" className="mx-auto w-[160%] max-w-none sm:w-full sm:max-w-5xl" />
+      <p className="sticky bottom-2 mt-2 text-center text-base font-bold text-white">어디든 누르면 닫혀</p>
+    </div>}
+  </>;
+}
+function ToonAgain({ part }: { part: number }) {
+  const [open, setOpen] = useState(false);
+  return <div className="mb-3">
+    <Btn kind="sub" size="sm" onClick={() => setOpen(!open)}>{open ? "만화 접기 ▲" : "🖼️ 만화 다시 보기 ▼"}</Btn>
+    {open && <div className="mt-2"><Toon part={part} /></div>}
+  </div>;
 }
 
 // 단어 카드: 누를 때마다 국어 단어 → 뜻·예문 → 영어 단어 순으로 열린다
