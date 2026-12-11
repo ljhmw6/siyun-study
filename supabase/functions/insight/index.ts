@@ -2,7 +2,7 @@
 // 코드는 api/lessons.ts를 그대로 쓴다. 배포할 때는 한 파일로 묶어서 올린다:
 //   npx esbuild supabase/functions/insight/index.ts --bundle --format=esm --platform=neutral --charset=utf8 --external:@supabase/supabase-js --outfile=/tmp/insight.js
 import { db, HttpError, must, sha256 } from "../api/shared.ts";
-import { insightOps } from "../api/lessons.ts";
+import { insightChild, insightOps } from "../api/lessons.ts";
 
 const headers = {
   "Access-Control-Allow-Origin": "*",
@@ -10,7 +10,7 @@ const headers = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "content-type": "application/json; charset=utf-8",
 };
-const ROUTES: Record<string, Record<string, (b: any) => Promise<unknown>>> = { parent: insightOps, worker: insightOps };
+const ROUTES: Record<string, Record<string, (b: any) => Promise<unknown>>> = { parent: insightOps, worker: insightOps, child: insightChild };
 
 async function roleOf(key: string | null) {
   if (!key || key.length < 16 || key.length > 128) return null;

@@ -59,7 +59,8 @@ export default function Child() {
   useEffect(() => { setKey(loadKey("c")); }, []);
   useEffect(() => { if (key) refreshPush(key).catch(() => {}); }, [key]);
   const api = useCallback((op: string, args: Any = {}): Promise<Any> => call<Any>(key!, op, args), [key]);
-  const reload = useCallback(async () => { if (key) { const t = await run(() => api("today")); if (t) setToday(t); } }, [key, api]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 회차형 과목(영어 문법·사회·국어 어휘) 돌아보기는 작은 insight 함수에서 받아 합친다(예상은 확인·마무리 퀴즈 기준)
+  const reload = useCallback(async () => { if (key) { const [t, lr] = await Promise.all([run(() => api("today")), api("insight.review").catch(() => null)]); if (t) setToday(lr ? { ...t, review: [...(t.review ?? []).filter((r: Any) => !(r.subject in LESSON_Q)), ...lr].slice(0, 3) } : t); } }, [key, api]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { reload(); }, [reload]);
 
   if (key === undefined) return null;
@@ -1016,7 +1017,7 @@ function ReviewCard({ r, api, reload, say }: Any) {
       <p className="mb-1 mt-3 font-semibold">다음에 바꿀 행동 하나</p>
       <div className="flex flex-wrap gap-2">{[...NEXT_ACTIONS, "직접 쓰기"].map((w) => <button key={w} onClick={() => setAct(w)} className={`min-h-11 rounded-full px-3 ${act === w ? "bg-indigo-600 text-white" : "bg-white ring-1 ring-slate-200"}`}>{w}</button>)}</div>
       {act === "직접 쓰기" && <input className={inputCls + " mt-2"} value={own} onChange={(e) => setOwn(e.target.value)} placeholder="다음엔 이렇게 해 볼래" />}
-      <div className="mt-3"><Btn disabled={!why || !next} onClick={async () => { await api("plan.save", { id: r.id, why_diff: why, next_action: next }); say("정했어. 다음 같은 과목 할 때 다시 보여 줄게"); reload(); }}>정했어</Btn></div>
+      <div className="mt-3"><Btn disabled={!why || !next} onClick={async () => { await api(r.subject in LESSON_Q ? "insight.plan_save" : "plan.save", { id: r.id, why_diff: why, next_action: next }); say("정했어. 다음 같은 과목 할 때 다시 보여 줄게"); reload(); }}>정했어</Btn></div>
     </Card>
   );
 }
