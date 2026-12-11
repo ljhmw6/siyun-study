@@ -4,6 +4,7 @@ import { Btn, Card, Field, H, inputCls, Loading, Pill, Segmented, overlayCls, sh
 import { Crud, DaysChips } from "../crud";
 import { ITEM_STATUS, SUBJECT_ICON, SUBJECT_LABEL } from "@/lib/api";
 import { KVocabAdmin } from "./kvocab";
+import { GrammarPlan } from "./grammar";
 
 type Any = any;
 type P = { api: (op: string, a?: Any) => Promise<Any>; say: (m: string) => void };
@@ -63,9 +64,9 @@ export function Edit({ title, row, setRow, fields, onSave }: Any) {
 
 // ---------- 진도 계획 ----------
 const PLAN_FROM = "2026-12-07", PLAN_TO = "2027-02-28";
-const SUBJ_COLOR: Record<string, string> = { math: "bg-indigo-500", science: "bg-emerald-500", social: "bg-amber-500", vocab: "bg-sky-500", kvocab: "bg-sky-500", writing: "bg-fuchsia-500" };
-// 진도 계획에 보여 줄 과목. 예전 어휘(vocab)는 12/13까지만 해서 국어 어휘(kvocab)로 바꿔 보여 준다
-const PLAN_SUBJ = ["math", "science", "social", "kvocab", "writing"];
+const SUBJ_COLOR: Record<string, string> = { math: "bg-indigo-500", science: "bg-emerald-500", social: "bg-amber-500", vocab: "bg-sky-500", kvocab: "bg-sky-500", writing: "bg-fuchsia-500", grammar: "bg-violet-500" };
+// 진도 계획에 보여 줄 과목. 예전 어휘(vocab)·영작(writing)은 12/13까지만 해서 국어 어휘(kvocab)·영어 문법(grammar)으로 바꿔 보여 준다
+const PLAN_SUBJ = ["math", "science", "social", "kvocab", "grammar"];
 const kstToday = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 const addD = (d: string, n: number) => new Date(new Date(d + "T00:00:00Z").getTime() + n * 86400e3).toISOString().slice(0, 10);
 const dayDiff = (a: string, b: string) => Math.round((new Date(b + "T00:00:00Z").getTime() - new Date(a + "T00:00:00Z").getTime()) / 86400e3);
@@ -115,10 +116,11 @@ function Progress({ api, say }: P) {
     <>
       <Timeline plans={o.plans} today={today} />
       <div className="mb-3 mt-6 flex flex-wrap items-center gap-2">{PLAN_SUBJ.map((s) => <button key={s} onClick={() => setSub(s)} className={`min-h-10 rounded-full px-4 font-semibold ring-1 ${sub === s ? "bg-indigo-600 text-white ring-indigo-600" : "bg-white text-slate-600 ring-slate-200"}`}>{SUBJECT_ICON[s]} {SUBJECT_LABEL[s]}</button>)}
-        <span className="ml-auto" />{sub !== "kvocab" && <Btn kind="soft" onClick={() => setMake(true)}>＋ 새 계획</Btn>}</div>
+        <span className="ml-auto" />{sub !== "kvocab" && sub !== "grammar" && <Btn kind="soft" onClick={() => setMake(true)}>＋ 새 계획</Btn>}</div>
       {sub === "kvocab" && <KVocabAdmin api={api} say={say} />}
       {sub !== "kvocab" && !plans.length && <Empty icon="🗺️">이 과목은 진도 계획이 없어요.</Empty>}
-      {sub !== "kvocab" && plans.map((p: Any) => {
+      {sub === "grammar" && plans.map((p: Any) => <GrammarPlan key={p.id} api={api} plan={p} set={set} today={today} />)}
+      {sub !== "kvocab" && sub !== "grammar" && plans.map((p: Any) => {
         const qs = pool(p.unit_ids);
         const nDone = qs.filter((q: Any) => finished.has(q.id)).length;
         const left = qs.filter((q: Any) => !assigned.has(q.id)).length;
@@ -210,7 +212,7 @@ function Timeline({ plans, today }: { plans: Any[]; today: string }) {
         <div className="ml-16 flex justify-between text-xs text-slate-400">{months.map((m) => <span key={m}>{md(m)}</span>)}</div>
         {subs.map((s) => (
           <div key={s} className="mt-2 flex items-center gap-2">
-            <span className="w-14 shrink-0 text-sm font-semibold text-slate-600">{s === "kvocab" ? "국어" : SUBJECT_LABEL[s]}</span>
+            <span className="w-14 shrink-0 text-sm font-semibold text-slate-600">{s === "kvocab" ? "국어" : s === "grammar" ? "영어" : SUBJECT_LABEL[s]}</span>
             <div className="relative h-8 flex-1 rounded-lg bg-slate-50">
               {plans.filter((p) => p.subject === s).map((p) => {
                 const past = p.end_date < today;
