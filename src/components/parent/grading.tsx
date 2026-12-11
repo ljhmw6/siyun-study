@@ -10,12 +10,40 @@ type P = { api: (op: string, a?: Any) => Promise<Any>; say: (m: string) => void 
 
 export function Grading({ api, say }: P) {
   const [q, setQ] = useState<Any>(null);
-  const load = useCallback(() => api("grading.queue").then(setQ).catch((e) => say(e.message)), [api, say]);
+  const [pend, setPend] = useState<Any[]>([]);
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(() => {
+    api("grading.queue").then(setQ).catch((e) => say(e.message));
+    api("ai.requests", { status: "pending" }).then((r) => setPend(Array.isArray(r) ? r : [])).catch(() => setPend([]));
+  }, [api, say]);
   useEffect(() => { load(); }, [load]);
   if (!q) return <Loading />;
+  // 일괄 의견 요청 대상: 아직 AI 의견(반려 제외)도, 대기 중 요청도 없는 제출물
+  const waiting = (a: Any) => pend.some((r) => (r.feature === "photo_assist" || r.feature === "essay_assist") && r.target?.attempt_id === a.id);
+  const hasAi = (a: Any) => (a.ai ?? []).some((o: Any) => o.status !== "rejected");
+  const todo = q.attempts.filter((a: Any) => !waiting(a) && !hasAi(a));
+  const waitingN = q.attempts.filter(waiting).length;
+  async function requestAll() {
+    setBusy(true);
+    let n = 0;
+    try {
+      for (const a of todo) { await aiRequest(api, a); n++; }
+      say(`${n}건 의견 요청을 올렸어요. Claude Code가 처리하면 각 제출물에 나타나요`);
+    } catch (e) { say(`${n}건 올리고 멈췄어요: ${(e as Error).message}`); }
+    setBusy(false);
+    load();
+  }
   return (
     <>
       <h1 className="mb-1 text-2xl font-extrabold tracking-tight text-slate-900">채점</h1>
+      {q.attempts.length > 0 && (
+        <Card className="mt-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <Btn kind="sub" className="w-full sm:w-auto" disabled={busy || !todo.length} onClick={requestAll}>🤖 {busy ? "요청 올리는 중…" : todo.length ? `AI 의견 일괄 요청 (${todo.length}건)` : "AI 의견 일괄 요청"}</Btn>
+            <span className="text-sm text-slate-500">{todo.length ? `아직 의견이 없는 제출물 ${todo.length}건을 한 번에 맡겨요.` : "모든 제출물에 의견이 있거나 요청돼 있어요."}{waitingN > 0 && ` 처리 기다리는 중 ${waitingN}건.`}</span>
+          </div>
+        </Card>
+      )}
       {!q.attempts.length && <Card className="mt-3">채점할 제출물이 없어요.</Card>}
       {q.attempts.map((a: Any) => <Attempt key={a.id} a={a} photos={q.photos.filter((p: Any) => p.attempt_id === a.id)} api={api} say={say} reload={load} />)}
     </>
@@ -99,7 +127,7 @@ function Attempt({ a, photos, api, say, reload }: P & { a: Any; photos: Any[]; r
       ) : (
         <div className="mt-3 grid gap-3">{a.answers.filter((x: Any) => x.final_correct === null).map((x: Any) => <Answer key={x.id} x={x} a={a} api={api} say={say} reload={reload} />)}</div>
       )}
-      <div className="mt-3 flex gap-2 border-t pt-3"><span className="self-center text-slate-500">AI 도움:</span><Btn kind="ghost" onClick={async () => { await api("ai.request", { feature: a.mode === "paper" ? "photo_assist" : "essay_assist", target: a.mode === "paper" ? { attempt_id: a.id } : essayTarget(a) }); say("요청을 올렸어요. Claude Code가 처리하면 아래에 나타나요"); reload(); }}>{a.mode === "paper" ? "사진 판독 요청" : "서술형 의견 요청"}</Btn></div>
+      <div className="mt-3 flex gap-2 border-t pt-3"><span className="self-center text-slate-500">AI 도움:</span><Btn kind="ghost" onClick={async () => { await aiRequest(api, a); say("요청을 올렸어요. Claude Code가 처리하면 아래에 나타나요"); reload(); }}>{a.mode === "paper" ? "사진 판독 요청" : "서술형 의견 요청"}</Btn></div>
     </Card>
   );
 }
@@ -130,6 +158,11 @@ function Answer({ x, a, api, say, reload }: P & { x: Any; a: Any; reload: () => 
       {more && <div className="mt-2 rounded-lg bg-sky-50 p-2"><ReasonChips v={more} set={setMore} /><Btn className="mt-2" disabled={!more.length} onClick={() => g(true, more)}>보완으로 기록</Btn></div>}
     </div>
   );
+}
+
+// 제출물 하나의 AI 의견 요청(사진이면 판독, 온라인이면 서술형 의견)
+function aiRequest(api: P["api"], a: Any) {
+  return api("ai.request", { feature: a.mode === "paper" ? "photo_assist" : "essay_assist", target: a.mode === "paper" ? { attempt_id: a.id } : essayTarget(a) });
 }
 
 // 서술형 의견 요청: 채점 안 된 답 전부(없으면 전부)를 한 번에 맡긴다
