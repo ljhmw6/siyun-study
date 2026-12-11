@@ -268,7 +268,7 @@ LESSONS.append(dict(
  n=4, part=1, part_title="영어 문장의 기초", title="문장의 종류", src=f"{SRC1} · 4. 문장의 종류(4-1~4-7), 세부 확인 문제 1-4, 마무리 종합 연습",
  objectives=["평서문·의문문·부정문·명령문·감탄문이 무엇을 하려는 문장인지 알아", "문장 끝의 . ? ! 를 알맞게 쓸 수 있어", "간단한 문장을 다른 종류로 바꿔 볼 수 있어"],
  cartoon=[{"src": "/grammar/04_1.webp", "caption": "도입 만화"}, {"src": "/grammar/04_2.webp", "caption": "핵심 만화"}],
- cartoon_note="평서문은 **사실·생각**을, 의문문은 **질문**을, 부정문은 **아니라고**, 명령문은 **시키거나 부탁**을, 감탄문은 **놀람·기쁨**을 말해.\nI like cats. / Do you like cats? / I don't like cats. / Be quiet! / What a cute cat!\n\n🔎 **만화 바로잡기**: 의문문 Do you like cats?의 뜻은 '**너는** 고양이를 좋아하니?'야(만화에는 '나는'이라고 잘못 써 있어). 그리고 Wow!는 놀람을 나타내는 말이지만 그 자체로는 문장이 아니야. 감탄문은 **What a cute cat!**, **How cute!**처럼 What이나 How로 만들어. 오늘 개념에서 자세히 배워 보자!",
+ cartoon_note="평서문은 **사실·생각**을, 의문문은 **질문**을, 부정문은 **아니라고**, 명령문은 **시키거나 부탁**을, 감탄문은 **놀람·기쁨**을 말해.\nI like cats. / Do you like cats? / I don't like cats. / Be quiet! / What a cute cat!\n\n💡 감탄문은 **What a cute cat!**, **How cute!**처럼 What이나 How로 만들어. 오늘 개념에서 자세히 배워 보자!\n🔎 핵심 만화 맨 위 문에 적힌 '부령문'은 **부정문**을 잘못 쓴 거야.",
  sections=[
   sec("intro", "오늘 배울 내용", [
    t("같은 내용이라도 **말하는 목적**에 따라 문장 모양과 끝에 쓰는 부호가 달라져."),
