@@ -1,0 +1,6402 @@
+[
+ {
+  "part_number": 1,
+  "seq": 1,
+  "korean_word": "정보",
+  "english_word": "information",
+  "meaning_ko": "지식이나 소식 같은 자료",
+  "example_sentence": "인터넷에서 필요한 정보를 찾았어요."
+ },
+ {
+  "part_number": 1,
+  "seq": 2,
+  "korean_word": "시각적",
+  "english_word": "visual",
+  "meaning_ko": "눈으로 볼 수 있는 형태",
+  "example_sentence": "시각적 자료를 사용하면 이해하는 데 도움이 돼요."
+ },
+ {
+  "part_number": 1,
+  "seq": 3,
+  "korean_word": "자극",
+  "english_word": "stimulus",
+  "meaning_ko": "반응을 일으키게 하는 것",
+  "example_sentence": "그림은 아이들에게 자극을 주어 상상력을 키워요."
+ },
+ {
+  "part_number": 1,
+  "seq": 4,
+  "korean_word": "단서",
+  "english_word": "clue",
+  "meaning_ko": "문제 해결의 실마리가 되는 정보",
+  "example_sentence": "선생님의 조언은 문제를 푸는 단서가 되었어요."
+ },
+ {
+  "part_number": 1,
+  "seq": 5,
+  "korean_word": "학습",
+  "english_word": "learning",
+  "meaning_ko": "공부하여 배움을 얻는 것",
+  "example_sentence": "학습 시간을 잘 활용하는 것이 중요해요."
+ },
+ {
+  "part_number": 1,
+  "seq": 6,
+  "korean_word": "추리다",
+  "english_word": "select",
+  "meaning_ko": "섞여 있는 것에서 여럿을 골라내다",
+  "example_sentence": "책에서 필요한 정보를 추려서 정리했어요."
+ },
+ {
+  "part_number": 1,
+  "seq": 7,
+  "korean_word": "색인",
+  "english_word": "index",
+  "meaning_ko": "책이나 자료에서 찾아보기 쉽게 만든 목록",
+  "example_sentence": "책 뒤쪽의 색인에서 단어를 찾았어요."
+ },
+ {
+  "part_number": 1,
+  "seq": 8,
+  "korean_word": "용이",
+  "english_word": "ease",
+  "meaning_ko": "쉽게 할 수 있는 것",
+  "example_sentence": "인터넷을 사용하니 검색이 더 용이해요."
+ },
+ {
+  "part_number": 2,
+  "seq": 1,
+  "korean_word": "대비",
+  "english_word": "preparation",
+  "meaning_ko": "어떤 상황에 미리 준비하는 것",
+  "example_sentence": "태풍을 대비하기 위해 창문을 단단히 고정했어."
+ },
+ {
+  "part_number": 2,
+  "seq": 2,
+  "korean_word": "주의",
+  "english_word": "attention",
+  "meaning_ko": "집중해서 신경 쓰는 것",
+  "example_sentence": "도로를 건널 때는 주의를 기울여야 해."
+ },
+ {
+  "part_number": 2,
+  "seq": 3,
+  "korean_word": "중요도",
+  "english_word": "importance",
+  "meaning_ko": "일이나 정보가 가지는 필요성이나 가치의 정도",
+  "example_sentence": "계획을 세울 때 작업의 중요도를 먼저 따져 보아야 해."
+ },
+ {
+  "part_number": 2,
+  "seq": 4,
+  "korean_word": "판정",
+  "english_word": "judgment",
+  "meaning_ko": "옳고 그름이나 상황을 평가하고 결정하는 것",
+  "example_sentence": "심판의 판정이 공정하지 않다고 느껴졌어."
+ },
+ {
+  "part_number": 2,
+  "seq": 5,
+  "korean_word": "삭제",
+  "english_word": "deletion",
+  "meaning_ko": "불필요한 것을 없애거나 지우는 것",
+  "example_sentence": "잘못된 내용을 삭제하고 다시 수정했어."
+ },
+ {
+  "part_number": 2,
+  "seq": 6,
+  "korean_word": "체계",
+  "english_word": "system",
+  "meaning_ko": "일이나 구조가 정리되고 짜임새 있게 구성된 상태",
+  "example_sentence": "시험 공부를 체계적으로 하기 위해 계획표를 만들었어."
+ },
+ {
+  "part_number": 2,
+  "seq": 7,
+  "korean_word": "반복",
+  "english_word": "repetition",
+  "meaning_ko": "같은 행동이나 일을 되풀이함",
+  "example_sentence": "영어 단어를 반복해서 읽으며 암기했어."
+ },
+ {
+  "part_number": 2,
+  "seq": 8,
+  "korean_word": "어휘",
+  "english_word": "vocabulary",
+  "meaning_ko": "단어나 표현의 모임",
+  "example_sentence": "어휘력을 키우기 위해 매일 새로운 단어를 외웠어."
+ },
+ {
+  "part_number": 3,
+  "seq": 1,
+  "korean_word": "전통문화",
+  "english_word": "traditional culture",
+  "meaning_ko": "오래전부터 내려오는 특별한 문화",
+  "example_sentence": "민속촌에 가서 널뛰기를 하며 전통문화를 체험했다."
+ },
+ {
+  "part_number": 3,
+  "seq": 2,
+  "korean_word": "생산 기술",
+  "english_word": "production technology",
+  "meaning_ko": "물건을 만들어 내는 기술",
+  "example_sentence": "농부들은 생산 기술을 발전시켜 더 많은 곡식을 수확했다."
+ },
+ {
+  "part_number": 3,
+  "seq": 3,
+  "korean_word": "도입",
+  "english_word": "introduction",
+  "meaning_ko": "새로운 것을 처음으로 받아들임",
+  "example_sentence": "학교에서는 새로운 교육 방식을 도입했다."
+ },
+ {
+  "part_number": 3,
+  "seq": 4,
+  "korean_word": "풍요",
+  "english_word": "abundance",
+  "meaning_ko": "넉넉한 상태",
+  "example_sentence": "가을 수확 덕분에 마을은 물질적 풍요를 누렸다."
+ },
+ {
+  "part_number": 3,
+  "seq": 5,
+  "korean_word": "이권",
+  "english_word": "interests",
+  "meaning_ko": "이익",
+  "example_sentence": "경제적 이권을 위해 여러 회사가 경쟁했다."
+ },
+ {
+  "part_number": 3,
+  "seq": 6,
+  "korean_word": "격화",
+  "english_word": "intensification",
+  "meaning_ko": "상황이 더 심각해짐",
+  "example_sentence": "두 팀의 경기에서 긴장이 격화되었다."
+ },
+ {
+  "part_number": 3,
+  "seq": 7,
+  "korean_word": "관념",
+  "english_word": "concept",
+  "meaning_ko": "어떤 것에 대한 생각이나 믿음",
+  "example_sentence": "전통 관념이 새로운 관념과 조화를 이루어야 한다."
+ },
+ {
+  "part_number": 3,
+  "seq": 8,
+  "korean_word": "열등",
+  "english_word": "inferiority",
+  "meaning_ko": "남보다 부족하다고 여김",
+  "example_sentence": "자신을 열등하게 생각하면 꿈을 이루기 어렵다."
+ },
+ {
+  "part_number": 4,
+  "seq": 1,
+  "korean_word": "인공 지능",
+  "english_word": "artificial intelligence",
+  "meaning_ko": "사람의 지능을 모방하거나 이를 초월하려는 기술",
+  "example_sentence": "인공 지능을 이용해 친구처럼 대화할 수 있는 로봇을 만들었다."
+ },
+ {
+  "part_number": 4,
+  "seq": 2,
+  "korean_word": "생성",
+  "english_word": "creation",
+  "meaning_ko": "새로운 것을 만들어냄",
+  "example_sentence": "소프트웨어가 자동으로 이미지를 생성했다."
+ },
+ {
+  "part_number": 4,
+  "seq": 3,
+  "korean_word": "확산",
+  "english_word": "diffusion",
+  "meaning_ko": "널리 퍼짐",
+  "example_sentence": "인터넷은 정보를 빠르게 확산한다."
+ },
+ {
+  "part_number": 4,
+  "seq": 4,
+  "korean_word": "복원",
+  "english_word": "restoration",
+  "meaning_ko": "원래 모습으로 되돌리는 것",
+  "example_sentence": "옛날 성을 복원하여 사람들이 볼 수 있게 했다."
+ },
+ {
+  "part_number": 4,
+  "seq": 5,
+  "korean_word": "변환",
+  "english_word": "transformation",
+  "meaning_ko": "형태나 상태가 바뀌는 것",
+  "example_sentence": "문서를 PDF 파일로 변환하여 제출하였다."
+ },
+ {
+  "part_number": 4,
+  "seq": 6,
+  "korean_word": "발상",
+  "english_word": "idea",
+  "meaning_ko": "어떤 생각이나 아이디어가 떠오름",
+  "example_sentence": "새로운 발상으로 미술 작품을 완성했다."
+ },
+ {
+  "part_number": 4,
+  "seq": 7,
+  "korean_word": "원본",
+  "english_word": "original",
+  "meaning_ko": "처음 만들어진 원래의 모습",
+  "example_sentence": "이 사진의 원본은 컴퓨터에 저장되어 있다."
+ },
+ {
+  "part_number": 4,
+  "seq": 8,
+  "korean_word": "점진적",
+  "english_word": "gradual",
+  "meaning_ko": "천천히 조금씩 진행되는 것",
+  "example_sentence": "매일 연습하니 실력이 점진적으로 발전하였다."
+ },
+ {
+  "part_number": 5,
+  "seq": 1,
+  "korean_word": "상호 작용",
+  "english_word": "interaction",
+  "meaning_ko": "서로 주고받는 행동이나 영향",
+  "example_sentence": "친구들과의 상호 작용은 더 깊은 우정을 만든다."
+ },
+ {
+  "part_number": 5,
+  "seq": 2,
+  "korean_word": "본질적",
+  "english_word": "essential",
+  "meaning_ko": "어떤 것의 가장 중요한 부분이나 특징",
+  "example_sentence": "건강은 삶에서 본질적인 요소 중 하나이다."
+ },
+ {
+  "part_number": 5,
+  "seq": 3,
+  "korean_word": "표면",
+  "english_word": "surface",
+  "meaning_ko": "겉으로 보이는 부분",
+  "example_sentence": "얼음의 표면이 햇빛에 반짝였다."
+ },
+ {
+  "part_number": 5,
+  "seq": 4,
+  "korean_word": "심층",
+  "english_word": "deep",
+  "meaning_ko": "깊은 부분",
+  "example_sentence": "심층 연구를 통해 문제를 더 자세히 이해하게 되었다."
+ },
+ {
+  "part_number": 5,
+  "seq": 5,
+  "korean_word": "의례적",
+  "english_word": "ritualistic",
+  "meaning_ko": "규칙적으로 정해진 방식에 따라 하는 것",
+  "example_sentence": "새해를 맞이하는 의례적인 행사가 열렸다."
+ },
+ {
+  "part_number": 5,
+  "seq": 6,
+  "korean_word": "정서",
+  "english_word": "emotion",
+  "meaning_ko": "사람의 감정이나 느낌",
+  "example_sentence": "음악은 우리의 정서를 풍부하게 만든다."
+ },
+ {
+  "part_number": 5,
+  "seq": 7,
+  "korean_word": "진정성",
+  "english_word": "authenticity",
+  "meaning_ko": "거짓이 없이 진실한 성질",
+  "example_sentence": "그의 말에는 진정성이 느껴졌다."
+ },
+ {
+  "part_number": 5,
+  "seq": 8,
+  "korean_word": "가상 공간",
+  "english_word": "virtual space",
+  "meaning_ko": "실제가 아닌 컴퓨터 속에서 만들어진 공간",
+  "example_sentence": "게임 속의 가상 공간에서 모험을 즐겼다."
+ },
+ {
+  "part_number": 6,
+  "seq": 1,
+  "korean_word": "상투적",
+  "english_word": "conventional",
+  "meaning_ko": "늘 똑같아서 새로움이 없는 것",
+  "example_sentence": "상투적인 인사말 대신 진심을 담아 표현했다."
+ },
+ {
+  "part_number": 6,
+  "seq": 2,
+  "korean_word": "면모",
+  "english_word": "aspect",
+  "meaning_ko": "어떤 모습이나 특징",
+  "example_sentence": "그는 예술가다운 면모를 보여 주었다."
+ },
+ {
+  "part_number": 6,
+  "seq": 3,
+  "korean_word": "매개",
+  "english_word": "medium",
+  "meaning_ko": "둘 사이를 연결함",
+  "example_sentence": "선생님은 학생과 책을 매개로 소통했다."
+ },
+ {
+  "part_number": 6,
+  "seq": 4,
+  "korean_word": "일부다처제",
+  "english_word": "polygamy",
+  "meaning_ko": "한 남편이 여러 아내를 두는 제도",
+  "example_sentence": "일부다처제는 오늘날 대부분의 나라에서 금지되어 있다."
+ },
+ {
+  "part_number": 6,
+  "seq": 5,
+  "korean_word": "상전",
+  "english_word": "master",
+  "meaning_ko": "주인이나 윗사람을 뜻함",
+  "example_sentence": "이 영화는 충성스러운 하인이 상전을 위해 희생하는 이야기를 다룬다."
+ },
+ {
+  "part_number": 6,
+  "seq": 6,
+  "korean_word": "수족",
+  "english_word": "limbs",
+  "meaning_ko": "손과 발, 또는 매우 가까운 관계를 뜻함",
+  "example_sentence": "회장은 자신의 수족처럼 일하는 부하를 아꼈다."
+ },
+ {
+  "part_number": 6,
+  "seq": 7,
+  "korean_word": "능동적",
+  "english_word": "active",
+  "meaning_ko": "스스로 적극적으로 행동하는 것",
+  "example_sentence": "학생들이 수업에 능동적으로 참여했다."
+ },
+ {
+  "part_number": 6,
+  "seq": 8,
+  "korean_word": "희화화",
+  "english_word": "satirization",
+  "meaning_ko": "진지한 것을 우스꽝스럽게 만드는 것",
+  "example_sentence": "작가는 권력자의 행동을 희화화하여 소설을 썼다."
+ },
+ {
+  "part_number": 7,
+  "seq": 1,
+  "korean_word": "하강",
+  "english_word": "descent",
+  "meaning_ko": "위에서 아래로 내려가는 것",
+  "example_sentence": "비행기가 서서히 하강하며 착륙 준비를 했다."
+ },
+ {
+  "part_number": 7,
+  "seq": 2,
+  "korean_word": "빗대다",
+  "english_word": "compare",
+  "meaning_ko": "다른 것에 비유하여 설명하다",
+  "example_sentence": "그는 꽃에 빗대어 아름다움을 표현했다."
+ },
+ {
+  "part_number": 7,
+  "seq": 3,
+  "korean_word": "암시",
+  "english_word": "hint",
+  "meaning_ko": "직접적으로 말하지 않고 슬며시 알려줌",
+  "example_sentence": "그림 속 어두운 구름은 다가오는 위기를 암시하고 있었다."
+ },
+ {
+  "part_number": 7,
+  "seq": 4,
+  "korean_word": "변주",
+  "english_word": "variation",
+  "meaning_ko": "같은 내용을 조금씩 바꿔서 표현함",
+  "example_sentence": "음악의 변주가 아름다운 멜로디를 만들었다."
+ },
+ {
+  "part_number": 7,
+  "seq": 5,
+  "korean_word": "반전",
+  "english_word": "reversal",
+  "meaning_ko": "상황이나 내용이 반대로 바뀌는 것",
+  "example_sentence": "이야기에 놀라운 반전이 있어 끝까지 긴장감을 줬다."
+ },
+ {
+  "part_number": 7,
+  "seq": 6,
+  "korean_word": "주체",
+  "english_word": "subject",
+  "meaning_ko": "어떤 행동이나 생각을 주도하는 사람",
+  "example_sentence": "이번 프로젝트의 주체는 학생들이다."
+ },
+ {
+  "part_number": 7,
+  "seq": 7,
+  "korean_word": "역동적",
+  "english_word": "dynamic",
+  "meaning_ko": "활발하게 움직이는 느낌",
+  "example_sentence": "운동회는 매우 역동적인 분위기 속에서 진행되었다."
+ },
+ {
+  "part_number": 7,
+  "seq": 8,
+  "korean_word": "강화",
+  "english_word": "reinforcement",
+  "meaning_ko": "더 강하게 하거나 힘을 높이는 것",
+  "example_sentence": "학교는 학생을 보호하기 위해 안전 교육을 강화했다."
+ },
+ {
+  "part_number": 8,
+  "seq": 1,
+  "korean_word": "명시",
+  "english_word": "indication",
+  "meaning_ko": "분명하게 드러내어 보임",
+  "example_sentence": "학교 규칙에는 학생들의 복장 규정을 명시하고 있다."
+ },
+ {
+  "part_number": 8,
+  "seq": 2,
+  "korean_word": "서술",
+  "english_word": "description",
+  "meaning_ko": "어떤 내용을 차례대로 설명하거나 말함",
+  "example_sentence": "사건의 진행 과정을 서술하며 이야기가 전개되었다."
+ },
+ {
+  "part_number": 8,
+  "seq": 3,
+  "korean_word": "심화",
+  "english_word": "deepening",
+  "meaning_ko": "어떤 것이 더 깊어지고 발전하는 것",
+  "example_sentence": "심화 학습을 통해 더 깊이 있는 지식을 쌓았다."
+ },
+ {
+  "part_number": 8,
+  "seq": 4,
+  "korean_word": "함축",
+  "english_word": "implication",
+  "meaning_ko": "여러 가지 뜻이 간접적으로 포함됨",
+  "example_sentence": "그의 말에는 다양한 감정이 함축되어 있었다."
+ },
+ {
+  "part_number": 8,
+  "seq": 5,
+  "korean_word": "생생한",
+  "english_word": "vivid",
+  "meaning_ko": "매우 생동감 있고 살아있는 듯한",
+  "example_sentence": "여행 사진에는 생생한 풍경이 담겨 있었다."
+ },
+ {
+  "part_number": 8,
+  "seq": 6,
+  "korean_word": "부가",
+  "english_word": "addition",
+  "meaning_ko": "덧붙여 더하는 것",
+  "example_sentence": "새로운 기능을 부가하여 제품이 더 좋아졌다."
+ },
+ {
+  "part_number": 8,
+  "seq": 7,
+  "korean_word": "진행",
+  "english_word": "progress",
+  "meaning_ko": "일이 나아가며 이루어지는 것",
+  "example_sentence": "행사는 계획대로 순조롭게 진행되었다."
+ },
+ {
+  "part_number": 8,
+  "seq": 8,
+  "korean_word": "순차적",
+  "english_word": "sequential",
+  "meaning_ko": "순서에 따라 차례대로 이루어지는 것",
+  "example_sentence": "실험은 순차적으로 단계를 밟아 진행되었다."
+ },
+ {
+  "part_number": 9,
+  "seq": 1,
+  "korean_word": "성찰",
+  "english_word": "reflection",
+  "meaning_ko": "자신의 행동이나 생각을 깊이 돌아보는 것",
+  "example_sentence": "여행을 통해 자신의 삶을 성찰할 기회를 얻었다."
+ },
+ {
+  "part_number": 9,
+  "seq": 2,
+  "korean_word": "전환점",
+  "english_word": "turning point",
+  "meaning_ko": "변화가 일어나는 중요한 시점",
+  "example_sentence": "새로운 학교로 전학 가는 것이 그의 삶의 전환점이 되었다."
+ },
+ {
+  "part_number": 9,
+  "seq": 3,
+  "korean_word": "완화",
+  "english_word": "alleviation",
+  "meaning_ko": "심한 것을 덜하게 하거나 부드럽게 만드는 것",
+  "example_sentence": "친구와의 대화를 통해 긴장이 완화되었다."
+ },
+ {
+  "part_number": 9,
+  "seq": 4,
+  "korean_word": "표지",
+  "english_word": "indicator",
+  "meaning_ko": "어떤 것을 알려주는 표시",
+  "example_sentence": "지도에서 표지를 보고 목적지를 찾았다."
+ },
+ {
+  "part_number": 9,
+  "seq": 5,
+  "korean_word": "동요",
+  "english_word": "agitation",
+  "meaning_ko": "마음이 흔들리고 불안해지는 것",
+  "example_sentence": "무서운 이야기를 듣고 마음에 동요가 생겼다."
+ },
+ {
+  "part_number": 9,
+  "seq": 6,
+  "korean_word": "상충",
+  "english_word": "conflict",
+  "meaning_ko": "서로 맞지 않고 충돌하는 것",
+  "example_sentence": "두 사람의 의견이 상충하여 토론이 길어졌다."
+ },
+ {
+  "part_number": 9,
+  "seq": 7,
+  "korean_word": "기성",
+  "english_word": "established",
+  "meaning_ko": "이미 이루어진 상태나 기존의 것",
+  "example_sentence": "그는 기성 관습에 얽매이지 않는 자유로운 생각을 가지고 있었다."
+ },
+ {
+  "part_number": 9,
+  "seq": 8,
+  "korean_word": "돌발적",
+  "english_word": "sudden",
+  "meaning_ko": "예상하지 못한 갑작스러운",
+  "example_sentence": "돌발적인 사건으로 인해 수업이 중단되었다."
+ },
+ {
+  "part_number": 10,
+  "seq": 1,
+  "korean_word": "변주곡",
+  "english_word": "variations",
+  "meaning_ko": "음악에서 주제를 바꿔 연주하는 곡",
+  "example_sentence": "피아노 연주자가 멋진 변주곡을 연주했다."
+ },
+ {
+  "part_number": 10,
+  "seq": 2,
+  "korean_word": "허구적",
+  "english_word": "fictional",
+  "meaning_ko": "사실이 아닌 상상으로 꾸며진 것",
+  "example_sentence": "허구적인 이야기는 상상력을 자극한다."
+ },
+ {
+  "part_number": 10,
+  "seq": 3,
+  "korean_word": "희화적",
+  "english_word": "satirical",
+  "meaning_ko": "진지한 것을 우스꽝스럽게 표현한 것",
+  "example_sentence": "희화적인 그림이 사람들에게 큰 웃음을 주었다."
+ },
+ {
+  "part_number": 10,
+  "seq": 4,
+  "korean_word": "에피소드",
+  "english_word": "episode",
+  "meaning_ko": "흥미로운 이야기나 사건",
+  "example_sentence": "여행 중에 재미있는 에피소드가 많았다."
+ },
+ {
+  "part_number": 10,
+  "seq": 5,
+  "korean_word": "으레",
+  "english_word": "usually",
+  "meaning_ko": "거의 항상 그렇게 되는 일",
+  "example_sentence": "아침에는 으레 커피를 마시곤 한다."
+ },
+ {
+  "part_number": 10,
+  "seq": 6,
+  "korean_word": "관심",
+  "english_word": "interest",
+  "meaning_ko": "어떤 것에 흥미를 가지고 주의를 기울이는 것",
+  "example_sentence": "친구들은 그의 그림에 큰 관심을 보였다."
+ },
+ {
+  "part_number": 10,
+  "seq": 7,
+  "korean_word": "심층적",
+  "english_word": "in-depth",
+  "meaning_ko": "깊은 곳까지 파고드는 것",
+  "example_sentence": "심층적인 연구가 과학 발전에 기여했다."
+ },
+ {
+  "part_number": 10,
+  "seq": 8,
+  "korean_word": "탐색",
+  "english_word": "exploration",
+  "meaning_ko": "깊이 살펴보고 찾아보는 것",
+  "example_sentence": "고고학자들은 유적지를 탐색하며 보물을 발견했다."
+ },
+ {
+  "part_number": 11,
+  "seq": 1,
+  "korean_word": "대구",
+  "english_word": "parallelism",
+  "meaning_ko": "비슷한 구조의 문장을 나란히 배열하는 표현",
+  "example_sentence": "대구를 사용한 시의 문장이 아름다웠다."
+ },
+ {
+  "part_number": 11,
+  "seq": 2,
+  "korean_word": "외양",
+  "english_word": "appearance",
+  "meaning_ko": "겉으로 드러난 모양",
+  "example_sentence": "새의 화려한 외양이 사람들의 관심을 끌었다."
+ },
+ {
+  "part_number": 11,
+  "seq": 3,
+  "korean_word": "묘사",
+  "english_word": "description",
+  "meaning_ko": "대상의 특징을 글이나 말로 표현하는 것",
+  "example_sentence": "그는 풍경을 세밀하게 묘사하는 능력이 뛰어났다."
+ },
+ {
+  "part_number": 11,
+  "seq": 4,
+  "korean_word": "가정",
+  "english_word": "assumption",
+  "meaning_ko": "어떤 상황을 미리 생각하여 설정하는 것",
+  "example_sentence": "그 문제의 해결 방법을 가정해 보았다."
+ },
+ {
+  "part_number": 11,
+  "seq": 5,
+  "korean_word": "전망",
+  "english_word": "prospect",
+  "meaning_ko": "앞으로의 상황이나 상태에 대한 예측",
+  "example_sentence": "전문가들은 내년 경제 전망을 밝게 보았다."
+ },
+ {
+  "part_number": 11,
+  "seq": 6,
+  "korean_word": "행적",
+  "english_word": "whereabouts",
+  "meaning_ko": "사람이 지나온 자취나 흔적",
+  "example_sentence": "형사는 용의자의 행적을 조사하고 있었다."
+ },
+ {
+  "part_number": 11,
+  "seq": 7,
+  "korean_word": "대비",
+  "english_word": "contrast",
+  "meaning_ko": "서로 비교하여 차이를 드러내는 것",
+  "example_sentence": "옛날과 오늘날의 모습을 대비하여 설명했다."
+ },
+ {
+  "part_number": 11,
+  "seq": 8,
+  "korean_word": "악화",
+  "english_word": "deterioration",
+  "meaning_ko": "상황이나 상태가 더 나빠짐",
+  "example_sentence": "장시간의 비로 도로 상황이 악화되었다."
+ },
+ {
+  "part_number": 12,
+  "seq": 1,
+  "korean_word": "가사",
+  "english_word": "verse",
+  "meaning_ko": "조선 시대의 운문 형식의 문학 작품",
+  "example_sentence": "가사 문학은 당시 사람들의 삶을 노래로 표현한 것이다."
+ },
+ {
+  "part_number": 12,
+  "seq": 2,
+  "korean_word": "사설시조",
+  "english_word": "",
+  "meaning_ko": "이야기를 담은 시조 형태의 작품",
+  "example_sentence": "사설시조는 이야기와 감정을 풍부하게 담아낸 작품이다."
+ },
+ {
+  "part_number": 12,
+  "seq": 3,
+  "korean_word": "작중",
+  "english_word": "in the work",
+  "meaning_ko": "작품 속에 나타나는",
+  "example_sentence": "작중 인물은 자신의 감정을 솔직히 표현했다."
+ },
+ {
+  "part_number": 12,
+  "seq": 4,
+  "korean_word": "소재",
+  "english_word": "material",
+  "meaning_ko": "이야기를 이루는 재료나 주제",
+  "example_sentence": "이 영화의 소재는 실제 사건을 바탕으로 한다."
+ },
+ {
+  "part_number": 12,
+  "seq": 5,
+  "korean_word": "다각적",
+  "english_word": "multilateral",
+  "meaning_ko": "여러 가지 각도에서 보는",
+  "example_sentence": "문제를 다각적으로 분석하여 해결책을 찾았다."
+ },
+ {
+  "part_number": 12,
+  "seq": 6,
+  "korean_word": "유희성",
+  "english_word": "playfulness",
+  "meaning_ko": "놀이처럼 즐겁게 느껴지는 성질",
+  "example_sentence": "이 작품은 유희성을 강조하여 읽는 재미를 더했다."
+ },
+ {
+  "part_number": 12,
+  "seq": 7,
+  "korean_word": "양상",
+  "english_word": "aspect",
+  "meaning_ko": "어떤 일이 이루어지는 모습",
+  "example_sentence": "날씨 변화의 양상이 심상치 않았다."
+ },
+ {
+  "part_number": 12,
+  "seq": 8,
+  "korean_word": "주목",
+  "english_word": "attention",
+  "meaning_ko": "관심을 가지고 살펴봄",
+  "example_sentence": "그의 독창적인 발명이 많은 사람들의 주목을 받았다."
+ },
+ {
+  "part_number": 13,
+  "seq": 1,
+  "korean_word": "비언어적",
+  "english_word": "nonverbal",
+  "meaning_ko": "말을 사용하지 않는 표현 방식",
+  "example_sentence": "선생님은 손짓과 표정 같은 비언어적 표현을 사용해 설명했다."
+ },
+ {
+  "part_number": 13,
+  "seq": 2,
+  "korean_word": "청중",
+  "english_word": "audience",
+  "meaning_ko": "발표나 공연을 듣거나 보는 사람들",
+  "example_sentence": "연극 배우는 청중의 반응을 보며 연기를 이어 갔다."
+ },
+ {
+  "part_number": 13,
+  "seq": 3,
+  "korean_word": "배경지식",
+  "english_word": "background knowledge",
+  "meaning_ko": "어떤 주제에 대해 미리 알고 있는 지식",
+  "example_sentence": "과학 수업에서는 배경지식이 중요하다."
+ },
+ {
+  "part_number": 13,
+  "seq": 4,
+  "korean_word": "개념",
+  "english_word": "concept",
+  "meaning_ko": "어떤 대상이나 현상에 대한 생각의 기본 틀",
+  "example_sentence": "새로운 과학 개념을 배우는 것이 재미있었다."
+ },
+ {
+  "part_number": 13,
+  "seq": 5,
+  "korean_word": "정의",
+  "english_word": "definition",
+  "meaning_ko": "어떤 것의 뜻을 분명히 나타냄",
+  "example_sentence": "단어의 정의를 정확히 알아야 문제를 풀 수 있다."
+ },
+ {
+  "part_number": 13,
+  "seq": 6,
+  "korean_word": "강조",
+  "english_word": "emphasis",
+  "meaning_ko": "어떤 것을 특별히 내세워 강하게 표현함",
+  "example_sentence": "발표자는 환경 보호의 중요성을 강조했다."
+ },
+ {
+  "part_number": 13,
+  "seq": 7,
+  "korean_word": "효용",
+  "english_word": "utility",
+  "meaning_ko": "쓸모나 이익",
+  "example_sentence": "새로 산 가전제품의 효용이 높았다."
+ },
+ {
+  "part_number": 13,
+  "seq": 8,
+  "korean_word": "전환",
+  "english_word": "transition",
+  "meaning_ko": "상황이나 상태를 바꿈",
+  "example_sentence": "이야기는 과거에서 현재로 자연스럽게 전환되었다."
+ },
+ {
+  "part_number": 14,
+  "seq": 1,
+  "korean_word": "숙주",
+  "english_word": "host",
+  "meaning_ko": "기생 생물이 붙어서 살아가는 생물",
+  "example_sentence": "기생충은 숙주 생물의 몸속에서 살아간다."
+ },
+ {
+  "part_number": 14,
+  "seq": 2,
+  "korean_word": "기생",
+  "english_word": "parasitism",
+  "meaning_ko": "다른 생물에 의존하여 살아가는 것",
+  "example_sentence": "어떤 식물은 다른 식물에 기생하여 성장한다."
+ },
+ {
+  "part_number": 14,
+  "seq": 3,
+  "korean_word": "양분",
+  "english_word": "nutrient",
+  "meaning_ko": "생물이 살아가거나 성장하는 데 필요한 물질",
+  "example_sentence": "식물은 뿌리로부터 양분을 흡수한다."
+ },
+ {
+  "part_number": 14,
+  "seq": 4,
+  "korean_word": "활용",
+  "english_word": "utilization",
+  "meaning_ko": "어떤 것을 잘 이용함",
+  "example_sentence": "이 도구는 여러 가지 작업에 활용될 수 있다."
+ },
+ {
+  "part_number": 14,
+  "seq": 5,
+  "korean_word": "기능",
+  "english_word": "function",
+  "meaning_ko": "어떤 역할이나 작용을 함",
+  "example_sentence": "잎의 털은 식물의 기능을 돕는다."
+ },
+ {
+  "part_number": 14,
+  "seq": 6,
+  "korean_word": "꽃송이",
+  "english_word": "flower cluster",
+  "meaning_ko": "꽃들이 모여서 이룬 덩어리",
+  "example_sentence": "나무에 예쁜 꽃송이가 활짝 피어 있다."
+ },
+ {
+  "part_number": 14,
+  "seq": 7,
+  "korean_word": "낱낱",
+  "english_word": "individually",
+  "meaning_ko": "각각의 하나하나",
+  "example_sentence": "낱낱의 문제를 자세히 검토해 보자."
+ },
+ {
+  "part_number": 14,
+  "seq": 8,
+  "korean_word": "한데",
+  "english_word": "together",
+  "meaning_ko": "여러 개가 모인 상태",
+  "example_sentence": "아이들이 한데 모여 놀고 있다."
+ },
+ {
+  "part_number": 15,
+  "seq": 1,
+  "korean_word": "교훈",
+  "english_word": "motto",
+  "meaning_ko": "학교나 단체의 이념과 목표를 간단히 표현한 말",
+  "example_sentence": "학교 교훈은 서로 협력하고 배려하라는 뜻을 담고 있다."
+ },
+ {
+  "part_number": 15,
+  "seq": 2,
+  "korean_word": "이념",
+  "english_word": "ideology",
+  "meaning_ko": "근본적으로 중요하게 여기는 생각이나 가치",
+  "example_sentence": "자유와 평등은 우리가 지켜야 할 중요한 이념이다."
+ },
+ {
+  "part_number": 15,
+  "seq": 3,
+  "korean_word": "지향",
+  "english_word": "aspiration",
+  "meaning_ko": "어떤 목표나 방향을 바라봄",
+  "example_sentence": "행복을 지향하며 긍정적인 태도를 유지하려 한다."
+ },
+ {
+  "part_number": 15,
+  "seq": 4,
+  "korean_word": "개교",
+  "english_word": "school opening",
+  "meaning_ko": "학교를 새로 설립하거나 문을 엶",
+  "example_sentence": "우리 학교는 1980년에 개교하여 오랜 역사를 가지고 있다."
+ },
+ {
+  "part_number": 15,
+  "seq": 5,
+  "korean_word": "특정",
+  "english_word": "specific",
+  "meaning_ko": "어떤 것을 분명히 정하거나 가리킴",
+  "example_sentence": "특정 시간에만 열리는 도서관이 있다."
+ },
+ {
+  "part_number": 15,
+  "seq": 6,
+  "korean_word": "부각",
+  "english_word": "highlight",
+  "meaning_ko": "어떤 것을 두드러지게 나타냄",
+  "example_sentence": "발표 중에 환경 문제를 부각하여 청중의 관심을 끌었다."
+ },
+ {
+  "part_number": 15,
+  "seq": 7,
+  "korean_word": "반영",
+  "english_word": "reflection",
+  "meaning_ko": "생각이나 상황을 그대로 드러냄",
+  "example_sentence": "이 작품은 작가의 경험을 잘 반영하고 있다."
+ },
+ {
+  "part_number": 15,
+  "seq": 8,
+  "korean_word": "공감",
+  "english_word": "empathy",
+  "meaning_ko": "다른 사람의 감정을 이해하고 함께 느끼는 것",
+  "example_sentence": "친구의 이야기에 깊은 공감을 느끼고 위로해 주었다."
+ },
+ {
+  "part_number": 16,
+  "seq": 1,
+  "korean_word": "언급",
+  "english_word": "mention",
+  "meaning_ko": "어떤 내용에 대해 말하거나 적음",
+  "example_sentence": "그는 회의에서 중요한 주제를 언급했다."
+ },
+ {
+  "part_number": 16,
+  "seq": 2,
+  "korean_word": "요청",
+  "english_word": "request",
+  "meaning_ko": "어떤 일을 해 달라고 요구함",
+  "example_sentence": "친구에게 도움을 요청했다."
+ },
+ {
+  "part_number": 16,
+  "seq": 3,
+  "korean_word": "수긍",
+  "english_word": "agreement",
+  "meaning_ko": "상대방의 말을 옳다고 인정함",
+  "example_sentence": "그의 의견에 수긍하며 고개를 끄덕였다."
+ },
+ {
+  "part_number": 16,
+  "seq": 4,
+  "korean_word": "제시",
+  "english_word": "suggestion",
+  "meaning_ko": "무엇을 내보이거나 밝힘",
+  "example_sentence": "문제를 해결할 수 있는 방안을 제시했다."
+ },
+ {
+  "part_number": 16,
+  "seq": 5,
+  "korean_word": "견해",
+  "english_word": "opinion",
+  "meaning_ko": "어떤 사물이나 일에 대한 생각이나 의견",
+  "example_sentence": "그는 이 문제에 대해 독특한 견해를 가지고 있다."
+ },
+ {
+  "part_number": 16,
+  "seq": 6,
+  "korean_word": "전환",
+  "english_word": "transition",
+  "meaning_ko": "어떤 상태나 상황을 바꾸는 것",
+  "example_sentence": "문제를 해결하기 위해 새로운 관점으로의 전환이 필요하다."
+ },
+ {
+  "part_number": 16,
+  "seq": 7,
+  "korean_word": "제기",
+  "english_word": "raise",
+  "meaning_ko": "문제나 의견을 내놓음",
+  "example_sentence": "그는 회의에서 중요한 질문을 제기했다."
+ },
+ {
+  "part_number": 16,
+  "seq": 8,
+  "korean_word": "제안",
+  "english_word": "proposal",
+  "meaning_ko": "어떤 일이나 계획을 내놓아 권유함",
+  "example_sentence": "그는 새로운 프로젝트를 제안했다."
+ },
+ {
+  "part_number": 17,
+  "seq": 1,
+  "korean_word": "고려",
+  "english_word": "consideration",
+  "meaning_ko": "어떤 일을 신중하게 생각함",
+  "example_sentence": "여행 계획을 세울 때 날씨를 고려해야 한다."
+ },
+ {
+  "part_number": 17,
+  "seq": 2,
+  "korean_word": "건의",
+  "english_word": "suggestion",
+  "meaning_ko": "의견이나 생각을 제안함",
+  "example_sentence": "학생들은 규칙을 바꿔 달라고 건의했다."
+ },
+ {
+  "part_number": 17,
+  "seq": 3,
+  "korean_word": "주체",
+  "english_word": "subject",
+  "meaning_ko": "어떤 행동이나 일을 주도하는 사람이나 단체",
+  "example_sentence": "이번 행사의 주체는 학생 동아리이다."
+ },
+ {
+  "part_number": 17,
+  "seq": 4,
+  "korean_word": "신뢰성",
+  "english_word": "credibility",
+  "meaning_ko": "믿을 수 있는 성질",
+  "example_sentence": "이 보고서는 정확한 데이터를 사용해 신뢰성이 높다."
+ },
+ {
+  "part_number": 17,
+  "seq": 5,
+  "korean_word": "출처",
+  "english_word": "source",
+  "meaning_ko": "정보나 자료가 나온 곳",
+  "example_sentence": "책의 출처를 정확히 밝히는 것이 중요하다."
+ },
+ {
+  "part_number": 17,
+  "seq": 6,
+  "korean_word": "설득력",
+  "english_word": "persuasiveness",
+  "meaning_ko": "상대를 이해시키고 받아들이게 만드는 힘",
+  "example_sentence": "그의 발표는 설득력이 있어 모두가 공감했다."
+ },
+ {
+  "part_number": 17,
+  "seq": 7,
+  "korean_word": "반론",
+  "english_word": "counterargument",
+  "meaning_ko": "상대방의 의견에 반대하는 주장",
+  "example_sentence": "토론에서 상대방의 의견에 대해 반론을 제시했다."
+ },
+ {
+  "part_number": 17,
+  "seq": 8,
+  "korean_word": "환기",
+  "english_word": "attention-calling",
+  "meaning_ko": "주의를 불러일으키는 것",
+  "example_sentence": "강연자는 비유를 사용해 청중의 관심을 환기시켰다."
+ },
+ {
+  "part_number": 18,
+  "seq": 1,
+  "korean_word": "지속 가능",
+  "english_word": "sustainable",
+  "meaning_ko": "계속 유지될 수 있는",
+  "example_sentence": "지속 가능한 에너지를 사용하는 것이 환경 보호에 중요하다."
+ },
+ {
+  "part_number": 18,
+  "seq": 2,
+  "korean_word": "항공유",
+  "english_word": "aviation fuel",
+  "meaning_ko": "비행기에 사용되는 연료",
+  "example_sentence": "항공유의 품질이 비행기의 안전에 큰 영향을 미친다."
+ },
+ {
+  "part_number": 18,
+  "seq": 3,
+  "korean_word": "개조",
+  "english_word": "modification",
+  "meaning_ko": "기존의 것을 새롭게 고침",
+  "example_sentence": "오래된 건물을 현대식으로 개조했다."
+ },
+ {
+  "part_number": 18,
+  "seq": 4,
+  "korean_word": "혼합",
+  "english_word": "mixture",
+  "meaning_ko": "두 가지 이상의 것을 섞는 것",
+  "example_sentence": "초콜릿과 우유를 혼합하여 맛있는 음료를 만들었다."
+ },
+ {
+  "part_number": 18,
+  "seq": 5,
+  "korean_word": "탄소 배출량",
+  "english_word": "carbon emissions",
+  "meaning_ko": "공기 중에 배출되는 탄소의 양",
+  "example_sentence": "전기 자동차는 탄소 배출량을 줄이는 데 도움을 준다."
+ },
+ {
+  "part_number": 18,
+  "seq": 6,
+  "korean_word": "친환경",
+  "english_word": "eco-friendly",
+  "meaning_ko": "환경을 보호하는 데 좋은 성질",
+  "example_sentence": "친환경 제품을 사용하는 것이 중요하다."
+ },
+ {
+  "part_number": 18,
+  "seq": 7,
+  "korean_word": "운송 수단",
+  "english_word": "transportation means",
+  "meaning_ko": "물건이나 사람을 이동시키는 도구",
+  "example_sentence": "자전거는 환경에 좋은 운송 수단 중 하나이다."
+ },
+ {
+  "part_number": 18,
+  "seq": 8,
+  "korean_word": "화석 연료",
+  "english_word": "fossil fuel",
+  "meaning_ko": "땅속에서 캐낸 화석에서 만들어진 연료",
+  "example_sentence": "석탄과 석유는 대표적인 화석 연료이다."
+ },
+ {
+  "part_number": 19,
+  "seq": 1,
+  "korean_word": "작물",
+  "english_word": "crop",
+  "meaning_ko": "농장에서 재배되는 식물",
+  "example_sentence": "농부들은 더 많은 작물을 생산하기 위해 노력하고 있다."
+ },
+ {
+  "part_number": 19,
+  "seq": 2,
+  "korean_word": "원료",
+  "english_word": "raw material",
+  "meaning_ko": "어떤 것을 만들기 위해 사용하는 재료",
+  "example_sentence": "플라스틱의 원료는 주로 석유이다."
+ },
+ {
+  "part_number": 19,
+  "seq": 3,
+  "korean_word": "삼림",
+  "english_word": "forest",
+  "meaning_ko": "나무가 많이 자라는 지역",
+  "example_sentence": "삼림이 파괴되면 동물의 서식지가 줄어든다."
+ },
+ {
+  "part_number": 19,
+  "seq": 4,
+  "korean_word": "훼손",
+  "english_word": "damage",
+  "meaning_ko": "파괴하거나 손상시킴",
+  "example_sentence": "문화재를 훼손하지 않도록 조심해야 한다."
+ },
+ {
+  "part_number": 19,
+  "seq": 5,
+  "korean_word": "폐기물",
+  "english_word": "waste",
+  "meaning_ko": "필요 없거나 쓸모없게 되어 버려진 물건",
+  "example_sentence": "환경 보호를 위해 폐기물을 줄이는 것이 중요하다."
+ },
+ {
+  "part_number": 19,
+  "seq": 6,
+  "korean_word": "한정",
+  "english_word": "limitation",
+  "meaning_ko": "범위를 일정하게 정하여 제한함",
+  "example_sentence": "특별 할인은 한정된 시간 동안만 적용된다."
+ },
+ {
+  "part_number": 19,
+  "seq": 7,
+  "korean_word": "미세 조류",
+  "english_word": "microalgae",
+  "meaning_ko": "아주 작은 물속 식물",
+  "example_sentence": "미세 조류는 친환경 연료의 원료로 연구되고 있다."
+ },
+ {
+  "part_number": 19,
+  "seq": 8,
+  "korean_word": "상용화",
+  "english_word": "commercialization",
+  "meaning_ko": "제품이나 기술을 실제로 사용하거나 판매함",
+  "example_sentence": "신기술이 상용화되기까지는 시간이 필요하다."
+ },
+ {
+  "part_number": 20,
+  "seq": 1,
+  "korean_word": "훈민정음",
+  "english_word": "",
+  "meaning_ko": "세종대왕이 창제한 우리나라 글자",
+  "example_sentence": "훈민정음은 한국의 대표적인 문화유산이다."
+ },
+ {
+  "part_number": 20,
+  "seq": 2,
+  "korean_word": "반포",
+  "english_word": "promulgation",
+  "meaning_ko": "널리 알리고 사용하게 함",
+  "example_sentence": "세종대왕은 훈민정음을 반포하여 백성들이 쉽게 글을 배우게 했다."
+ },
+ {
+  "part_number": 20,
+  "seq": 3,
+  "korean_word": "간행",
+  "english_word": "publication",
+  "meaning_ko": "책을 만들어 세상에 내놓음",
+  "example_sentence": "이 책은 1800년대에 처음 간행되었다."
+ },
+ {
+  "part_number": 20,
+  "seq": 4,
+  "korean_word": "표기",
+  "english_word": "notation",
+  "meaning_ko": "글자나 기호로 나타냄",
+  "example_sentence": "지도에 산과 강을 표기하였다."
+ },
+ {
+  "part_number": 20,
+  "seq": 5,
+  "korean_word": "해례본",
+  "english_word": "explanatory edition",
+  "meaning_ko": "훈민정음의 창제 원리와 사용법을 설명한 책",
+  "example_sentence": "훈민정음 해례본은 국보로 지정되어 있다."
+ },
+ {
+  "part_number": 20,
+  "seq": 6,
+  "korean_word": "원리",
+  "english_word": "principle",
+  "meaning_ko": "어떤 일이 이루어지는 기본적인 법칙",
+  "example_sentence": "기계의 작동 원리를 배우는 것이 흥미로웠다."
+ },
+ {
+  "part_number": 20,
+  "seq": 7,
+  "korean_word": "문헌",
+  "english_word": "literature",
+  "meaning_ko": "기록으로 남아 있는 책이나 문서",
+  "example_sentence": "고대 문헌에서 역사적 단서를 찾았다."
+ },
+ {
+  "part_number": 20,
+  "seq": 8,
+  "korean_word": "예외",
+  "english_word": "exception",
+  "meaning_ko": "일반적인 규칙에서 벗어나는 경우",
+  "example_sentence": "이 규칙에는 몇 가지 예외가 존재한다."
+ },
+ {
+  "part_number": 21,
+  "seq": 1,
+  "korean_word": "동음이의어",
+  "english_word": "homonym",
+  "meaning_ko": "소리는 같지만 뜻이 다른 단어",
+  "example_sentence": "사람의 눈과 하늘에서 내리는 눈은 동음이의어이다."
+ },
+ {
+  "part_number": 21,
+  "seq": 2,
+  "korean_word": "연관성",
+  "english_word": "relevance",
+  "meaning_ko": "어떤 것과 연결되거나 관련된 성질",
+  "example_sentence": "이 두 사건 사이에는 연관성이 없어 보인다."
+ },
+ {
+  "part_number": 21,
+  "seq": 3,
+  "korean_word": "다의어",
+  "english_word": "polysemy",
+  "meaning_ko": "하나의 단어가 여러 가지 뜻을 가진 경우",
+  "example_sentence": "‘손’은 신체 부위와 일손을 모두 뜻하는 다의어이다."
+ },
+ {
+  "part_number": 21,
+  "seq": 4,
+  "korean_word": "필수",
+  "english_word": "essential",
+  "meaning_ko": "반드시 있어야 하는 것",
+  "example_sentence": "건강을 위해 운동은 필수다."
+ },
+ {
+  "part_number": 21,
+  "seq": 5,
+  "korean_word": "성분",
+  "english_word": "component",
+  "meaning_ko": "전체를 이루는 낱낱의 요소",
+  "example_sentence": "이 약은 천연 성분으로 만들어졌다."
+ },
+ {
+  "part_number": 21,
+  "seq": 6,
+  "korean_word": "유의어",
+  "english_word": "synonym",
+  "meaning_ko": "뜻이 비슷하거나 같은 단어",
+  "example_sentence": "‘큰’과 ‘커다란’은 유의어이다."
+ },
+ {
+  "part_number": 21,
+  "seq": 7,
+  "korean_word": "반의어",
+  "english_word": "antonym",
+  "meaning_ko": "뜻이 서로 반대인 단어",
+  "example_sentence": "‘높다’와 ‘낮다’는 반의어이다."
+ },
+ {
+  "part_number": 21,
+  "seq": 8,
+  "korean_word": "동일",
+  "english_word": "identical",
+  "meaning_ko": "서로 같음",
+  "example_sentence": "두 학생은 동일한 문제를 풀고 있었다."
+ },
+ {
+  "part_number": 22,
+  "seq": 1,
+  "korean_word": "간접 인용",
+  "english_word": "indirect quotation",
+  "meaning_ko": "다른 사람의 말을 그대로 옮기지 않고 바꿔서 전하는 것",
+  "example_sentence": "선생님은 소설의 한 구절을 간접 인용하여 설명했다."
+ },
+ {
+  "part_number": 22,
+  "seq": 2,
+  "korean_word": "종결 어미",
+  "english_word": "sentence-ending suffix",
+  "meaning_ko": "문장을 끝맺는 역할을 하는 말",
+  "example_sentence": "‘한다’는 종결 어미로 사용된다."
+ },
+ {
+  "part_number": 22,
+  "seq": 3,
+  "korean_word": "격식체",
+  "english_word": "formal style",
+  "meaning_ko": "격식을 차려서 말하거나 쓰는 표현 방식",
+  "example_sentence": "그는 중요한 자리에서 격식체로 발표했다."
+ },
+ {
+  "part_number": 22,
+  "seq": 4,
+  "korean_word": "비격식체",
+  "english_word": "informal style",
+  "meaning_ko": "격식을 차리지 않고 자유롭게 표현하는 방식",
+  "example_sentence": "친구와 대화할 때 비격식체를 사용했다."
+ },
+ {
+  "part_number": 22,
+  "seq": 5,
+  "korean_word": "평서",
+  "english_word": "declarative",
+  "meaning_ko": "어떤 사실을 있는 그대로 말하는 문장",
+  "example_sentence": "‘오늘 날씨가 좋다’는 평서문이다."
+ },
+ {
+  "part_number": 22,
+  "seq": 6,
+  "korean_word": "의문",
+  "english_word": "interrogative",
+  "meaning_ko": "질문하거나 궁금한 것을 나타내는 문장",
+  "example_sentence": "‘지금 시간이 몇 시냐?’는 의문문이다."
+ },
+ {
+  "part_number": 22,
+  "seq": 7,
+  "korean_word": "명령",
+  "english_word": "command",
+  "meaning_ko": "상대방에게 무엇을 하라고 지시하는 문장",
+  "example_sentence": "‘문을 닫아라’는 명령문이다."
+ },
+ {
+  "part_number": 22,
+  "seq": 8,
+  "korean_word": "청유",
+  "english_word": "suggestion",
+  "meaning_ko": "함께 하자고 권유하거나 제안하는 문장",
+  "example_sentence": "‘같이 놀자’는 청유문의 예이다."
+ },
+ {
+  "part_number": 23,
+  "seq": 1,
+  "korean_word": "표준",
+  "english_word": "standard",
+  "meaning_ko": "기준이 되는 규정이나 규범",
+  "example_sentence": "이 제품은 국제 표준을 따르고 있다."
+ },
+ {
+  "part_number": 23,
+  "seq": 2,
+  "korean_word": "규격",
+  "english_word": "specification",
+  "meaning_ko": "정해진 기준에 따른 크기나 형식",
+  "example_sentence": "이 나사는 규격에 맞지 않아 사용할 수 없다."
+ },
+ {
+  "part_number": 23,
+  "seq": 3,
+  "korean_word": "독자적",
+  "english_word": "independent",
+  "meaning_ko": "다른 것에 의존하지 않고 독립적으로 이루어진 것",
+  "example_sentence": "이 회사는 독자적인 기술을 개발하고 있다."
+ },
+ {
+  "part_number": 23,
+  "seq": 4,
+  "korean_word": "열악",
+  "english_word": "poor",
+  "meaning_ko": "환경이나 조건이 매우 나쁜 상태",
+  "example_sentence": "열악한 환경에서도 최선을 다해야 한다."
+ },
+ {
+  "part_number": 23,
+  "seq": 5,
+  "korean_word": "채택",
+  "english_word": "adoption",
+  "meaning_ko": "여러 후보 중에서 골라서 선택함",
+  "example_sentence": "새로운 정책이 채택되었다."
+ },
+ {
+  "part_number": 23,
+  "seq": 6,
+  "korean_word": "전력",
+  "english_word": "electric power",
+  "meaning_ko": "전기 에너지의 힘",
+  "example_sentence": "공장은 전력 부족으로 생산을 멈췄다."
+ },
+ {
+  "part_number": 23,
+  "seq": 7,
+  "korean_word": "효율",
+  "english_word": "efficiency",
+  "meaning_ko": "들인 노력이나 비용에 비해 얻는 결과의 비율",
+  "example_sentence": "이 신형 자동차는 연료 효율이 높다."
+ },
+ {
+  "part_number": 23,
+  "seq": 8,
+  "korean_word": "승압",
+  "english_word": "voltage increase",
+  "meaning_ko": "전압을 높이는 것",
+  "example_sentence": "승압 변압기를 사용하여 전력을 공급했다."
+ },
+ {
+  "part_number": 24,
+  "seq": 1,
+  "korean_word": "항목",
+  "english_word": "item",
+  "meaning_ko": "어떤 것을 나누어 정리하거나 구분한 부분",
+  "example_sentence": "설문조사의 항목을 꼼꼼히 읽고 답변해주세요."
+ },
+ {
+  "part_number": 24,
+  "seq": 2,
+  "korean_word": "출처",
+  "english_word": "source",
+  "meaning_ko": "어떤 정보나 자료가 나온 곳",
+  "example_sentence": "이 논문의 출처는 신뢰할 만한 학술지입니다."
+ },
+ {
+  "part_number": 24,
+  "seq": 3,
+  "korean_word": "제시",
+  "english_word": "presentation",
+  "meaning_ko": "어떤 의견이나 자료를 보여 주거나 알림",
+  "example_sentence": "발표자는 새로운 아이디어를 제시했습니다."
+ },
+ {
+  "part_number": 24,
+  "seq": 4,
+  "korean_word": "열",
+  "english_word": "column",
+  "meaning_ko": "정렬된 데이터나 표에서 세로 방향으로 나뉜 부분",
+  "example_sentence": "이 표의 네 번째 열을 확인해 주세요."
+ },
+ {
+  "part_number": 24,
+  "seq": 5,
+  "korean_word": "비율",
+  "english_word": "ratio",
+  "meaning_ko": "전체와 부분 사이의 크기나 수의 관계",
+  "example_sentence": "이 제품은 가격 대비 품질 비율이 아주 좋습니다."
+ },
+ {
+  "part_number": 24,
+  "seq": 6,
+  "korean_word": "사례",
+  "english_word": "example",
+  "meaning_ko": "어떤 것을 설명하거나 증명하기 위해 드는 구체적인 예",
+  "example_sentence": "성공적인 사례를 통해 계획의 가능성을 확인할 수 있었습니다."
+ },
+ {
+  "part_number": 24,
+  "seq": 7,
+  "korean_word": "해소",
+  "english_word": "resolution",
+  "meaning_ko": "문제나 갈등을 해결하거나 없앰",
+  "example_sentence": "그는 오랜 갈등을 해소하고 평화를 되찾았습니다."
+ },
+ {
+  "part_number": 24,
+  "seq": 8,
+  "korean_word": "첨부",
+  "english_word": "attachment",
+  "meaning_ko": "문서나 이메일에 추가로 붙이는 자료",
+  "example_sentence": "이메일에 파일을 첨부해서 보내 주세요."
+ },
+ {
+  "part_number": 25,
+  "seq": 1,
+  "korean_word": "연결 어미",
+  "english_word": "connecting ending",
+  "meaning_ko": "두 문장을 이어주는 역할을 하는 문법 요소",
+  "example_sentence": "‘길을 걷다가 친구를 만났다’에서 ‘-다가’는 연결 어미이다."
+ },
+ {
+  "part_number": 25,
+  "seq": 2,
+  "korean_word": "보조 용언",
+  "english_word": "auxiliary verb",
+  "meaning_ko": "다른 동사나 형용사를 도와주는 용언",
+  "example_sentence": "‘먹어 보았다’에서 ‘보았다’는 보조 용언이다."
+ },
+ {
+  "part_number": 25,
+  "seq": 3,
+  "korean_word": "초래",
+  "english_word": "cause",
+  "meaning_ko": "어떤 결과를 가져오게 함",
+  "example_sentence": "무분별한 개발은 환경 오염을 초래한다."
+ },
+ {
+  "part_number": 25,
+  "seq": 4,
+  "korean_word": "조사",
+  "english_word": "postposition",
+  "meaning_ko": "단어와 단어를 연결하거나 뜻을 보태는 문법 요소",
+  "example_sentence": "‘책을 읽는다’에서 ‘을’은 조사이다."
+ },
+ {
+  "part_number": 25,
+  "seq": 5,
+  "korean_word": "형용사",
+  "english_word": "adjective",
+  "meaning_ko": "사물의 성질이나 상태를 나타내는 단어",
+  "example_sentence": "‘빨갛다’, ‘예쁘다’는 형용사이다."
+ },
+ {
+  "part_number": 25,
+  "seq": 6,
+  "korean_word": "이중 부정",
+  "english_word": "double negation",
+  "meaning_ko": "두 번 부정하여 긍정을 강조하는 표현",
+  "example_sentence": "‘싫지 않다’는 이중 부정의 예이다."
+ },
+ {
+  "part_number": 25,
+  "seq": 7,
+  "korean_word": "종결 어미",
+  "english_word": "sentence-ending suffix",
+  "meaning_ko": "문장을 끝맺는 역할을 하는 문법 요소",
+  "example_sentence": "‘한다’, ‘하네’에서 ‘-다’, ‘-네’는 종결 어미이다."
+ },
+ {
+  "part_number": 25,
+  "seq": 8,
+  "korean_word": "선어말 어미",
+  "english_word": "pre-final ending",
+  "meaning_ko": "동사나 형용사에 붙어 의미를 더하는 문법 요소",
+  "example_sentence": "‘가겠지’에서 ‘-겠-’은 선어말 어미이다."
+ },
+ {
+  "part_number": 26,
+  "seq": 1,
+  "korean_word": "판단",
+  "english_word": "judgment",
+  "meaning_ko": "상황이나 사물을 생각하여 결정함",
+  "example_sentence": "선생님은 학생의 행동에 대한 판단을 내리셨다."
+ },
+ {
+  "part_number": 26,
+  "seq": 2,
+  "korean_word": "수용",
+  "english_word": "acceptance",
+  "meaning_ko": "받아들이는 것",
+  "example_sentence": "새로운 규칙을 수용하기로 했어요."
+ },
+ {
+  "part_number": 26,
+  "seq": 3,
+  "korean_word": "비판적",
+  "english_word": "critical",
+  "meaning_ko": "잘못된 점을 지적하며 평가하는 태도",
+  "example_sentence": "그는 문제를 비판적으로 바라보았다."
+ },
+ {
+  "part_number": 26,
+  "seq": 4,
+  "korean_word": "표면적",
+  "english_word": "superficial",
+  "meaning_ko": "겉으로 드러난 것",
+  "example_sentence": "표면적인 부분만 보고 판단하지 마세요."
+ },
+ {
+  "part_number": 26,
+  "seq": 5,
+  "korean_word": "사실적",
+  "english_word": "factual",
+  "meaning_ko": "실제 사실에 기반한 것",
+  "example_sentence": "사실적인 정보만을 전달하세요."
+ },
+ {
+  "part_number": 26,
+  "seq": 6,
+  "korean_word": "추론",
+  "english_word": "inference",
+  "meaning_ko": "숨겨진 내용을 짐작하여 생각함",
+  "example_sentence": "그는 사건의 원인을 추론해 보았다."
+ },
+ {
+  "part_number": 26,
+  "seq": 7,
+  "korean_word": "형식",
+  "english_word": "form",
+  "meaning_ko": "어떤 것의 겉모습이나 정해진 틀",
+  "example_sentence": "글의 형식에 맞게 내용을 작성했어요."
+ },
+ {
+  "part_number": 26,
+  "seq": 8,
+  "korean_word": "준거",
+  "english_word": "criterion",
+  "meaning_ko": "판단이나 행동의 기준",
+  "example_sentence": "평가는 여러 가지 준거를 바탕으로 한다."
+ },
+ {
+  "part_number": 27,
+  "seq": 1,
+  "korean_word": "사유",
+  "english_word": "reasoning",
+  "meaning_ko": "깊이 생각하여 이해하는 과정",
+  "example_sentence": "그는 문제에 대해 사유를 깊이 했다."
+ },
+ {
+  "part_number": 27,
+  "seq": 2,
+  "korean_word": "감각 기관",
+  "english_word": "sensory organs",
+  "meaning_ko": "외부 자극을 느끼는 신체의 부분",
+  "example_sentence": "눈과 귀는 중요한 감각 기관이에요."
+ },
+ {
+  "part_number": 27,
+  "seq": 3,
+  "korean_word": "실재",
+  "english_word": "reality",
+  "meaning_ko": "실제로 존재하는 것",
+  "example_sentence": "이야기 속의 인물들은 모두 허구일 뿐 실재하지 않는다."
+ },
+ {
+  "part_number": 27,
+  "seq": 4,
+  "korean_word": "의심",
+  "english_word": "doubt",
+  "meaning_ko": "무엇이 맞는지 확신하지 못하는 마음",
+  "example_sentence": "나는 그의 말이 사실인지 의심이 들었다."
+ },
+ {
+  "part_number": 27,
+  "seq": 5,
+  "korean_word": "근대",
+  "english_word": "modern times",
+  "meaning_ko": "가까운 옛 시기의 시대",
+  "example_sentence": "근대에는 많은 변화가 일어났어요."
+ },
+ {
+  "part_number": 27,
+  "seq": 6,
+  "korean_word": "철학자",
+  "english_word": "philosopher",
+  "meaning_ko": "세상과 삶의 의미를 연구하는 사람",
+  "example_sentence": "철학자는 삶의 의미를 깊이 탐구해요."
+ },
+ {
+  "part_number": 27,
+  "seq": 7,
+  "korean_word": "독립적",
+  "english_word": "independent",
+  "meaning_ko": "남에게 기대지 않고 혼자서 존재하는 것",
+  "example_sentence": "그는 독립적인 성격을 가지고 있어요."
+ },
+ {
+  "part_number": 27,
+  "seq": 8,
+  "korean_word": "의존",
+  "english_word": "dependence",
+  "meaning_ko": "다른 것에 기대거나 의지하는 것",
+  "example_sentence": "아기는 부모님께 의존해서 자랍니다."
+ },
+ {
+  "part_number": 28,
+  "seq": 1,
+  "korean_word": "지동설",
+  "english_word": "heliocentric theory",
+  "meaning_ko": "태양을 중심으로 행성이 공전한다는 이론",
+  "example_sentence": "지동설은 코페르니쿠스가 주장하고 갈릴레이가 뒷받침했습니다."
+ },
+ {
+  "part_number": 28,
+  "seq": 2,
+  "korean_word": "천동설",
+  "english_word": "geocentric theory",
+  "meaning_ko": "지구를 중심으로 태양과 행성이 공전한다고 여겼던 이론",
+  "example_sentence": "중세에는 천동설이 과학적 상식으로 받아들여졌습니다."
+ },
+ {
+  "part_number": 28,
+  "seq": 3,
+  "korean_word": "태양계",
+  "english_word": "solar system",
+  "meaning_ko": "태양과 태양 주위를 도는 행성과 위성, 소행성 등의 집합",
+  "example_sentence": "태양계의 가장 큰 행성은 목성이다."
+ },
+ {
+  "part_number": 28,
+  "seq": 4,
+  "korean_word": "공전",
+  "english_word": "revolution",
+  "meaning_ko": "행성이 태양 주위를 도는 운동",
+  "example_sentence": "지구는 365일 동안 태양을 한 바퀴 공전합니다."
+ },
+ {
+  "part_number": 28,
+  "seq": 5,
+  "korean_word": "배열",
+  "english_word": "arrangement",
+  "meaning_ko": "일정한 순서나 규칙에 따라 가지런히 놓는 일",
+  "example_sentence": "사진을 색깔별로 배열하니 전시회가 더 깔끔해 보였다."
+ },
+ {
+  "part_number": 28,
+  "seq": 6,
+  "korean_word": "범주화",
+  "english_word": "categorization",
+  "meaning_ko": "사물을 일정한 기준에 따라 분류하거나 묶는 일",
+  "example_sentence": "데이터를 효과적으로 분석하려면 범주화 작업이 필요합니다."
+ },
+ {
+  "part_number": 28,
+  "seq": 7,
+  "korean_word": "기호",
+  "english_word": "symbol",
+  "meaning_ko": "언어나 그림 등으로 어떤 의미를 나타내는 표시",
+  "example_sentence": "교통 표지판은 운전자에게 방향을 알려주는 기호입니다."
+ },
+ {
+  "part_number": 28,
+  "seq": 8,
+  "korean_word": "체계",
+  "english_word": "system",
+  "meaning_ko": "일정한 규칙과 원리에 따라 구성된 구조나 조직",
+  "example_sentence": "학교에서는 체계적인 학습 방법을 강조합니다."
+ },
+ {
+  "part_number": 29,
+  "seq": 1,
+  "korean_word": "파생",
+  "english_word": "derivation",
+  "meaning_ko": "어떤 것에서 갈라져 나옴",
+  "example_sentence": "이 단어는 고대 언어에서 파생된 표현이다."
+ },
+ {
+  "part_number": 29,
+  "seq": 2,
+  "korean_word": "확립",
+  "english_word": "establishment",
+  "meaning_ko": "기초를 세워 단단히 자리를 잡음",
+  "example_sentence": "과학자들은 새로운 이론을 확립하기 위해 많은 실험과 연구를 진행했다."
+ },
+ {
+  "part_number": 29,
+  "seq": 3,
+  "korean_word": "서술",
+  "english_word": "description",
+  "meaning_ko": "어떤 내용을 글로 풀어 씀",
+  "example_sentence": "사건의 상황을 서술하는 게 중요해요."
+ },
+ {
+  "part_number": 29,
+  "seq": 4,
+  "korean_word": "통시적",
+  "english_word": "diachronic",
+  "meaning_ko": "시간에 따라 변화하는 방식으로 보는 것",
+  "example_sentence": "언어 변화를 통시적으로 연구했어요."
+ },
+ {
+  "part_number": 29,
+  "seq": 5,
+  "korean_word": "개념",
+  "english_word": "concept",
+  "meaning_ko": "어떤 대상이나 사실에 대한 일반적인 생각",
+  "example_sentence": "이 단어의 개념을 이해하는 것이 중요해요."
+ },
+ {
+  "part_number": 29,
+  "seq": 6,
+  "korean_word": "한계",
+  "english_word": "limitation",
+  "meaning_ko": "어떤 것을 할 수 있는 최대 범위",
+  "example_sentence": "이 도구에는 사용상의 한계가 있어요."
+ },
+ {
+  "part_number": 29,
+  "seq": 7,
+  "korean_word": "분석",
+  "english_word": "analysis",
+  "meaning_ko": "내용을 자세히 조사하고 설명함",
+  "example_sentence": "데이터 분석을 통해 결과를 알아냈어요."
+ },
+ {
+  "part_number": 29,
+  "seq": 8,
+  "korean_word": "상반",
+  "english_word": "contrast",
+  "meaning_ko": "서로 반대가 되는 것",
+  "example_sentence": "그들의 의견은 상반된다."
+ },
+ {
+  "part_number": 30,
+  "seq": 1,
+  "korean_word": "철학자",
+  "english_word": "philosopher",
+  "meaning_ko": "철학을 연구하고 사유하는 사람",
+  "example_sentence": "철학자는 인간의 본질과 삶의 의미를 탐구합니다."
+ },
+ {
+  "part_number": 30,
+  "seq": 2,
+  "korean_word": "독립적",
+  "english_word": "independent",
+  "meaning_ko": "다른 것에 의존하지 않고 홀로 존재하거나 작용하는 것",
+  "example_sentence": "독립적인 사고를 통해 문제를 해결하려고 노력했습니다."
+ },
+ {
+  "part_number": 30,
+  "seq": 3,
+  "korean_word": "부정",
+  "english_word": "denial",
+  "meaning_ko": "어떤 사실이나 의견을 인정하지 않음",
+  "example_sentence": "그는 자신의 잘못을 끝까지 부정했습니다."
+ },
+ {
+  "part_number": 30,
+  "seq": 4,
+  "korean_word": "감각",
+  "english_word": "sense",
+  "meaning_ko": "외부의 자극을 느끼고 받아들이는 능력",
+  "example_sentence": "강아지의 감각은 인간보다 훨씬 예민합니다."
+ },
+ {
+  "part_number": 30,
+  "seq": 5,
+  "korean_word": "의심",
+  "english_word": "doubt",
+  "meaning_ko": "어떤 것을 확신하지 못하고 불확실하게 여김",
+  "example_sentence": "친구의 말을 듣고 나서 약간의 의심이 들었습니다."
+ },
+ {
+  "part_number": 30,
+  "seq": 6,
+  "korean_word": "실재",
+  "english_word": "reality",
+  "meaning_ko": "실제로 존재하는 것",
+  "example_sentence": "꿈과 실재를 구분하는 것이 어렵다고 느낄 때가 있습니다."
+ },
+ {
+  "part_number": 30,
+  "seq": 7,
+  "korean_word": "인과 관계",
+  "english_word": "causal relationship",
+  "meaning_ko": "원인과 결과가 서로 연결된 관계",
+  "example_sentence": "과학자들은 사건의 인과 관계를 밝히기 위해 연구합니다."
+ },
+ {
+  "part_number": 30,
+  "seq": 8,
+  "korean_word": "필연성",
+  "english_word": "necessity",
+  "meaning_ko": "반드시 그렇게 되어야 하는 성질",
+  "example_sentence": "자연의 법칙에는 필연성이 있어 예측 가능한 결과를 낳는다."
+ },
+ {
+  "part_number": 31,
+  "seq": 1,
+  "korean_word": "피사체",
+  "english_word": "subject",
+  "meaning_ko": "카메라로 사진을 찍으려는 대상",
+  "example_sentence": "꽃을 피사체로 삼아 사진을 찍었어요."
+ },
+ {
+  "part_number": 31,
+  "seq": 2,
+  "korean_word": "변환",
+  "english_word": "conversion",
+  "meaning_ko": "형태나 성질을 바꾸어 다르게 됨",
+  "example_sentence": "글자를 사진으로 변환하는 앱을 사용했어요."
+ },
+ {
+  "part_number": 31,
+  "seq": 3,
+  "korean_word": "상",
+  "english_word": "image",
+  "meaning_ko": "빛을 통해 맺히는 모습",
+  "example_sentence": "렌즈를 통해 상이 맺힌다."
+ },
+ {
+  "part_number": 31,
+  "seq": 4,
+  "korean_word": "화소",
+  "english_word": "pixel",
+  "meaning_ko": "사진을 구성하는 아주 작은 점",
+  "example_sentence": "사진의 화소가 높을수록 선명해요."
+ },
+ {
+  "part_number": 31,
+  "seq": 5,
+  "korean_word": "격자",
+  "english_word": "grid",
+  "meaning_ko": "일정한 간격으로 선이 교차하는 모양",
+  "example_sentence": "종이에 격자 모양의 줄이 그려져 있어요."
+ },
+ {
+  "part_number": 31,
+  "seq": 6,
+  "korean_word": "평면",
+  "english_word": "plane",
+  "meaning_ko": "평평한 면이나 공간",
+  "example_sentence": "그림을 평면에 그렸다."
+ },
+ {
+  "part_number": 31,
+  "seq": 7,
+  "korean_word": "배열",
+  "english_word": "arrangement",
+  "meaning_ko": "순서에 따라 정리해 나열함",
+  "example_sentence": "방 안의 물건을 새로운 배열로 정리했다."
+ },
+ {
+  "part_number": 31,
+  "seq": 8,
+  "korean_word": "밝기",
+  "english_word": "brightness",
+  "meaning_ko": "빛의 강도나 정도",
+  "example_sentence": "태양의 밝기는 매우 강해요."
+ },
+ {
+  "part_number": 32,
+  "seq": 1,
+  "korean_word": "유언",
+  "english_word": "will",
+  "meaning_ko": "죽기 전에 남기는 말이나 글",
+  "example_sentence": "할아버지는 유언을 남기고 돌아가셨다."
+ },
+ {
+  "part_number": 32,
+  "seq": 2,
+  "korean_word": "규정",
+  "english_word": "regulation",
+  "meaning_ko": "규칙으로 정하여 놓은 것",
+  "example_sentence": "안전 규정을 꼭 지켜야 해요."
+ },
+ {
+  "part_number": 32,
+  "seq": 3,
+  "korean_word": "자필",
+  "english_word": "handwritten",
+  "meaning_ko": "손으로 직접 씀",
+  "example_sentence": "서류는 자필로 작성해야 합니다."
+ },
+ {
+  "part_number": 32,
+  "seq": 4,
+  "korean_word": "증서",
+  "english_word": "certificate",
+  "meaning_ko": "어떤 사실을 증명하는 서류",
+  "example_sentence": "그는 부동산 증서를 가지고 있다."
+ },
+ {
+  "part_number": 32,
+  "seq": 5,
+  "korean_word": "대필",
+  "english_word": "ghostwriting",
+  "meaning_ko": "남을 대신해 글을 써주는 것",
+  "example_sentence": "친구가 내 숙제를 대필해 주었어요."
+ },
+ {
+  "part_number": 32,
+  "seq": 6,
+  "korean_word": "효력",
+  "english_word": "validity",
+  "meaning_ko": "법이나 규칙이 실제로 가지는 힘",
+  "example_sentence": "이 계약은 다음 달부터 효력이 발생해요."
+ },
+ {
+  "part_number": 32,
+  "seq": 7,
+  "korean_word": "진의",
+  "english_word": "true intention",
+  "meaning_ko": "진정한 뜻이나 의도",
+  "example_sentence": "그의 진의는 나중에 밝혀졌다."
+ },
+ {
+  "part_number": 32,
+  "seq": 8,
+  "korean_word": "성립",
+  "english_word": "establishment",
+  "meaning_ko": "일이 이루어져서 존재하게 됨",
+  "example_sentence": "두 회사의 합병이 성립되었다."
+ },
+ {
+  "part_number": 33,
+  "seq": 1,
+  "korean_word": "고단",
+  "english_word": "hardship",
+  "meaning_ko": "몸이나 마음이 매우 힘든 상태",
+  "example_sentence": "그는 고단한 하루를 마치고 집에 돌아왔다."
+ },
+ {
+  "part_number": 33,
+  "seq": 2,
+  "korean_word": "우환",
+  "english_word": "worry",
+  "meaning_ko": "집안이나 가족에게 닥친 근심거리",
+  "example_sentence": "그는 집안에 우환이 생겨 걱정이 많았다."
+ },
+ {
+  "part_number": 33,
+  "seq": 3,
+  "korean_word": "누각",
+  "english_word": "pavilion",
+  "meaning_ko": "기둥을 세우고 지붕을 얹은 정자 같은 건물",
+  "example_sentence": "강가에 누각을 지어 휴식을 취했다."
+ },
+ {
+  "part_number": 33,
+  "seq": 4,
+  "korean_word": "유유자적",
+  "english_word": "carefree life",
+  "meaning_ko": "느긋하고 한가롭게 살아가는 모습",
+  "example_sentence": "그는 산속에서 유유자적하게 살고 있다."
+ },
+ {
+  "part_number": 33,
+  "seq": 5,
+  "korean_word": "이치",
+  "english_word": "reason",
+  "meaning_ko": "사물의 근본 원리나 도리",
+  "example_sentence": "세상의 이치를 깨닫는 것이 중요하다."
+ },
+ {
+  "part_number": 33,
+  "seq": 6,
+  "korean_word": "뭇",
+  "english_word": "numerous",
+  "meaning_ko": "많은 수의",
+  "example_sentence": "산에 뭇 나무가 울창하게 자라 있다."
+ },
+ {
+  "part_number": 33,
+  "seq": 7,
+  "korean_word": "장차",
+  "english_word": "in the future",
+  "meaning_ko": "앞으로 다가올 때",
+  "example_sentence": "장차 무엇을 할지 계획을 세워야 해요."
+ },
+ {
+  "part_number": 33,
+  "seq": 8,
+  "korean_word": "끼니",
+  "english_word": "meal",
+  "meaning_ko": "하루에 일정한 시간마다 먹는 밥",
+  "example_sentence": "바빠서 끼니를 거르는 일이 많아요."
+ },
+ {
+  "part_number": 34,
+  "seq": 1,
+  "korean_word": "의문",
+  "english_word": "question",
+  "meaning_ko": "궁금하거나 의아하게 여기는 것",
+  "example_sentence": "그의 대답에 대해 의문이 생겼다."
+ },
+ {
+  "part_number": 34,
+  "seq": 2,
+  "korean_word": "유사",
+  "english_word": "similarity",
+  "meaning_ko": "서로 비슷함",
+  "example_sentence": "두 그림은 색상 면에서 유사해요."
+ },
+ {
+  "part_number": 34,
+  "seq": 3,
+  "korean_word": "상응",
+  "english_word": "correspondence",
+  "meaning_ko": "서로 맞추어 대응함",
+  "example_sentence": "이 프로젝트는 팀의 기대에 상응하는 성과를 내지 못했다."
+ },
+ {
+  "part_number": 34,
+  "seq": 4,
+  "korean_word": "경관",
+  "english_word": "landscape",
+  "meaning_ko": "아름다운 자연 풍경이나 장면",
+  "example_sentence": "그곳의 경관은 매우 아름다워요."
+ },
+ {
+  "part_number": 34,
+  "seq": 5,
+  "korean_word": "회의감",
+  "english_word": "feeling of doubt",
+  "meaning_ko": "무언가에 대해 의심하거나 확신하지 못하는 감정",
+  "example_sentence": "그는 프로젝트 성공에 대해 회의감을 갖고 있다."
+ },
+ {
+  "part_number": 34,
+  "seq": 6,
+  "korean_word": "점층적",
+  "english_word": "gradational",
+  "meaning_ko": "점차 강도가 높아지는 방식",
+  "example_sentence": "이야기가 점층적으로 긴장감을 더해 갔다."
+ },
+ {
+  "part_number": 34,
+  "seq": 7,
+  "korean_word": "연쇄적",
+  "english_word": "sequential",
+  "meaning_ko": "사건이나 과정이 사슬처럼 연결된 상태",
+  "example_sentence": "문제들이 연쇄적으로 발생했다."
+ },
+ {
+  "part_number": 34,
+  "seq": 8,
+  "korean_word": "동경",
+  "english_word": "longing",
+  "meaning_ko": "이상적인 것을 향한 강한 소망",
+  "example_sentence": "그는 바다를 향한 동경을 가지고 있었다."
+ },
+ {
+  "part_number": 35,
+  "seq": 1,
+  "korean_word": "우활",
+  "english_word": "naivety",
+  "meaning_ko": "사리에 어둡고 세상 물정을 잘 모르다.",
+  "example_sentence": "그는 우활하게 세상과 맞서며 자신의 길을 걸었다."
+ },
+ {
+  "part_number": 35,
+  "seq": 2,
+  "korean_word": "불화",
+  "english_word": "discord",
+  "meaning_ko": "의견이 맞지 않아 갈등하는 상태",
+  "example_sentence": "그들은 서로 의견이 맞지 않아 불화를 겪었다."
+ },
+ {
+  "part_number": 35,
+  "seq": 3,
+  "korean_word": "감수",
+  "english_word": "endure",
+  "meaning_ko": "어려움을 참고 받아들임",
+  "example_sentence": "그는 불편을 감수하고 친구를 도와주었다."
+ },
+ {
+  "part_number": 35,
+  "seq": 4,
+  "korean_word": "윤리적",
+  "english_word": "ethical",
+  "meaning_ko": "도덕적으로 올바른 것과 관련된 것",
+  "example_sentence": "윤리적인 판단이 중요한 상황이에요."
+ },
+ {
+  "part_number": 35,
+  "seq": 5,
+  "korean_word": "괴리",
+  "english_word": "alienation",
+  "meaning_ko": "실제와 이상이 서로 달라 생기는 차이",
+  "example_sentence": "꿈과 현실의 괴리를 느꼈다."
+ },
+ {
+  "part_number": 35,
+  "seq": 6,
+  "korean_word": "인식",
+  "english_word": "perception",
+  "meaning_ko": "무언가를 알고 이해하는 것",
+  "example_sentence": "그는 문제의 심각성을 인식했다."
+ },
+ {
+  "part_number": 35,
+  "seq": 7,
+  "korean_word": "고독감",
+  "english_word": "sense of loneliness",
+  "meaning_ko": "혼자라고 느껴지는 외로움",
+  "example_sentence": "새로운 곳에 와서 고독감을 느꼈다."
+ },
+ {
+  "part_number": 35,
+  "seq": 8,
+  "korean_word": "긍정",
+  "english_word": "affirmation",
+  "meaning_ko": "사물이나 상황을 좋게 생각하는 태도",
+  "example_sentence": "그는 긍정의 자세로 어려움을 극복했다."
+ },
+ {
+  "part_number": 36,
+  "seq": 1,
+  "korean_word": "완상",
+  "english_word": "appreciation",
+  "meaning_ko": "사물을 감상하며 즐기고 소중히 여김",
+  "example_sentence": "그는 꽃을 완상의 대상으로 삼아 바라보았다."
+ },
+ {
+  "part_number": 36,
+  "seq": 2,
+  "korean_word": "존재",
+  "english_word": "existence",
+  "meaning_ko": "실제로 있는 것",
+  "example_sentence": "그 동물은 전설 속에만 존재한다고 한다."
+ },
+ {
+  "part_number": 36,
+  "seq": 3,
+  "korean_word": "비견",
+  "english_word": "comparison",
+  "meaning_ko": "서로 견줄 만한 상태",
+  "example_sentence": "그는 유명 화가에 비견될 만한 재능을 가지고 있다."
+ },
+ {
+  "part_number": 36,
+  "seq": 4,
+  "korean_word": "결별",
+  "english_word": "parting",
+  "meaning_ko": "서로 관계를 끊고 헤어짐",
+  "example_sentence": "그들은 오랜 고민 끝에 결별을 택했다."
+ },
+ {
+  "part_number": 36,
+  "seq": 5,
+  "korean_word": "속세",
+  "english_word": "mundane world",
+  "meaning_ko": "현실 세계, 인간 사회",
+  "example_sentence": "그는 속세를 떠나 산속에서 조용히 살고 있다."
+ },
+ {
+  "part_number": 36,
+  "seq": 6,
+  "korean_word": "심리적",
+  "english_word": "psychological",
+  "meaning_ko": "마음이나 정신과 관련된 것",
+  "example_sentence": "시험 전날 심리적 압박감을 느꼈다."
+ },
+ {
+  "part_number": 36,
+  "seq": 7,
+  "korean_word": "인식",
+  "english_word": "perception",
+  "meaning_ko": "무언가를 알고 이해하는 것",
+  "example_sentence": "그 문제에 대한 인식이 달라졌다."
+ },
+ {
+  "part_number": 36,
+  "seq": 8,
+  "korean_word": "대상",
+  "english_word": "object",
+  "meaning_ko": "관심이나 행위가 향하는 것",
+  "example_sentence": "연구 대상이 된 식물을 관찰했다."
+ },
+ {
+  "part_number": 37,
+  "seq": 1,
+  "korean_word": "우주",
+  "english_word": "universe",
+  "meaning_ko": "하늘과 땅을 포함한 모든 존재와 공간",
+  "example_sentence": "우주에는 수많은 별과 행성이 있다."
+ },
+ {
+  "part_number": 37,
+  "seq": 2,
+  "korean_word": "호수",
+  "english_word": "lake",
+  "meaning_ko": "땅에 고인 큰 물덩이",
+  "example_sentence": "호수 주변은 산책하기에 좋은 장소이다."
+ },
+ {
+  "part_number": 37,
+  "seq": 3,
+  "korean_word": "방천",
+  "english_word": "dike",
+  "meaning_ko": "물이 흐르는 하천이나 둑",
+  "example_sentence": "비가 오면 방천이 넘칠 수 있다."
+ },
+ {
+  "part_number": 37,
+  "seq": 4,
+  "korean_word": "불결한",
+  "english_word": "impure",
+  "meaning_ko": "깨끗하지 못한 상태",
+  "example_sentence": "방이 불결하니 청소가 필요하다."
+ },
+ {
+  "part_number": 37,
+  "seq": 5,
+  "korean_word": "요람",
+  "english_word": "cradle",
+  "meaning_ko": "아기를 재우는 작은 침대, 무엇의 시작이나 근원",
+  "example_sentence": "유럽은 고대 문명의 요람이다."
+ },
+ {
+  "part_number": 37,
+  "seq": 6,
+  "korean_word": "어족",
+  "english_word": "fish",
+  "meaning_ko": "물고기 무리나 물고기 종류",
+  "example_sentence": "이 지역 어족이 풍부하다."
+ },
+ {
+  "part_number": 37,
+  "seq": 7,
+  "korean_word": "유쾌한",
+  "english_word": "pleasant",
+  "meaning_ko": "기분이 좋고 즐거운",
+  "example_sentence": "유쾌한 분위기에서 친구들과 시간을 보냈다."
+ },
+ {
+  "part_number": 37,
+  "seq": 8,
+  "korean_word": "손님",
+  "english_word": "guest",
+  "meaning_ko": "집에 방문한 사람",
+  "example_sentence": "손님을 위해 방을 준비했다."
+ },
+ {
+  "part_number": 38,
+  "seq": 1,
+  "korean_word": "명령형",
+  "english_word": "imperative form",
+  "meaning_ko": "명령을 내리는 형태",
+  "example_sentence": "그는 명령형으로 지시를 내렸다."
+ },
+ {
+  "part_number": 38,
+  "seq": 2,
+  "korean_word": "종결",
+  "english_word": "conclusion, ending",
+  "meaning_ko": "어떤 일을 끝맺음",
+  "example_sentence": "이 사건은 새로운 증거가 없어 종결 처리되었다."
+ },
+ {
+  "part_number": 38,
+  "seq": 3,
+  "korean_word": "시상",
+  "english_word": "poetic idea",
+  "meaning_ko": "시에서 표현하고자 하는 중심 생각",
+  "example_sentence": "시의 시상이 매우 감동적이다."
+ },
+ {
+  "part_number": 38,
+  "seq": 4,
+  "korean_word": "반어적",
+  "english_word": "ironic",
+  "meaning_ko": "뜻을 반대로 표현하는 방식",
+  "example_sentence": "그 말은 반어적인 의미가 담겨 있다."
+ },
+ {
+  "part_number": 38,
+  "seq": 5,
+  "korean_word": "부각",
+  "english_word": "emphasis",
+  "meaning_ko": "두드러지게 나타냄",
+  "example_sentence": "그림의 색상을 부각하여 강조했다."
+ },
+ {
+  "part_number": 38,
+  "seq": 6,
+  "korean_word": "색채어",
+  "english_word": "color word",
+  "meaning_ko": "색깔을 나타내는 단어",
+  "example_sentence": "색채어를 통해 풍경이 더 생생해졌다."
+ },
+ {
+  "part_number": 38,
+  "seq": 7,
+  "korean_word": "특정한",
+  "english_word": "specific",
+  "meaning_ko": "여럿 중 하나를 정해 가리키는",
+  "example_sentence": "특정한 날에만 문을 여는 가게가 있다."
+ },
+ {
+  "part_number": 38,
+  "seq": 8,
+  "korean_word": "주목",
+  "english_word": "attention",
+  "meaning_ko": "관심을 두어 바라봄",
+  "example_sentence": "그의 발표가 많은 주목을 받았다."
+ },
+ {
+  "part_number": 39,
+  "seq": 1,
+  "korean_word": "고달픈",
+  "english_word": "arduous",
+  "meaning_ko": "힘들고 지친 상태",
+  "example_sentence": "그는 고달픈 하루를 보냈다."
+ },
+ {
+  "part_number": 39,
+  "seq": 2,
+  "korean_word": "극복",
+  "english_word": "overcome",
+  "meaning_ko": "어려움을 이겨내고 벗어남",
+  "example_sentence": "그는 많은 어려움을 극복했다."
+ },
+ {
+  "part_number": 39,
+  "seq": 3,
+  "korean_word": "내적",
+  "english_word": "inner",
+  "meaning_ko": "마음 속의, 내부의",
+  "example_sentence": "그는 내적 갈등을 겪고 있다."
+ },
+ {
+  "part_number": 39,
+  "seq": 4,
+  "korean_word": "심리적",
+  "english_word": "psychological",
+  "meaning_ko": "마음이나 정신과 관련된 것",
+  "example_sentence": "시험 전날 심리적 압박감을 느꼈다."
+ },
+ {
+  "part_number": 39,
+  "seq": 5,
+  "korean_word": "안정",
+  "english_word": "stability",
+  "meaning_ko": "상태가 변하지 않고 평온함",
+  "example_sentence": "그는 이제 경제적 안정이 필요하다."
+ },
+ {
+  "part_number": 39,
+  "seq": 6,
+  "korean_word": "대립적",
+  "english_word": "opposing",
+  "meaning_ko": "서로 반대하거나 맞서는 성격",
+  "example_sentence": "두 사람은 대립적 관계에 있다."
+ },
+ {
+  "part_number": 39,
+  "seq": 7,
+  "korean_word": "시어",
+  "english_word": "poetic word",
+  "meaning_ko": "시에서 사용되는 말이나 표현",
+  "example_sentence": "이 시는 아름다운 시어로 가득하다."
+ },
+ {
+  "part_number": 39,
+  "seq": 8,
+  "korean_word": "구현",
+  "english_word": "realization",
+  "meaning_ko": "구체적으로 나타냄",
+  "example_sentence": "그의 작품은 이상을 구현한 것이다."
+ },
+ {
+  "part_number": 40,
+  "seq": 1,
+  "korean_word": "지면",
+  "english_word": "",
+  "meaning_ko": "만나서 알 만한 얼굴",
+  "example_sentence": "그는 출세를 위한 지면이 부족했다."
+ },
+ {
+  "part_number": 40,
+  "seq": 2,
+  "korean_word": "주변머리",
+  "english_word": "resourcefulness",
+  "meaning_ko": "어떤 상황에서 문제를 잘 해결하는 능력",
+  "example_sentence": "그는 주변머리가 있어 어떤 일이든 잘 해결한다."
+ },
+ {
+  "part_number": 40,
+  "seq": 3,
+  "korean_word": "하숙비",
+  "english_word": "boarding fee",
+  "meaning_ko": "하숙하는 데 필요한 비용",
+  "example_sentence": "그는 하숙비를 벌기 위해 아르바이트를 했다."
+ },
+ {
+  "part_number": 40,
+  "seq": 4,
+  "korean_word": "충당",
+  "english_word": "supplement, cover",
+  "meaning_ko": "부족한 것을 채움",
+  "example_sentence": "생활비를 충당하기 위해 일을 했다."
+ },
+ {
+  "part_number": 40,
+  "seq": 5,
+  "korean_word": "노릇",
+  "english_word": "role",
+  "meaning_ko": "맡은 일이나 직업",
+  "example_sentence": "그는 친구들 사이에서 분위기를 띄우는 노릇을 잘했다."
+ },
+ {
+  "part_number": 40,
+  "seq": 6,
+  "korean_word": "치사한",
+  "english_word": "shameful",
+  "meaning_ko": "행동이나 말이 쩨쩨한",
+  "example_sentence": "친구를 배신하는 것은 치사한 행동이다."
+ },
+ {
+  "part_number": 40,
+  "seq": 7,
+  "korean_word": "뉘앙스",
+  "english_word": "nuance",
+  "meaning_ko": "말이나 표현의 미묘한 차이",
+  "example_sentence": "그의 말에 슬픔의 뉘앙스가 느껴졌다."
+ },
+ {
+  "part_number": 40,
+  "seq": 8,
+  "korean_word": "외롭다",
+  "english_word": "lonely",
+  "meaning_ko": "혼자라고 느끼며 쓸쓸한 상태",
+  "example_sentence": "그는 외롭다고 느꼈다."
+ },
+ {
+  "part_number": 41,
+  "seq": 1,
+  "korean_word": "망측",
+  "english_word": "outrageous",
+  "meaning_ko": "말이나 행동이 매우 보기 싫고 흉함",
+  "example_sentence": "그의 망측한 행동에 모두가 놀랐다."
+ },
+ {
+  "part_number": 41,
+  "seq": 2,
+  "korean_word": "습벽",
+  "english_word": "habitual fault",
+  "meaning_ko": "나쁜 버릇",
+  "example_sentence": "그는 습벽 때문에 여러 번 곤란을 겪었다."
+ },
+ {
+  "part_number": 41,
+  "seq": 3,
+  "korean_word": "도벽",
+  "english_word": "kleptomania",
+  "meaning_ko": "남의 물건을 훔치고자 하는 습관적 성향",
+  "example_sentence": "도벽은 심리적 문제로 볼 수 있다."
+ },
+ {
+  "part_number": 41,
+  "seq": 4,
+  "korean_word": "피해자",
+  "english_word": "victim",
+  "meaning_ko": "피해를 입은 사람",
+  "example_sentence": "사건의 피해자가 경찰에 도움을 요청했다."
+ },
+ {
+  "part_number": 41,
+  "seq": 5,
+  "korean_word": "처지",
+  "english_word": "circumstances",
+  "meaning_ko": "놓여 있는 형편이나 상황",
+  "example_sentence": "그의 처지는 매우 안타깝다."
+ },
+ {
+  "part_number": 41,
+  "seq": 6,
+  "korean_word": "시종",
+  "english_word": "always",
+  "meaning_ko": "처음부터 끝까지",
+  "example_sentence": "그는 시종 웃음을 잃지 않았다."
+ },
+ {
+  "part_number": 41,
+  "seq": 7,
+  "korean_word": "행투",
+  "english_word": "spite",
+  "meaning_ko": "남을 해롭게 하는 심술",
+  "example_sentence": "그의 못된 행투에 모두가 화가 났다."
+ },
+ {
+  "part_number": 41,
+  "seq": 8,
+  "korean_word": "변명",
+  "english_word": "excuse",
+  "meaning_ko": "잘못에 대해 설명하며 이유를 댐",
+  "example_sentence": "변명 대신 솔직히 사과하는 것이 좋다."
+ },
+ {
+  "part_number": 42,
+  "seq": 1,
+  "korean_word": "서술자",
+  "english_word": "narrator",
+  "meaning_ko": "이야기를 전하는 사람",
+  "example_sentence": "서술자가 사건의 배경을 생생히 설명하여 독자의 이해를 도왔다."
+ },
+ {
+  "part_number": 42,
+  "seq": 2,
+  "korean_word": "행적",
+  "english_word": "actions, deeds",
+  "meaning_ko": "사람이 지나온 일이나 발자취",
+  "example_sentence": "그의 행적을 조사해 보았다."
+ },
+ {
+  "part_number": 42,
+  "seq": 3,
+  "korean_word": "요약",
+  "english_word": "summary",
+  "meaning_ko": "내용을 간단히 줄여 정리함",
+  "example_sentence": "긴 이야기를 요약해서 말해 주세요."
+ },
+ {
+  "part_number": 42,
+  "seq": 4,
+  "korean_word": "동시적",
+  "english_word": "simultaneous",
+  "meaning_ko": "동시에 일어나는 것",
+  "example_sentence": "두 사건이 동시적으로 발생했다."
+ },
+ {
+  "part_number": 42,
+  "seq": 5,
+  "korean_word": "병치",
+  "english_word": "juxtaposition",
+  "meaning_ko": "나란히 놓음",
+  "example_sentence": "두 가지 의견을 병치하여 비교했다."
+ },
+ {
+  "part_number": 42,
+  "seq": 6,
+  "korean_word": "상이한",
+  "english_word": "different",
+  "meaning_ko": "서로 다른 상태",
+  "example_sentence": "그들은 상이한 의견을 가지고 있었다."
+ },
+ {
+  "part_number": 42,
+  "seq": 7,
+  "korean_word": "내적 독백",
+  "english_word": "internal monologue",
+  "meaning_ko": "스스로 생각하는 말을 혼자서 함",
+  "example_sentence": "소설에서 주인공의 내적 독백이 자주 등장한다."
+ },
+ {
+  "part_number": 42,
+  "seq": 8,
+  "korean_word": "내면 의식",
+  "english_word": "inner consciousness",
+  "meaning_ko": "마음속 깊은 곳의 생각이나 감정",
+  "example_sentence": "그 장면은 그의 내면 의식을 잘 드러낸다."
+ },
+ {
+  "part_number": 43,
+  "seq": 1,
+  "korean_word": "관습",
+  "english_word": "convention",
+  "meaning_ko": "오랜 기간 동안 사회에서 자연스럽게 형성된 행동 양식",
+  "example_sentence": "사람들은 특별한 날에 가족과 함께하는 것을 관습으로 여긴다."
+ },
+ {
+  "part_number": 43,
+  "seq": 2,
+  "korean_word": "회귀",
+  "english_word": "return",
+  "meaning_ko": "다시 돌아오는 것",
+  "example_sentence": "그는 어린 시절로 회귀하는 꿈을 꾸며 과거의 행복했던 순간들을 떠올렸다."
+ },
+ {
+  "part_number": 43,
+  "seq": 3,
+  "korean_word": "선택",
+  "english_word": "choice",
+  "meaning_ko": "여러 가지 중에서 고르는 것",
+  "example_sentence": "그는 건강을 위해 점심 메뉴로 샐러드를 선택했다."
+ },
+ {
+  "part_number": 43,
+  "seq": 4,
+  "korean_word": "무조건적",
+  "english_word": "unconditional",
+  "meaning_ko": "어떤 조건 없이 그대로 받아들이는 것",
+  "example_sentence": "부모는 자녀에게 무조건적인 사랑을 베푼다."
+ },
+ {
+  "part_number": 43,
+  "seq": 5,
+  "korean_word": "수용",
+  "english_word": "acceptance",
+  "meaning_ko": "어떤 것을 받아들임",
+  "example_sentence": "그는 다른 사람의 의견을 기꺼이 수용했다."
+ },
+ {
+  "part_number": 43,
+  "seq": 6,
+  "korean_word": "가치관",
+  "english_word": "values",
+  "meaning_ko": "무엇을 중요하게 생각하는 생각이나 신념",
+  "example_sentence": "그는 존경과 정직을 중시하는 가치관을 지니고 있다."
+ },
+ {
+  "part_number": 43,
+  "seq": 7,
+  "korean_word": "포기",
+  "english_word": "abandonment",
+  "meaning_ko": "하고자 했던 일을 그만두는 것",
+  "example_sentence": "그는 중간에 포기하지 않고 끝까지 도전했다."
+ },
+ {
+  "part_number": 43,
+  "seq": 8,
+  "korean_word": "고민",
+  "english_word": "contemplation",
+  "meaning_ko": "문제에 대해 깊이 생각하는 상태",
+  "example_sentence": "진로를 선택하는 데 많은 고민이 필요하다."
+ },
+ {
+  "part_number": 44,
+  "seq": 1,
+  "korean_word": "악인",
+  "english_word": "villain",
+  "meaning_ko": "나쁜 일을 하는 사람",
+  "example_sentence": "동화에서 악인은 항상 벌을 받는다."
+ },
+ {
+  "part_number": 44,
+  "seq": 2,
+  "korean_word": "대리자",
+  "english_word": "representative",
+  "meaning_ko": "대신하여 일을 맡아 처리하는 사람",
+  "example_sentence": "그는 대리자를 통해 업무를 처리했다."
+ },
+ {
+  "part_number": 44,
+  "seq": 3,
+  "korean_word": "정치적",
+  "english_word": "political",
+  "meaning_ko": "정치와 관련된 것",
+  "example_sentence": "그 문제는 정치적 관점에서 다루어졌다."
+ },
+ {
+  "part_number": 44,
+  "seq": 4,
+  "korean_word": "대립",
+  "english_word": "opposition",
+  "meaning_ko": "서로 반대하거나 맞섬",
+  "example_sentence": "두 의견은 강하게 대립했다."
+ },
+ {
+  "part_number": 44,
+  "seq": 5,
+  "korean_word": "선인",
+  "english_word": "virtuous person",
+  "meaning_ko": "착하고 좋은 사람",
+  "example_sentence": "그는 선인으로서 사람들에게 존경받았다."
+ },
+ {
+  "part_number": 44,
+  "seq": 6,
+  "korean_word": "곤경",
+  "english_word": "predicament",
+  "meaning_ko": "어려운 상황이나 곤란한 처지",
+  "example_sentence": "그는 갑작스러운 곤경에 빠졌다."
+ },
+ {
+  "part_number": 44,
+  "seq": 7,
+  "korean_word": "궁극적",
+  "english_word": "ultimate",
+  "meaning_ko": "최종적인 또는 가장 중요한 상태",
+  "example_sentence": "우리의 궁극적인 목표는 행복이다."
+ },
+ {
+  "part_number": 44,
+  "seq": 8,
+  "korean_word": "몰락",
+  "english_word": "downfall",
+  "meaning_ko": "쇠퇴하여 없어짐",
+  "example_sentence": "한때 번성했던 왕국이 몰락했다."
+ },
+ {
+  "part_number": 45,
+  "seq": 1,
+  "korean_word": "청중",
+  "english_word": "audience",
+  "meaning_ko": "발표나 공연 등을 듣거나 보는 사람들",
+  "example_sentence": "청중은 발표자의 설명에 집중했다."
+ },
+ {
+  "part_number": 45,
+  "seq": 2,
+  "korean_word": "짐작",
+  "english_word": "guess",
+  "meaning_ko": "상황을 보고 대략적으로 추측하는 것",
+  "example_sentence": "그는 친구의 기분을 짐작해 위로해 주었다."
+ },
+ {
+  "part_number": 45,
+  "seq": 3,
+  "korean_word": "상호 작용",
+  "english_word": "interaction",
+  "meaning_ko": "서로 주고받으며 영향을 미치는 것",
+  "example_sentence": "식물과 벌은 상호 작용을 통해 꽃가루를 나눈다."
+ },
+ {
+  "part_number": 45,
+  "seq": 4,
+  "korean_word": "요청",
+  "english_word": "request",
+  "meaning_ko": "어떤 것을 해달라고 부탁하는 것",
+  "example_sentence": "친구가 숙제를 도와 달라고 요청했다."
+ },
+ {
+  "part_number": 45,
+  "seq": 5,
+  "korean_word": "사전 지식",
+  "english_word": "prior knowledge",
+  "meaning_ko": "미리 알고 있는 지식",
+  "example_sentence": "이 책은 독자들이 사전 지식 없이도 쉽게 이해할 수 있도록 쓰여졌다."
+ },
+ {
+  "part_number": 45,
+  "seq": 6,
+  "korean_word": "조정",
+  "english_word": "adjustment",
+  "meaning_ko": "상황에 맞게 맞추는 것",
+  "example_sentence": "그는 계획을 조금 조정했다."
+ },
+ {
+  "part_number": 45,
+  "seq": 7,
+  "korean_word": "견해",
+  "english_word": "opinion",
+  "meaning_ko": "어떤 주제에 대해 가진 생각이나 의견",
+  "example_sentence": "그의 견해는 친구와 달랐다."
+ },
+ {
+  "part_number": 45,
+  "seq": 8,
+  "korean_word": "인용",
+  "english_word": "quotation",
+  "meaning_ko": "다른 사람의 말을 가져와 사용하는 것",
+  "example_sentence": "그는 책에서 인용한 구절을 발표에 넣었다."
+ },
+ {
+  "part_number": 46,
+  "seq": 1,
+  "korean_word": "침입",
+  "english_word": "invasion",
+  "meaning_ko": "다른 영역이나 지역에 들어오는 것",
+  "example_sentence": "고양이가 새의 둥지에 침입하지 못하도록 조심해야 한다."
+ },
+ {
+  "part_number": 46,
+  "seq": 2,
+  "korean_word": "외래 생물",
+  "english_word": "alien species",
+  "meaning_ko": "원래 서식지가 아닌 곳에 들어와 살아가는 생물",
+  "example_sentence": "외래 생물 중 일부는 생태계를 위협할 수 있어."
+ },
+ {
+  "part_number": 46,
+  "seq": 3,
+  "korean_word": "교지",
+  "english_word": "school magazine",
+  "meaning_ko": "학교에서 발행하는 잡지나 책",
+  "example_sentence": "교지에 환경 보호에 관한 글을 실었다."
+ },
+ {
+  "part_number": 46,
+  "seq": 4,
+  "korean_word": "정착",
+  "english_word": "settlement",
+  "meaning_ko": "새로운 곳에 자리 잡고 머무르는 것",
+  "example_sentence": "새들이 이 숲에 정착해서 둥지를 지었어."
+ },
+ {
+  "part_number": 46,
+  "seq": 5,
+  "korean_word": "다양성",
+  "english_word": "diversity",
+  "meaning_ko": "여러 가지 다양한 상태나 특성",
+  "example_sentence": "생물 다양성을 지키는 것이 중요해."
+ },
+ {
+  "part_number": 46,
+  "seq": 6,
+  "korean_word": "부정적",
+  "english_word": "negative",
+  "meaning_ko": "좋지 않거나 해로운 것",
+  "example_sentence": "부정적인 생각을 바꾸는 것이 중요해."
+ },
+ {
+  "part_number": 46,
+  "seq": 7,
+  "korean_word": "생태계",
+  "english_word": "ecosystem",
+  "meaning_ko": "생물이 사는 환경과 그 안에서 상호작용하는 관계",
+  "example_sentence": "생태계를 보호하는 것은 우리 모두의 책임이야."
+ },
+ {
+  "part_number": 46,
+  "seq": 8,
+  "korean_word": "국내",
+  "english_word": "domestic",
+  "meaning_ko": "한 나라의 안이나 내부",
+  "example_sentence": "국내 여행을 가기 위해 계획을 세웠다."
+ },
+ {
+  "part_number": 47,
+  "seq": 1,
+  "korean_word": "부적절",
+  "english_word": "inappropriate",
+  "meaning_ko": "상황에 맞지 않음",
+  "example_sentence": "그 행동은 친구에게 부적절하게 느껴질 수 있어."
+ },
+ {
+  "part_number": 47,
+  "seq": 2,
+  "korean_word": "조사",
+  "english_word": "particle",
+  "meaning_ko": "단어와 단어를 이어주는 말",
+  "example_sentence": "‘에’라는 조사는 장소를 나타낼 때 사용해."
+ },
+ {
+  "part_number": 47,
+  "seq": 3,
+  "korean_word": "교체",
+  "english_word": "replacement",
+  "meaning_ko": "다른 것으로 바꾸는 것",
+  "example_sentence": "선생님이 그림 도구를 새것으로 교체해 주셨어."
+ },
+ {
+  "part_number": 47,
+  "seq": 4,
+  "korean_word": "중복",
+  "english_word": "redundancy",
+  "meaning_ko": "같은 것이 여러 번 겹침",
+  "example_sentence": "중복된 단어를 지우고 글을 다듬었어."
+ },
+ {
+  "part_number": 47,
+  "seq": 5,
+  "korean_word": "수정",
+  "english_word": "revision",
+  "meaning_ko": "잘못된 것을 고침",
+  "example_sentence": "선생님이 숙제의 틀린 부분을 수정해 주셨어."
+ },
+ {
+  "part_number": 47,
+  "seq": 6,
+  "korean_word": "접속어",
+  "english_word": "conjunction",
+  "meaning_ko": "문장을 이어주는 말",
+  "example_sentence": "'그리고'는 문장을 연결해 주는 접속어야."
+ },
+ {
+  "part_number": 47,
+  "seq": 7,
+  "korean_word": "통일성",
+  "english_word": "unity",
+  "meaning_ko": "하나의 흐름으로 잘 맞추는 것",
+  "example_sentence": "글의 통일성을 위해 비슷한 표현을 써야 해."
+ },
+ {
+  "part_number": 47,
+  "seq": 8,
+  "korean_word": "삭제",
+  "english_word": "deletion",
+  "meaning_ko": "없애거나 지우는 것",
+  "example_sentence": "선생님은 불필요한 부분을 삭제하라고 하셨어."
+ },
+ {
+  "part_number": 48,
+  "seq": 1,
+  "korean_word": "품사",
+  "english_word": "part of speech",
+  "meaning_ko": "문장에서 단어가 쓰이는 역할",
+  "example_sentence": "품사를 이해하면 문장을 더 잘 분석할 수 있어요."
+ },
+ {
+  "part_number": 48,
+  "seq": 2,
+  "korean_word": "형용사",
+  "english_word": "adjective",
+  "meaning_ko": "사람이나 사물의 성질이나 상태를 나타내는 단어",
+  "example_sentence": "형용사를 사용해 문장을 생동감 있게 만들 수 있어요."
+ },
+ {
+  "part_number": 48,
+  "seq": 3,
+  "korean_word": "동사",
+  "english_word": "verb",
+  "meaning_ko": "행동이나 상태를 나타내는 단어",
+  "example_sentence": "뛰다, 걷다 같은 단어는 동사에 해당해요."
+ },
+ {
+  "part_number": 48,
+  "seq": 4,
+  "korean_word": "조사",
+  "english_word": "particle",
+  "meaning_ko": "문장에서 단어와 단어를 이어주는 말",
+  "example_sentence": "은/는, 이/가와 같은 조사는 문장에 필수적이에요."
+ },
+ {
+  "part_number": 48,
+  "seq": 5,
+  "korean_word": "수사",
+  "english_word": "numeral",
+  "meaning_ko": "수량이나 순서를 나타내는 말",
+  "example_sentence": "첫째, 둘째와 같은 단어는 수사예요."
+ },
+ {
+  "part_number": 48,
+  "seq": 6,
+  "korean_word": "관형사",
+  "english_word": "determiner",
+  "meaning_ko": "명사 앞에서 명사를 꾸며 주는 단어",
+  "example_sentence": "새, 헌 같은 단어는 관형사예요."
+ },
+ {
+  "part_number": 48,
+  "seq": 7,
+  "korean_word": "체언",
+  "english_word": "nominal",
+  "meaning_ko": "명사, 대명사 등을 포함한 단어",
+  "example_sentence": "체언은 문장에서 주어로 자주 사용돼요."
+ },
+ {
+  "part_number": 48,
+  "seq": 8,
+  "korean_word": "분류",
+  "english_word": "classification",
+  "meaning_ko": "항목을 기준에 따라 나누는 것",
+  "example_sentence": "단어를 분류하면 더 쉽게 정리할 수 있어요."
+ },
+ {
+  "part_number": 49,
+  "seq": 1,
+  "korean_word": "유료",
+  "english_word": "paid",
+  "meaning_ko": "돈을 지불해야 하는 것",
+  "example_sentence": "유료 서비스로 더 많은 기능을 이용할 수 있어요."
+ },
+ {
+  "part_number": 49,
+  "seq": 2,
+  "korean_word": "OTT",
+  "english_word": "over-the-top",
+  "meaning_ko": "인터넷을 통해 제공되는 동영상 서비스",
+  "example_sentence": "OTT로 영화를 집에서 편하게 볼 수 있어요."
+ },
+ {
+  "part_number": 49,
+  "seq": 3,
+  "korean_word": "둔화",
+  "english_word": "slowdown",
+  "meaning_ko": "속도나 성장세가 느려짐",
+  "example_sentence": "성장세가 둔화되어 기업이 대책을 마련 중이에요."
+ },
+ {
+  "part_number": 49,
+  "seq": 4,
+  "korean_word": "수익",
+  "english_word": "profit",
+  "meaning_ko": "벌어들인 이익",
+  "example_sentence": "사업의 수익이 꾸준히 증가하고 있어요."
+ },
+ {
+  "part_number": 49,
+  "seq": 5,
+  "korean_word": "구독료",
+  "english_word": "subscription fee",
+  "meaning_ko": "정기적으로 내는 서비스 이용료",
+  "example_sentence": "매달 구독료를 내고 잡지를 받아 보고 있어요."
+ },
+ {
+  "part_number": 49,
+  "seq": 6,
+  "korean_word": "요금제",
+  "english_word": "pricing plan",
+  "meaning_ko": "일정한 요금으로 서비스나 상품을 제공하는 방식",
+  "example_sentence": "저렴한 요금제를 선택해 이용하고 있어요."
+ },
+ {
+  "part_number": 49,
+  "seq": 7,
+  "korean_word": "체제",
+  "english_word": "system",
+  "meaning_ko": "조직이나 구조의 형태",
+  "example_sentence": "회사의 체제를 개편하여 효율을 높였어요."
+ },
+ {
+  "part_number": 49,
+  "seq": 8,
+  "korean_word": "신설",
+  "english_word": "establishment",
+  "meaning_ko": "새롭게 설치하거나 세움",
+  "example_sentence": "도서관에 새로운 섹션이 신설되었어요."
+ },
+ {
+  "part_number": 50,
+  "seq": 1,
+  "korean_word": "구독자",
+  "english_word": "subscriber",
+  "meaning_ko": "콘텐츠를 정기적으로 보는 사람",
+  "example_sentence": "구독자는 매주 새로운 영상을 받을 수 있어요."
+ },
+ {
+  "part_number": 50,
+  "seq": 2,
+  "korean_word": "참고",
+  "english_word": "reference",
+  "meaning_ko": "정보를 도움으로 삼는 것",
+  "example_sentence": "책을 참고하여 숙제를 완성했어요."
+ },
+ {
+  "part_number": 50,
+  "seq": 3,
+  "korean_word": "적정",
+  "english_word": "appropriate",
+  "meaning_ko": "알맞은 정도",
+  "example_sentence": "적정 온도를 유지해야 식물이 잘 자라요."
+ },
+ {
+  "part_number": 50,
+  "seq": 4,
+  "korean_word": "표시",
+  "english_word": "indication",
+  "meaning_ko": "눈에 보이도록 나타냄",
+  "example_sentence": "지도에 길을 표시해서 찾기 쉽게 했어요."
+ },
+ {
+  "part_number": 50,
+  "seq": 5,
+  "korean_word": "제시",
+  "english_word": "presentation",
+  "meaning_ko": "앞에 내어 보임",
+  "example_sentence": "선생님이 새로운 과제를 제시하셨어요."
+ },
+ {
+  "part_number": 50,
+  "seq": 6,
+  "korean_word": "간략",
+  "english_word": "brief",
+  "meaning_ko": "짧고 간단하게 줄임",
+  "example_sentence": "설명을 간략하게 해 주어서 이해하기 쉬웠어요."
+ },
+ {
+  "part_number": 50,
+  "seq": 7,
+  "korean_word": "과정",
+  "english_word": "process",
+  "meaning_ko": "일이 진행되는 단계",
+  "example_sentence": "요리 과정을 하나하나 따라 했어요."
+ },
+ {
+  "part_number": 50,
+  "seq": 8,
+  "korean_word": "녹화",
+  "english_word": "recording",
+  "meaning_ko": "영상이나 소리를 기록하여 저장함",
+  "example_sentence": "수업을 녹화해서 다시 볼 수 있어요."
+ },
+ {
+  "part_number": 51,
+  "seq": 1,
+  "korean_word": "종합",
+  "english_word": "synthesis",
+  "meaning_ko": "여러 가지를 모아 하나로 합치는 것",
+  "example_sentence": "선생님은 다양한 의견을 종합해 결론을 내렸다."
+ },
+ {
+  "part_number": 51,
+  "seq": 2,
+  "korean_word": "산재",
+  "english_word": "scattered",
+  "meaning_ko": "여기저기 흩어져 있음",
+  "example_sentence": "산재한 책들을 정리하는 데 시간이 걸렸다."
+ },
+ {
+  "part_number": 51,
+  "seq": 3,
+  "korean_word": "디지털",
+  "english_word": "digital",
+  "meaning_ko": "전자 기기나 컴퓨터와 관련된 것",
+  "example_sentence": "디지털 시계는 시간을 정확히 알려준다."
+ },
+ {
+  "part_number": 51,
+  "seq": 4,
+  "korean_word": "환경",
+  "english_word": "environment",
+  "meaning_ko": "우리를 둘러싼 주변의 모든 것",
+  "example_sentence": "아기는 청결한 환경에서 자라는 것이 중요하다."
+ },
+ {
+  "part_number": 51,
+  "seq": 5,
+  "korean_word": "해소",
+  "english_word": "resolution",
+  "meaning_ko": "문제나 어려움을 해결하여 없앰",
+  "example_sentence": "긴장을 해소하기 위해 산책을 했다."
+ },
+ {
+  "part_number": 51,
+  "seq": 6,
+  "korean_word": "전략",
+  "english_word": "strategy",
+  "meaning_ko": "목표를 이루기 위한 계획",
+  "example_sentence": "게임에서 승리하기 위해 전략을 세웠다."
+ },
+ {
+  "part_number": 51,
+  "seq": 7,
+  "korean_word": "활용",
+  "english_word": "utilization",
+  "meaning_ko": "어떤 것을 잘 이용함",
+  "example_sentence": "새로운 교재를 활용해 공부를 했다."
+ },
+ {
+  "part_number": 51,
+  "seq": 8,
+  "korean_word": "유용한",
+  "english_word": "useful",
+  "meaning_ko": "쓰기에 좋고 도움이 되는",
+  "example_sentence": "이 책은 유용한 정보를 많이 담고 있다."
+ },
+ {
+  "part_number": 52,
+  "seq": 1,
+  "korean_word": "판매",
+  "english_word": "sale",
+  "meaning_ko": "물건을 팔아 넘김",
+  "example_sentence": "상점에서 과일의 판매가 빠르게 이루어졌다."
+ },
+ {
+  "part_number": 52,
+  "seq": 2,
+  "korean_word": "사례",
+  "english_word": "example",
+  "meaning_ko": "어떤 일이 실제로 일어난 예",
+  "example_sentence": "그는 자신의 경험을 사례로 들어 청중을 설득했다."
+ },
+ {
+  "part_number": 52,
+  "seq": 3,
+  "korean_word": "열거",
+  "english_word": "enumeration",
+  "meaning_ko": "하나씩 죽 나열함",
+  "example_sentence": "회의 중에 문제점들을 열거하고 해결 방안을 논의했다."
+ },
+ {
+  "part_number": 52,
+  "seq": 4,
+  "korean_word": "유산",
+  "english_word": "inheritance",
+  "meaning_ko": "부모나 조상이 남긴 재산",
+  "example_sentence": "그 가족은 큰 유산을 받았다."
+ },
+ {
+  "part_number": 52,
+  "seq": 5,
+  "korean_word": "상속",
+  "english_word": "succession",
+  "meaning_ko": "부모나 조상으로부터 재산이나 권리를 물려받음",
+  "example_sentence": "그는 아버지의 재산을 상속받았다."
+ },
+ {
+  "part_number": 52,
+  "seq": 6,
+  "korean_word": "비교",
+  "english_word": "comparison",
+  "meaning_ko": "둘 이상의 것을 견주어 봄",
+  "example_sentence": "두 친구의 키를 비교해 보았다."
+ },
+ {
+  "part_number": 52,
+  "seq": 7,
+  "korean_word": "대조",
+  "english_word": "contrast",
+  "meaning_ko": "서로 반대되거나 다른 점을 견주어 봄",
+  "example_sentence": "그림의 밝은 색과 어두운 색을 대조해 보았다."
+ },
+ {
+  "part_number": 52,
+  "seq": 8,
+  "korean_word": "저작권",
+  "english_word": "copyright",
+  "meaning_ko": "창작물에 대한 권리",
+  "example_sentence": "작가는 자신의 책에 대한 저작권을 가지고 있다."
+ },
+ {
+  "part_number": 53,
+  "seq": 1,
+  "korean_word": "정당",
+  "english_word": "political party",
+  "meaning_ko": "정치적 의견이 같은 사람들이 모인 단체",
+  "example_sentence": "그 정당은 환경 보호를 중요하게 생각해요."
+ },
+ {
+  "part_number": 53,
+  "seq": 2,
+  "korean_word": "정치",
+  "english_word": "politics",
+  "meaning_ko": "나라를 다스리는 일",
+  "example_sentence": "시민들은 정치 참여를 통해 자신의 목소리를 낼 수 있다."
+ },
+ {
+  "part_number": 53,
+  "seq": 3,
+  "korean_word": "민주적",
+  "english_word": "democratic",
+  "meaning_ko": "모든 사람이 동등하게 의견을 나눌 수 있는 방식",
+  "example_sentence": "학급 회장은 민주적인 투표로 뽑았다."
+ },
+ {
+  "part_number": 53,
+  "seq": 4,
+  "korean_word": "운영 체제",
+  "english_word": "operating system",
+  "meaning_ko": "컴퓨터를 관리하고 작동하게 하는 기본 소프트웨어",
+  "example_sentence": "컴퓨터의 운영 체제가 업데이트되었다."
+ },
+ {
+  "part_number": 53,
+  "seq": 5,
+  "korean_word": "권력",
+  "english_word": "power",
+  "meaning_ko": "남을 지배하거나 다스리는 힘",
+  "example_sentence": "권력을 남용하면 안 돼요."
+ },
+ {
+  "part_number": 53,
+  "seq": 6,
+  "korean_word": "과두제",
+  "english_word": "oligarchy",
+  "meaning_ko": "소수의 사람들이 권력을 가지는 정치 제도",
+  "example_sentence": "과두제 하에서는 대중의 의견이 충분히 반영되지 않을 위험이 있다."
+ },
+ {
+  "part_number": 53,
+  "seq": 7,
+  "korean_word": "수직적",
+  "english_word": "vertical",
+  "meaning_ko": "위에서 아래로 내려오는 방식",
+  "example_sentence": "수직적인 리더십은 위계 질서를 강조하지만 창의성을 제한할 수 있다."
+ },
+ {
+  "part_number": 53,
+  "seq": 8,
+  "korean_word": "효율성",
+  "english_word": "efficiency",
+  "meaning_ko": "적은 노력으로 큰 효과를 내는 성질",
+  "example_sentence": "새로운 방법으로 효율성이 높아졌어요."
+ },
+ {
+  "part_number": 54,
+  "seq": 1,
+  "korean_word": "정밀",
+  "english_word": "precision",
+  "meaning_ko": "아주 세밀하고 정확함",
+  "example_sentence": "정밀 검사를 통해 작은 결함을 찾아냈다."
+ },
+ {
+  "part_number": 54,
+  "seq": 2,
+  "korean_word": "독보적",
+  "english_word": "unrivaled",
+  "meaning_ko": "다른 것과 비교할 수 없을 정도로 뛰어남",
+  "example_sentence": "그는 독보적인 그림 실력을 가지고 있다."
+ },
+ {
+  "part_number": 54,
+  "seq": 3,
+  "korean_word": "기업",
+  "english_word": "company",
+  "meaning_ko": "이익을 얻기 위해 상품을 만드는 단체",
+  "example_sentence": "이 기업은 친환경 제품을 생산하여 많은 소비자들의 신뢰를 얻고 있다."
+ },
+ {
+  "part_number": 54,
+  "seq": 4,
+  "korean_word": "보유",
+  "english_word": "possession",
+  "meaning_ko": "가지고 있거나 소유함",
+  "example_sentence": "회사는 최신 기술을 보유한 인재를 채용하려고 한다."
+ },
+ {
+  "part_number": 54,
+  "seq": 5,
+  "korean_word": "점유율",
+  "english_word": "market share",
+  "meaning_ko": "시장에서 차지하는 비율",
+  "example_sentence": "스마트폰 시장에서 A사의 점유율이 50%를 넘어섰다."
+ },
+ {
+  "part_number": 54,
+  "seq": 6,
+  "korean_word": "주주",
+  "english_word": "shareholder",
+  "meaning_ko": "회사의 주식을 가진 사람",
+  "example_sentence": "주가는 하락했지만 장기적으로 회사의 가치를 믿는 주주들이 많다."
+ },
+ {
+  "part_number": 54,
+  "seq": 7,
+  "korean_word": "경영진",
+  "english_word": "management team",
+  "meaning_ko": "회사의 운영을 책임지는 사람들",
+  "example_sentence": "경영진은 회사의 발전을 위해 열심히 일해요."
+ },
+ {
+  "part_number": 54,
+  "seq": 8,
+  "korean_word": "의결",
+  "english_word": "resolution",
+  "meaning_ko": "모여서 어떤 결정을 내림",
+  "example_sentence": "학급 회의에서 의결을 통해 규칙을 정했다."
+ },
+ {
+  "part_number": 55,
+  "seq": 1,
+  "korean_word": "포장재",
+  "english_word": "packaging material",
+  "meaning_ko": "물건을 싸서 보호하는 재료",
+  "example_sentence": "포장재를 이용해 선물을 예쁘게 포장했다."
+ },
+ {
+  "part_number": 55,
+  "seq": 2,
+  "korean_word": "세제",
+  "english_word": "detergent",
+  "meaning_ko": "깨끗하게 씻는 데 사용하는 물질",
+  "example_sentence": "세제를 사용해 접시를 깨끗이 닦았다."
+ },
+ {
+  "part_number": 55,
+  "seq": 3,
+  "korean_word": "성형",
+  "english_word": "molding",
+  "meaning_ko": "원하는 모양으로 만드는 것",
+  "example_sentence": "3D 프린터는 복잡한 구조물을 성형하는 데 적합한 도구이다."
+ },
+ {
+  "part_number": 55,
+  "seq": 4,
+  "korean_word": "거푸집",
+  "english_word": "mold",
+  "meaning_ko": "물건을 만들 때 사용하는 틀",
+  "example_sentence": "콘크리트를 부은 후 거푸집이 완전히 마를 때까지 기다려야 한다."
+ },
+ {
+  "part_number": 55,
+  "seq": 5,
+  "korean_word": "조형",
+  "english_word": "shaping",
+  "meaning_ko": "모양을 만드는 과정",
+  "example_sentence": "미술 시간에 흙으로 동물 모양을 조형했다."
+ },
+ {
+  "part_number": 55,
+  "seq": 6,
+  "korean_word": "압력",
+  "english_word": "pressure",
+  "meaning_ko": "누르는 힘",
+  "example_sentence": "풍선을 불 때 압력이 너무 세면 터질 수 있다."
+ },
+ {
+  "part_number": 55,
+  "seq": 7,
+  "korean_word": "고분자",
+  "english_word": "polymer",
+  "meaning_ko": "크고 긴 분자 구조를 가진 물질",
+  "example_sentence": "고분자 기술은 의류 산업에서도 활용되어 방수성과 통기성이 뛰어난 소재를 만들 수 있다."
+ },
+ {
+  "part_number": 55,
+  "seq": 8,
+  "korean_word": "화합물",
+  "english_word": "compound",
+  "meaning_ko": "두 가지 이상의 물질이 합쳐진 물질",
+  "example_sentence": "물은 수소와 산소가 결합된 화합물이다."
+ },
+ {
+  "part_number": 56,
+  "seq": 1,
+  "korean_word": "윤리학",
+  "english_word": "ethics",
+  "meaning_ko": "옳고 그름을 연구하는 학문",
+  "example_sentence": "윤리학자들은 인공지능의 발전이 가져올 도덕적 문제를 연구하고 있다."
+ },
+ {
+  "part_number": 56,
+  "seq": 2,
+  "korean_word": "선",
+  "english_word": "good",
+  "meaning_ko": "착하고 올바른 것",
+  "example_sentence": "선을 행하는 것은 좋은 일이다."
+ },
+ {
+  "part_number": 56,
+  "seq": 3,
+  "korean_word": "도덕",
+  "english_word": "morality",
+  "meaning_ko": "올바른 행동을 중요하게 여기는 마음",
+  "example_sentence": "아이들에게 도덕 교육은 올바른 가치관을 형성하는 데 중요한 역할을 한다."
+ },
+ {
+  "part_number": 56,
+  "seq": 4,
+  "korean_word": "해명",
+  "english_word": "explanation",
+  "meaning_ko": "어떤 사실을 분명하게 밝힘",
+  "example_sentence": "나는 친구에게 오해를 해명하였다."
+ },
+ {
+  "part_number": 56,
+  "seq": 5,
+  "korean_word": "그르다",
+  "english_word": "wrong",
+  "meaning_ko": "옳지 않거나 잘못되다",
+  "example_sentence": "그는 친구를 오해해서 그른 판단을 했다."
+ },
+ {
+  "part_number": 56,
+  "seq": 6,
+  "korean_word": "객관적",
+  "english_word": "objective",
+  "meaning_ko": "개인의 의견이 아닌 사실에 근거한",
+  "example_sentence": "과학 실험은 객관적으로 해야 한다."
+ },
+ {
+  "part_number": 56,
+  "seq": 7,
+  "korean_word": "진리",
+  "english_word": "truth",
+  "meaning_ko": "참되고 변하지 않는 사실",
+  "example_sentence": "진리는 감춰지더라도 결국 드러나기 마련이다."
+ },
+ {
+  "part_number": 56,
+  "seq": 8,
+  "korean_word": "적합성",
+  "english_word": "suitability",
+  "meaning_ko": "어떤 조건에 잘 맞는 성질",
+  "example_sentence": "제품의 적합성을 검증하기 위해 여러 가지 테스트를 진행했다."
+ },
+ {
+  "part_number": 57,
+  "seq": 1,
+  "korean_word": "판단",
+  "english_word": "judgment",
+  "meaning_ko": "어떤 사실이나 상태를 평가하여 결론을 내리는 것",
+  "example_sentence": "그의 판단은 대체로 정확했다."
+ },
+ {
+  "part_number": 57,
+  "seq": 2,
+  "korean_word": "단독",
+  "english_word": "independent",
+  "meaning_ko": "혼자 또는 하나로 이루어진 상태",
+  "example_sentence": "이 사건은 단독으로 처리해야 한다."
+ },
+ {
+  "part_number": 57,
+  "seq": 3,
+  "korean_word": "진술",
+  "english_word": "statement",
+  "meaning_ko": "어떤 사실이나 의견을 말하거나 씀",
+  "example_sentence": "목격자는 사건에 대해 진술했다."
+ },
+ {
+  "part_number": 57,
+  "seq": 4,
+  "korean_word": "조건문",
+  "english_word": "conditional sentence",
+  "meaning_ko": "어떤 조건이 성립될 때 결과를 나타내는 문장",
+  "example_sentence": "‘비가 오면 산책을 가지 않는다’는 조건문이다."
+ },
+ {
+  "part_number": 57,
+  "seq": 5,
+  "korean_word": "속성",
+  "english_word": "attribute",
+  "meaning_ko": "어떤 대상이 본래 가지고 있는 성질",
+  "example_sentence": "이 제품은 내구성이 뛰어난 속성을 가지고 있다."
+ },
+ {
+  "part_number": 57,
+  "seq": 6,
+  "korean_word": "부여",
+  "english_word": "granting",
+  "meaning_ko": "어떤 가치를 주거나 권리를 줌",
+  "example_sentence": "이 권리는 법적으로 부여된 것이다."
+ },
+ {
+  "part_number": 57,
+  "seq": 7,
+  "korean_word": "표절",
+  "english_word": "plagiarism",
+  "meaning_ko": "다른 사람의 작품을 자기 것처럼 사용하는 것",
+  "example_sentence": "표절은 학문적 양심을 훼손하는 행위이다."
+ },
+ {
+  "part_number": 57,
+  "seq": 8,
+  "korean_word": "맥락",
+  "english_word": "context",
+  "meaning_ko": "어떤 내용이 전개되는 상황이나 배경",
+  "example_sentence": "이 문장은 맥락에 따라 의미가 달라진다."
+ },
+ {
+  "part_number": 58,
+  "seq": 1,
+  "korean_word": "양가",
+  "english_word": "both families",
+  "meaning_ko": "결혼한 두 집안",
+  "example_sentence": "결혼식에는 양가의 가족들이 모였다."
+ },
+ {
+  "part_number": 58,
+  "seq": 2,
+  "korean_word": "시운",
+  "english_word": "fortune of the times",
+  "meaning_ko": "그 시기의 운명이나 상황",
+  "example_sentence": "시운이 좋아서 일이 잘 풀렸다."
+ },
+ {
+  "part_number": 58,
+  "seq": 3,
+  "korean_word": "간신",
+  "english_word": "treacherous subject",
+  "meaning_ko": "나라를 속이고 나쁜 일을 하는 신하",
+  "example_sentence": "왕은 간신의 말을 믿지 않았다."
+ },
+ {
+  "part_number": 58,
+  "seq": 4,
+  "korean_word": "모해",
+  "english_word": "plotting harm",
+  "meaning_ko": "나쁜 방법으로 남을 해치려는 것",
+  "example_sentence": "모해를 당하지 않도록 조심해야 한다."
+ },
+ {
+  "part_number": 58,
+  "seq": 5,
+  "korean_word": "유배",
+  "english_word": "exile",
+  "meaning_ko": "죄를 지어 먼 곳으로 쫓겨남",
+  "example_sentence": "옛날에는 죄인이 유배를 가는 일이 많았다."
+ },
+ {
+  "part_number": 58,
+  "seq": 6,
+  "korean_word": "소첩",
+  "english_word": "your humble wife",
+  "meaning_ko": "여자가 자신을 낮춰 부르는 말",
+  "example_sentence": "소첩은 대감의 뜻을 따르겠습니다."
+ },
+ {
+  "part_number": 58,
+  "seq": 7,
+  "korean_word": "원통",
+  "english_word": "injustice",
+  "meaning_ko": "억울하고 슬픔",
+  "example_sentence": "아버지는 억울한 누명을 쓴 뒤 원통함에 밤잠을 이루지 못했다."
+ },
+ {
+  "part_number": 58,
+  "seq": 8,
+  "korean_word": "별세",
+  "english_word": "passing away",
+  "meaning_ko": "죽음을 완곡하게 표현하는 말",
+  "example_sentence": "할아버지께서 별세하셨다."
+ },
+ {
+  "part_number": 59,
+  "seq": 1,
+  "korean_word": "망자",
+  "english_word": "deceased",
+  "meaning_ko": "죽은 사람",
+  "example_sentence": "망자의 뜻을 받들어 유산을 공익 재단에 기부했다."
+ },
+ {
+  "part_number": 59,
+  "seq": 2,
+  "korean_word": "제문",
+  "english_word": "funeral oration",
+  "meaning_ko": "죽은 사람에게 바치는 글",
+  "example_sentence": "그는 망자를 위한 제문을 정성껏 작성했다."
+ },
+ {
+  "part_number": 59,
+  "seq": 3,
+  "korean_word": "성상",
+  "english_word": "sovereign",
+  "meaning_ko": "지위가 높은 임금을 높여 부르는 말",
+  "example_sentence": "성상께 올리는 글이 정중하게 작성되었다."
+ },
+ {
+  "part_number": 59,
+  "seq": 4,
+  "korean_word": "표문",
+  "english_word": "petition",
+  "meaning_ko": "임금에게 올리는 글",
+  "example_sentence": "왕에게 올리는 표문에는 충성과 헌신의 뜻이 담겨 있었다."
+ },
+ {
+  "part_number": 59,
+  "seq": 5,
+  "korean_word": "원통함",
+  "english_word": "grievance",
+  "meaning_ko": "억울하고 분한 마음",
+  "example_sentence": "원통함을 풀기 위해 사건을 바로잡았다."
+ },
+ {
+  "part_number": 59,
+  "seq": 6,
+  "korean_word": "경과",
+  "english_word": "progress",
+  "meaning_ko": "어떤 일이 지나가는 과정",
+  "example_sentence": "사건의 경과를 정확히 기록했다."
+ },
+ {
+  "part_number": 59,
+  "seq": 7,
+  "korean_word": "실상",
+  "english_word": "reality",
+  "meaning_ko": "실제의 모습이나 상태",
+  "example_sentence": "이 책은 당시 사회의 실상을 잘 보여준다."
+ },
+ {
+  "part_number": 59,
+  "seq": 8,
+  "korean_word": "서두",
+  "english_word": "introduction",
+  "meaning_ko": "글의 첫머리 부분",
+  "example_sentence": "서두에서 문제의 배경을 설명하고 있다."
+ },
+ {
+  "part_number": 60,
+  "seq": 1,
+  "korean_word": "공적",
+  "english_word": "public",
+  "meaning_ko": "나라나 사회를 위해 하는 일",
+  "example_sentence": "그는 공적인 일에 관심이 많아 공무원이 되었다."
+ },
+ {
+  "part_number": 60,
+  "seq": 2,
+  "korean_word": "사적",
+  "english_word": "private",
+  "meaning_ko": "개인적인 일이나 관계",
+  "example_sentence": "사적인 이야기는 친구들과만 나눴다."
+ },
+ {
+  "part_number": 60,
+  "seq": 3,
+  "korean_word": "가문",
+  "english_word": "family",
+  "meaning_ko": "같은 조상에서 이어진 가족",
+  "example_sentence": "우리 가문은 전통을 중요시한다."
+ },
+ {
+  "part_number": 60,
+  "seq": 4,
+  "korean_word": "당위",
+  "english_word": "necessity",
+  "meaning_ko": "반드시 해야 하는 일",
+  "example_sentence": "환경 보호는 미래 세대를 위해 반드시 실천해야 할 당위적 과제다."
+ },
+ {
+  "part_number": 60,
+  "seq": 5,
+  "korean_word": "가담",
+  "english_word": "participation",
+  "meaning_ko": "어떤 일에 참여함",
+  "example_sentence": "시위에 가담한 학생들이 자유와 권리를 주장했다."
+ },
+ {
+  "part_number": 60,
+  "seq": 6,
+  "korean_word": "동력",
+  "english_word": "driving force",
+  "meaning_ko": "움직이게 하는 힘",
+  "example_sentence": "바람이 풍차의 동력이 되었다."
+ },
+ {
+  "part_number": 60,
+  "seq": 7,
+  "korean_word": "현실계",
+  "english_word": "real world",
+  "meaning_ko": "실제로 존재하는 세상",
+  "example_sentence": "현실계의 문제를 해결하는 것이 중요하다."
+ },
+ {
+  "part_number": 60,
+  "seq": 8,
+  "korean_word": "비현실계",
+  "english_word": "unreal world",
+  "meaning_ko": "상상 속이나 꿈에서만 있는 세상",
+  "example_sentence": "이야기 속의 마법사는 비현실계에서 온다."
+ },
+ {
+  "part_number": 61,
+  "seq": 1,
+  "korean_word": "선비",
+  "english_word": "scholar",
+  "meaning_ko": "학문을 배우고 덕을 쌓는 사람",
+  "example_sentence": "옛날 선비들은 책을 많이 읽었어요."
+ },
+ {
+  "part_number": 61,
+  "seq": 2,
+  "korean_word": "뜻을 두다",
+  "english_word": "to set one's mind",
+  "meaning_ko": "어떤 목표나 바람을 마음속에 품다.",
+  "example_sentence": "친구는 의사가 되기로 뜻을 두었어요."
+ },
+ {
+  "part_number": 61,
+  "seq": 3,
+  "korean_word": "육경",
+  "english_word": "six classics",
+  "meaning_ko": "유교에서 중요한 여섯 가지 경전 《시경》, 《서경》, 《예기》, 《악경》, 《역경》, 《춘추》",
+  "example_sentence": "선비들은 육경을 공부하며 지혜를 얻었어요."
+ },
+ {
+  "part_number": 61,
+  "seq": 4,
+  "korean_word": "사서",
+  "english_word": "historical records",
+  "meaning_ko": "역사와 관련된 책들",
+  "example_sentence": "사서를 읽으면 고대 왕조의 역사를 알 수 있어요."
+ },
+ {
+  "part_number": 61,
+  "seq": 5,
+  "korean_word": "글귀",
+  "english_word": "phrase",
+  "meaning_ko": "짧은 글이나 문장",
+  "example_sentence": "책에 적힌 글귀가 마음에 들었어요."
+ },
+ {
+  "part_number": 61,
+  "seq": 6,
+  "korean_word": "재주",
+  "english_word": "talent",
+  "meaning_ko": "어떤 일을 잘할 수 있는 능력",
+  "example_sentence": "그는 그림 그리는 재주가 뛰어나요."
+ },
+ {
+  "part_number": 61,
+  "seq": 7,
+  "korean_word": "기이",
+  "english_word": "unusual",
+  "meaning_ko": "흔하지 않고 독특한",
+  "example_sentence": "냇가에서 기이한 돌을 발견했다."
+ },
+ {
+  "part_number": 61,
+  "seq": 8,
+  "korean_word": "과거",
+  "english_word": "state examination",
+  "meaning_ko": "조선시대에 관리가 되기 위해 치른 시험",
+  "example_sentence": "조선시대에는 과거에 합격해야 벼슬을 할 수 있었어요."
+ },
+ {
+  "part_number": 62,
+  "seq": 1,
+  "korean_word": "열거",
+  "english_word": "enumeration",
+  "meaning_ko": "여러 가지를 차례대로 늘어놓음",
+  "example_sentence": "회의에서 참석자들은 문제점들을 열거하며 해결 방안을 논의했다."
+ },
+ {
+  "part_number": 62,
+  "seq": 2,
+  "korean_word": "대조",
+  "english_word": "contrast",
+  "meaning_ko": "두 가지를 비교하여 차이점을 나타냄",
+  "example_sentence": "이 글은 행복과 슬픔을 대조하여 감정을 전달한다."
+ },
+ {
+  "part_number": 62,
+  "seq": 3,
+  "korean_word": "대구적 표현",
+  "english_word": "",
+  "meaning_ko": "비슷한 구조를 가진 문장이 나란히 이어지는 표현",
+  "example_sentence": "‘가는 길마다 꽃이 피고, 오는 길마다 새가 운다’는 대구적 표현의 예이다."
+ },
+ {
+  "part_number": 62,
+  "seq": 4,
+  "korean_word": "반어적 표현",
+  "english_word": "",
+  "meaning_ko": "말의 겉뜻과 속뜻이 반대인 표현",
+  "example_sentence": "잘못한 사람에게 ‘정말 잘하셨네요!’라고 말하는 것은 반어적 표현이다."
+ },
+ {
+  "part_number": 62,
+  "seq": 5,
+  "korean_word": "계절적 배경",
+  "english_word": "",
+  "meaning_ko": "계절을 바탕으로 이야기의 분위기를 만드는 것",
+  "example_sentence": "영화는 봄이라는 계절적 배경을 통해 새로운 시작과 희망의 메시지를 전달했다."
+ },
+ {
+  "part_number": 62,
+  "seq": 6,
+  "korean_word": "향토적 분위기",
+  "english_word": "",
+  "meaning_ko": "지역 특유의 정취를 나타내는 분위기",
+  "example_sentence": "이 소설은 향토적 분위기를 잘 살렸다."
+ },
+ {
+  "part_number": 62,
+  "seq": 7,
+  "korean_word": "해학적 표현",
+  "english_word": "",
+  "meaning_ko": "재미있고 익살스러운 표현",
+  "example_sentence": "이 연극은 해학적 표현을 통해 무거운 사회적 주제를 가볍고 유쾌하게 풀어냈다."
+ },
+ {
+  "part_number": 62,
+  "seq": 8,
+  "korean_word": "우호적 관계",
+  "english_word": "",
+  "meaning_ko": "서로 사이가 좋은 관계",
+  "example_sentence": "두 나라는 우호적 관계를 유지해 왔다."
+ },
+ {
+  "part_number": 63,
+  "seq": 1,
+  "korean_word": "당면",
+  "english_word": "facing",
+  "meaning_ko": "지금 바로 눈앞에 있는 상황",
+  "example_sentence": "우리는 당면한 문제를 함께 해결해야 한다."
+ },
+ {
+  "part_number": 63,
+  "seq": 2,
+  "korean_word": "양상",
+  "english_word": "aspect",
+  "meaning_ko": "어떤 일이나 현상이 나타나는 모양",
+  "example_sentence": "비가 오면서 날씨의 양상이 바뀌었다."
+ },
+ {
+  "part_number": 63,
+  "seq": 3,
+  "korean_word": "요행",
+  "english_word": "luck",
+  "meaning_ko": "우연히 찾아온 행운",
+  "example_sentence": "요행을 바라지 않고 열심히 공부했다."
+ },
+ {
+  "part_number": 63,
+  "seq": 4,
+  "korean_word": "당대",
+  "english_word": "contemporary",
+  "meaning_ko": "바로 그 시대",
+  "example_sentence": "그는 당대 최고의 음악가로 인정받으며 여러 나라에서 공연을 펼쳤다."
+ },
+ {
+  "part_number": 63,
+  "seq": 5,
+  "korean_word": "세속적",
+  "english_word": "worldly",
+  "meaning_ko": "세상의 평범하고 현실적인 것",
+  "example_sentence": "그는 세속적 성공보다는 내적인 성장을 더 중요하게 여겼다."
+ },
+ {
+  "part_number": 63,
+  "seq": 6,
+  "korean_word": "권면",
+  "english_word": "exhortation",
+  "meaning_ko": "어떤 일을 하도록 권유하고 격려함",
+  "example_sentence": "선생님은 학생들에게 열심히 공부하라고 권면하셨다."
+ },
+ {
+  "part_number": 63,
+  "seq": 7,
+  "korean_word": "운명론",
+  "english_word": "fatalism",
+  "meaning_ko": "모든 일이 운명에 의해 결정된다고 믿는 생각",
+  "example_sentence": "운명론에 빠지지 않고 노력하는 것이 중요하다."
+ },
+ {
+  "part_number": 63,
+  "seq": 8,
+  "korean_word": "주체",
+  "english_word": "subject",
+  "meaning_ko": "스스로 책임을 지고 행동하는 존재",
+  "example_sentence": "사람은 자신의 삶의 주체가 되어야 한다."
+ },
+ {
+  "part_number": 64,
+  "seq": 1,
+  "korean_word": "저주",
+  "english_word": "curse",
+  "meaning_ko": "다른 사람에게 나쁜 일이 생기기를 바라는 것",
+  "example_sentence": "마녀는 왕자에게 저주를 걸었다고 한다."
+ },
+ {
+  "part_number": 64,
+  "seq": 2,
+  "korean_word": "낙인",
+  "english_word": "stigma",
+  "meaning_ko": "마음속에 깊이 남아 있는 나쁜 인식",
+  "example_sentence": "거짓말쟁이라는 낙인이 찍혀 속상했다."
+ },
+ {
+  "part_number": 64,
+  "seq": 3,
+  "korean_word": "죄악감",
+  "english_word": "sense of guilt",
+  "meaning_ko": "잘못한 일에 대한 죄스러운 느낌",
+  "example_sentence": "친구에게 실수해서 죄악감을 느꼈다."
+ },
+ {
+  "part_number": 64,
+  "seq": 4,
+  "korean_word": "불길",
+  "english_word": "ominous",
+  "meaning_ko": "좋지 않게 느껴지는 상태",
+  "example_sentence": "날씨가 흐려져서 뭔가 불길한 느낌이 들었다."
+ },
+ {
+  "part_number": 64,
+  "seq": 5,
+  "korean_word": "참호",
+  "english_word": "trench",
+  "meaning_ko": "전투 시 몸을 숨기기 위해 땅을 판 구덩이",
+  "example_sentence": "병사들은 참호에 숨었다."
+ },
+ {
+  "part_number": 64,
+  "seq": 6,
+  "korean_word": "유해",
+  "english_word": "remains",
+  "meaning_ko": "죽은 사람의 몸",
+  "example_sentence": "고고학자들이 옛 유해를 발견했다."
+ },
+ {
+  "part_number": 64,
+  "seq": 7,
+  "korean_word": "수습",
+  "english_word": "collection",
+  "meaning_ko": "흩어진 것을 모아서 정리함",
+  "example_sentence": "태풍이 지나간 뒤 마을 사람들이 피해를 수습했다."
+ },
+ {
+  "part_number": 64,
+  "seq": 8,
+  "korean_word": "매장",
+  "english_word": "burial",
+  "meaning_ko": "땅에 묻어 장사 지냄",
+  "example_sentence": "가족들은 할아버지를 고향에 매장했다."
+ },
+ {
+  "part_number": 65,
+  "seq": 1,
+  "korean_word": "능동적",
+  "english_word": "active",
+  "meaning_ko": "스스로 움직이며 활동하는 태도",
+  "example_sentence": "그는 공부에 능동적인 태도를 보인다."
+ },
+ {
+  "part_number": 65,
+  "seq": 2,
+  "korean_word": "집약",
+  "english_word": "concentration",
+  "meaning_ko": "여러 가지를 한곳에 모음",
+  "example_sentence": "책은 지식의 집약체라고 할 수 있다."
+ },
+ {
+  "part_number": 65,
+  "seq": 3,
+  "korean_word": "연상",
+  "english_word": "association",
+  "meaning_ko": "한 가지로부터 다른 것을 생각해 냄",
+  "example_sentence": "노란색은 햇살을 연상시킨다."
+ },
+ {
+  "part_number": 65,
+  "seq": 4,
+  "korean_word": "염원",
+  "english_word": "earnest desire",
+  "meaning_ko": "간절히 바라는 마음",
+  "example_sentence": "모두의 염원이 이뤄지길 바란다."
+ },
+ {
+  "part_number": 65,
+  "seq": 5,
+  "korean_word": "관념적",
+  "english_word": "conceptual",
+  "meaning_ko": "실제보다는 생각에 의한 것",
+  "example_sentence": "그의 설명은 너무 관념적이어서 구체적인 상황을 이해하기 어려웠다."
+ },
+ {
+  "part_number": 65,
+  "seq": 6,
+  "korean_word": "부여",
+  "english_word": "grant",
+  "meaning_ko": "의미나 가치를 줌",
+  "example_sentence": "선생님은 학생들에게 1인 1역할을 부여했다."
+ },
+ {
+  "part_number": 65,
+  "seq": 7,
+  "korean_word": "이념",
+  "english_word": "ideology",
+  "meaning_ko": "기본적인 생각이나 신념",
+  "example_sentence": "다양한 이념을 가진 사람들이 한자리에 모여 서로의 생각을 공유했다."
+ },
+ {
+  "part_number": 65,
+  "seq": 8,
+  "korean_word": "편향",
+  "english_word": "bias",
+  "meaning_ko": "한쪽으로 치우치는 것",
+  "example_sentence": "편향된 정보는 문제를 일으킬 수 있다."
+ },
+ {
+  "part_number": 66,
+  "seq": 1,
+  "korean_word": "부정적",
+  "english_word": "negative",
+  "meaning_ko": "좋지 않은 방향이나 태도",
+  "example_sentence": "부정적인 생각은 기분을 나쁘게 만들어요."
+ },
+ {
+  "part_number": 66,
+  "seq": 2,
+  "korean_word": "응고",
+  "english_word": "coagulation",
+  "meaning_ko": "액체가 굳어서 단단해짐",
+  "example_sentence": "뜨거운 초콜릿은 냉장고에 넣자마자 빠르게 응고되었다."
+ },
+ {
+  "part_number": 66,
+  "seq": 3,
+  "korean_word": "긍정적",
+  "english_word": "positive",
+  "meaning_ko": "좋고 밝은 태도나 생각",
+  "example_sentence": "긍정적인 마음이 건강에 좋아요."
+ },
+ {
+  "part_number": 66,
+  "seq": 4,
+  "korean_word": "재편",
+  "english_word": "reorganization",
+  "meaning_ko": "새롭게 다시 구성함",
+  "example_sentence": "우리는 팀을 재편하여 더 효율적으로 일했다."
+ },
+ {
+  "part_number": 66,
+  "seq": 5,
+  "korean_word": "심리 요법",
+  "english_word": "psychological therapy",
+  "meaning_ko": "마음의 문제를 해결하는 치료 방법",
+  "example_sentence": "심리 요법을 통해 마음이 편해졌어요."
+ },
+ {
+  "part_number": 66,
+  "seq": 6,
+  "korean_word": "일환",
+  "english_word": "part (of a larger effort)",
+  "meaning_ko": "큰 일의 한 부분",
+  "example_sentence": "환경 보호의 일환으로 나무를 심었어요."
+ },
+ {
+  "part_number": 66,
+  "seq": 7,
+  "korean_word": "재구성",
+  "english_word": "reconstruction",
+  "meaning_ko": "다시 구성하여 만들기",
+  "example_sentence": "우리는 책의 내용을 재구성해서 발표했다."
+ },
+ {
+  "part_number": 66,
+  "seq": 8,
+  "korean_word": "대응",
+  "english_word": "response",
+  "meaning_ko": "상황에 맞추어 대처함",
+  "example_sentence": "화재에 대비한 대응 훈련을 했다."
+ },
+ {
+  "part_number": 67,
+  "seq": 1,
+  "korean_word": "청산",
+  "english_word": "green mountain",
+  "meaning_ko": "푸르고 깨끗한 산",
+  "example_sentence": "청산에 가서 맑은 공기를 마셨어요."
+ },
+ {
+  "part_number": 67,
+  "seq": 2,
+  "korean_word": "발을 풀다",
+  "english_word": "rest one’s legs",
+  "meaning_ko": "걷다가 잠시 쉬는 것",
+  "example_sentence": "산책 후 벤치에 앉아 발을 풀었다."
+ },
+ {
+  "part_number": 67,
+  "seq": 3,
+  "korean_word": "상수리",
+  "english_word": "acorn",
+  "meaning_ko": "참나무에서 나는 열매",
+  "example_sentence": "다람쥐는 겨울을 대비해 상수리 열매를 모으기 시작했다."
+ },
+ {
+  "part_number": 67,
+  "seq": 4,
+  "korean_word": "인가",
+  "english_word": "house or village",
+  "meaning_ko": "사람들이 모여 사는 집이나 마을",
+  "example_sentence": "산을 내려다보니 작은 인가가 보였다."
+ },
+ {
+  "part_number": 67,
+  "seq": 5,
+  "korean_word": "구절",
+  "english_word": "phrase",
+  "meaning_ko": "짧은 문장이나 글",
+  "example_sentence": "시의 아름다운 구절이 마음에 남았다."
+ },
+ {
+  "part_number": 67,
+  "seq": 6,
+  "korean_word": "여울물",
+  "english_word": "rapids",
+  "meaning_ko": "강이나 시내의 물살이 세게 흐르는 곳",
+  "example_sentence": "여울물 소리가 시원하게 들렸다."
+ },
+ {
+  "part_number": 67,
+  "seq": 7,
+  "korean_word": "야성",
+  "english_word": "wild nature",
+  "meaning_ko": "야생에서 자라며 지닌 본래의 성질",
+  "example_sentence": "동물원에 있는 호랑이에게도 야성이 남아 있다."
+ },
+ {
+  "part_number": 67,
+  "seq": 8,
+  "korean_word": "순결",
+  "english_word": "purity",
+  "meaning_ko": "더럽혀지지 않고 깨끗함",
+  "example_sentence": "백합은 순결을 상징하는 꽃으로 알려져 있다."
+ },
+ {
+  "part_number": 68,
+  "seq": 1,
+  "korean_word": "인격화",
+  "english_word": "personification",
+  "meaning_ko": "사람이 아닌 것을 사람처럼 표현함",
+  "example_sentence": "시인은 달을 인격화하여 그리움과 외로움을 표현했다."
+ },
+ {
+  "part_number": 68,
+  "seq": 2,
+  "korean_word": "화자",
+  "english_word": "speaker",
+  "meaning_ko": "시나 글에서 말하는 사람",
+  "example_sentence": "이 시의 화자는 과거를 회상하며 슬픔을 담담히 표현하고 있다."
+ },
+ {
+  "part_number": 68,
+  "seq": 3,
+  "korean_word": "내포",
+  "english_word": "implication",
+  "meaning_ko": "어떤 뜻이나 느낌을 속에 담음",
+  "example_sentence": "그의 말은 단순해 보이지만 깊은 철학적 메시지를 내포하고 있었다."
+ },
+ {
+  "part_number": 68,
+  "seq": 4,
+  "korean_word": "한정",
+  "english_word": "limitation",
+  "meaning_ko": "범위를 정해서 제한함",
+  "example_sentence": "그 모임에는 한정된 인원만 참석할 수 있다."
+ },
+ {
+  "part_number": 68,
+  "seq": 5,
+  "korean_word": "포착",
+  "english_word": "capture",
+  "meaning_ko": "놓치지 않고 잡아냄",
+  "example_sentence": "사진작가는 한순간의 아름다움을 정확히 포착해 냈다."
+ },
+ {
+  "part_number": 68,
+  "seq": 6,
+  "korean_word": "명시",
+  "english_word": "specification",
+  "meaning_ko": "분명하게 나타내어 보임",
+  "example_sentence": "선생님은 숙제의 조건을 명시해 주셨다."
+ },
+ {
+  "part_number": 68,
+  "seq": 7,
+  "korean_word": "시상",
+  "english_word": "poetic inspiration",
+  "meaning_ko": "시에서 주제를 생각해 내거나 표현하는 것",
+  "example_sentence": "그는 감성적인 풍경을 보며 시상을 떠올렸다."
+ },
+ {
+  "part_number": 68,
+  "seq": 8,
+  "korean_word": "투영",
+  "english_word": "projection",
+  "meaning_ko": "자신의 생각이나 감정을 다른 것에 비추어 표현함",
+  "example_sentence": "시인은 자신의 외로움을 달에 투영하여 표현했다."
+ },
+ {
+  "part_number": 69,
+  "seq": 1,
+  "korean_word": "절대자",
+  "english_word": "absolute being",
+  "meaning_ko": "세상 모든 것에 우위에 있는 존재",
+  "example_sentence": "그는 삶의 의미를 찾기 위해 절대자를 향한 기도를 시작했다."
+ },
+ {
+  "part_number": 69,
+  "seq": 2,
+  "korean_word": "안식",
+  "english_word": "rest",
+  "meaning_ko": "마음이 편안해지고 쉬는 상태",
+  "example_sentence": "여행은 마음에 안식을 주었다."
+ },
+ {
+  "part_number": 69,
+  "seq": 3,
+  "korean_word": "준거",
+  "english_word": "criterion",
+  "meaning_ko": "판단이나 행동의 기준",
+  "example_sentence": "학생들의 학습 평가를 위해 객관적인 준거가 필요하다."
+ },
+ {
+  "part_number": 69,
+  "seq": 4,
+  "korean_word": "인식",
+  "english_word": "recognition",
+  "meaning_ko": "어떤 것을 알고 이해함",
+  "example_sentence": "그녀는 자신의 실수를 빠르게 인식하고 사과했다."
+ },
+ {
+  "part_number": 69,
+  "seq": 5,
+  "korean_word": "세속",
+  "english_word": "worldly",
+  "meaning_ko": "세상의 평범하고 현실적인 것",
+  "example_sentence": "세속적인 욕망이 그를 진정한 행복에서 멀어지게 했다."
+ },
+ {
+  "part_number": 69,
+  "seq": 6,
+  "korean_word": "동화",
+  "english_word": "assimilation",
+  "meaning_ko": "어떤 대상과 닮아가는 것",
+  "example_sentence": "외국에 오래 살다 보니 그 문화에 동화되었다."
+ },
+ {
+  "part_number": 69,
+  "seq": 7,
+  "korean_word": "회의",
+  "english_word": "doubt",
+  "meaning_ko": "어떤 것을 믿지 못하고 의심함",
+  "example_sentence": "그는 자신의 결정에 대해 깊은 회의에 빠졌다."
+ },
+ {
+  "part_number": 69,
+  "seq": 8,
+  "korean_word": "표명",
+  "english_word": "expression",
+  "meaning_ko": "생각이나 감정을 드러내어 밝힘",
+  "example_sentence": "시민들은 정책 변화에 대한 지지를 공개적으로 표명했다."
+ },
+ {
+  "part_number": 70,
+  "seq": 1,
+  "korean_word": "지주",
+  "english_word": "support pole",
+  "meaning_ko": "물체를 떠받치는 기둥",
+  "example_sentence": "텐트를 세우기 위해 지주를 꽂았다."
+ },
+ {
+  "part_number": 70,
+  "seq": 2,
+  "korean_word": "양식",
+  "english_word": "cultivation",
+  "meaning_ko": "생물이나 식물을 기르는 방법",
+  "example_sentence": "양식 기술이 발전하면서 다양한 어종을 기를 수 있게 되었다."
+ },
+ {
+  "part_number": 70,
+  "seq": 3,
+  "korean_word": "김발",
+  "english_word": "seaweed frame",
+  "meaning_ko": "김을 말리거나 양식할 때 쓰는 틀",
+  "example_sentence": "어부들이 바다에 김발을 설치했다."
+ },
+ {
+  "part_number": 70,
+  "seq": 4,
+  "korean_word": "밀물",
+  "english_word": "high tide",
+  "meaning_ko": "바닷물이 올라오는 현상",
+  "example_sentence": "밀물이 들어오자 해변에 있던 조개들이 바닷물 속으로 사라졌다."
+ },
+ {
+  "part_number": 70,
+  "seq": 5,
+  "korean_word": "썰물",
+  "english_word": "low tide",
+  "meaning_ko": "바닷물이 빠져나가는 현상",
+  "example_sentence": "썰물이 되면 바닷가에 갯벌이 드러난다."
+ },
+ {
+  "part_number": 70,
+  "seq": 6,
+  "korean_word": "광합성",
+  "english_word": "photosynthesis",
+  "meaning_ko": "식물이 빛을 이용해 양분을 만드는 과정",
+  "example_sentence": "식물은 광합성을 통해 성장한다."
+ },
+ {
+  "part_number": 70,
+  "seq": 7,
+  "korean_word": "살균",
+  "english_word": "sterilization",
+  "meaning_ko": "세균을 죽여서 없앰",
+  "example_sentence": "주방 도구를 살균해 깨끗하게 관리해요."
+ },
+ {
+  "part_number": 70,
+  "seq": 8,
+  "korean_word": "양분",
+  "english_word": "nutrient",
+  "meaning_ko": "생물이 자라는 데 필요한 영양 물질",
+  "example_sentence": "나무는 낙엽이 썩어 만들어진 양분으로 더욱 건강하게 자란다."
+ },
+ {
+  "part_number": 71,
+  "seq": 1,
+  "korean_word": "청중",
+  "english_word": "audience",
+  "meaning_ko": "강연, 공연 등을 듣거나 보는 사람들의 무리",
+  "example_sentence": "청중은 강사의 이야기에 깊이 집중하고 있었습니다."
+ },
+ {
+  "part_number": 71,
+  "seq": 2,
+  "korean_word": "전문가",
+  "english_word": "expert",
+  "meaning_ko": "특정 분야에 많은 지식과 경험을 가지고 있는 사람",
+  "example_sentence": "전문가의 조언을 들으면 문제 해결에 큰 도움이 됩니다."
+ },
+ {
+  "part_number": 71,
+  "seq": 3,
+  "korean_word": "충족",
+  "english_word": "fulfillment",
+  "meaning_ko": "필요한 조건이나 욕구를 완전히 채움",
+  "example_sentence": "이번 정책은 시민들의 요구를 충분히 충족시킬 것입니다."
+ },
+ {
+  "part_number": 71,
+  "seq": 4,
+  "korean_word": "환기",
+  "english_word": "evocation",
+  "meaning_ko": "주의를 환기하거나 기억을 떠올리게 하는 행위",
+  "example_sentence": "그는 발표 중반에 분위기를 환기하기 위해 흥미로운 영상을 보여주었다."
+ },
+ {
+  "part_number": 71,
+  "seq": 5,
+  "korean_word": "비언어적",
+  "english_word": "nonverbal",
+  "meaning_ko": "말을 사용하지 않는, 몸짓이나 표정 등의 표현 방식",
+  "example_sentence": "발표자는 비언어적 표현을 통해 청중에게 메시지를 효과적으로 전달했다."
+ },
+ {
+  "part_number": 71,
+  "seq": 6,
+  "korean_word": "해소",
+  "english_word": "resolution",
+  "meaning_ko": "문제나 갈등 등을 해결하거나 없앰",
+  "example_sentence": "이 논의는 서로의 오해를 해소하는 데 중요한 역할을 했다."
+ },
+ {
+  "part_number": 71,
+  "seq": 7,
+  "korean_word": "용어",
+  "english_word": "terminology",
+  "meaning_ko": "특정 분야에서 사용되는 말",
+  "example_sentence": "이 과학자는 전문적인 용어를 쉽게 설명해 주었습니다."
+ },
+ {
+  "part_number": 71,
+  "seq": 8,
+  "korean_word": "개념",
+  "english_word": "concept",
+  "meaning_ko": "어떤 대상에 대한 일반적인 생각이나 관념",
+  "example_sentence": "학생들은 철학적 개념을 이해하는 데 어려움을 겪고 있었습니다."
+ },
+ {
+  "part_number": 72,
+  "seq": 1,
+  "korean_word": "진로",
+  "english_word": "career path",
+  "meaning_ko": "앞으로 나아갈 방향이나 직업의 길",
+  "example_sentence": "학교에서는 진로 상담을 해 준다."
+ },
+ {
+  "part_number": 72,
+  "seq": 2,
+  "korean_word": "유산",
+  "english_word": "heritage",
+  "meaning_ko": "조상으로부터 물려받은 문화나 물건",
+  "example_sentence": "자연 환경은 우리 후손들에게 물려줘야 할 소중한 유산이다."
+ },
+ {
+  "part_number": 72,
+  "seq": 3,
+  "korean_word": "실질적",
+  "english_word": "practical",
+  "meaning_ko": "실제로 유용하게 쓰이는 것",
+  "example_sentence": "정부는 실질적인 경제 성장을 이루기 위한 정책을 발표했다."
+ },
+ {
+  "part_number": 72,
+  "seq": 4,
+  "korean_word": "지자체",
+  "english_word": "local government",
+  "meaning_ko": "지방자치단체의 줄임말. 지역을 관리하는 정부 기관",
+  "example_sentence": "지자체에서 주민들을 위한 행사를 열었다."
+ },
+ {
+  "part_number": 72,
+  "seq": 5,
+  "korean_word": "캠페인",
+  "english_word": "campaign",
+  "meaning_ko": "사회적 목표를 위해 벌이는 활동",
+  "example_sentence": "환경 보호 캠페인에 참여했다."
+ },
+ {
+  "part_number": 72,
+  "seq": 6,
+  "korean_word": "유도",
+  "english_word": "encouragement",
+  "meaning_ko": "어떤 일을 하도록 이끎",
+  "example_sentence": "강사는 학생들의 자발적인 참여를 유도하기 위해 질문을 던졌다."
+ },
+ {
+  "part_number": 72,
+  "seq": 7,
+  "korean_word": "주도적",
+  "english_word": "leading",
+  "meaning_ko": "다른 사람을 이끄는 성향",
+  "example_sentence": "그는 모임에서 주도적인 역할을 했다."
+ },
+ {
+  "part_number": 72,
+  "seq": 8,
+  "korean_word": "동참",
+  "english_word": "participation",
+  "meaning_ko": "함께 참여함",
+  "example_sentence": "청소 봉사에 동참해 깨끗한 마을을 만들었다."
+ },
+ {
+  "part_number": 73,
+  "seq": 1,
+  "korean_word": "직위",
+  "english_word": "position",
+  "meaning_ko": "직장에서 맡은 위치나 자리",
+  "example_sentence": "그는 회사에서 높은 직위를 가지고 있다."
+ },
+ {
+  "part_number": 73,
+  "seq": 2,
+  "korean_word": "사적",
+  "english_word": "private",
+  "meaning_ko": "개인적인 것",
+  "example_sentence": "이 모임은 사적으로 열렸어요."
+ },
+ {
+  "part_number": 73,
+  "seq": 3,
+  "korean_word": "공적",
+  "english_word": "public",
+  "meaning_ko": "공공의 일이나 단체와 관련된 것",
+  "example_sentence": "그 사람은 공적 발언을 통해 의견을 밝혔다."
+ },
+ {
+  "part_number": 73,
+  "seq": 4,
+  "korean_word": "지칭",
+  "english_word": "reference",
+  "meaning_ko": "대상에 대해 가리켜 말함",
+  "example_sentence": "작가는 시에서 자연을 은유적으로 지칭하기 위해 '푸른 바다'라는 표현을 사용했다."
+ },
+ {
+  "part_number": 73,
+  "seq": 5,
+  "korean_word": "호칭",
+  "english_word": "title",
+  "meaning_ko": "사람을 부를 때 쓰는 이름이나 말",
+  "example_sentence": "아이들은 새로 전학 온 친구를 어떤 호칭으로 부를지 고민했다."
+ },
+ {
+  "part_number": 73,
+  "seq": 6,
+  "korean_word": "제삼자",
+  "english_word": "third party",
+  "meaning_ko": "대화나 일에 직접 관련되지 않은 사람",
+  "example_sentence": "그 일에는 제삼자가 관여하지 않았다."
+ },
+ {
+  "part_number": 73,
+  "seq": 7,
+  "korean_word": "비격식적",
+  "english_word": "informal",
+  "meaning_ko": "정해진 형식을 따르지 않는 것",
+  "example_sentence": "친구들끼리 대화할 때는 비격식적인 표현을 많이 사용한다."
+ },
+ {
+  "part_number": 73,
+  "seq": 8,
+  "korean_word": "친족",
+  "english_word": "kinship",
+  "meaning_ko": "가족이나 혈연 관계에 있는 사람들",
+  "example_sentence": "그는 친족들에게 소식을 전했다."
+ },
+ {
+  "part_number": 74,
+  "seq": 1,
+  "korean_word": "해역",
+  "english_word": "sea area",
+  "meaning_ko": "바다의 특정 구역",
+  "example_sentence": "태풍이 한반도 주변 해역에 접근하고 있다는 소식이 들렸다."
+ },
+ {
+  "part_number": 74,
+  "seq": 2,
+  "korean_word": "서식지",
+  "english_word": "habitat",
+  "meaning_ko": "생물이 살고 자라는 장소",
+  "example_sentence": "숲은 많은 동물의 서식지이다."
+ },
+ {
+  "part_number": 74,
+  "seq": 3,
+  "korean_word": "번식지",
+  "english_word": "breeding ground",
+  "meaning_ko": "생물이 번식을 위해 모이는 곳",
+  "example_sentence": "이 강은 연어의 번식지로 유명하다."
+ },
+ {
+  "part_number": 74,
+  "seq": 4,
+  "korean_word": "일제강점기",
+  "english_word": "Japanese occupation period",
+  "meaning_ko": "일본이 한국을 강제로 점령했던 시기",
+  "example_sentence": "일제강점기 시절의 독립운동가들은 조국 해방을 위해 목숨을 바쳤다."
+ },
+ {
+  "part_number": 74,
+  "seq": 5,
+  "korean_word": "남획",
+  "english_word": "overfishing",
+  "meaning_ko": "무분별하게 많은 생물을 잡는 것",
+  "example_sentence": "남획으로 인해 많은 해양 생물이 멸종 위기에 처했다."
+ },
+ {
+  "part_number": 74,
+  "seq": 6,
+  "korean_word": "자취",
+  "english_word": "trace",
+  "meaning_ko": "남아 있는 흔적이나 자국",
+  "example_sentence": "눈길 위에 발자국 자취가 남아 있었다."
+ },
+ {
+  "part_number": 74,
+  "seq": 7,
+  "korean_word": "멸종",
+  "english_word": "extinction",
+  "meaning_ko": "생물의 종이 완전히 사라짐",
+  "example_sentence": "공룡은 멸종한 동물이다."
+ },
+ {
+  "part_number": 74,
+  "seq": 8,
+  "korean_word": "복원",
+  "english_word": "restoration",
+  "meaning_ko": "원래의 상태로 되돌림",
+  "example_sentence": "오래된 건축물을 복원했다."
+ },
+ {
+  "part_number": 75,
+  "seq": 1,
+  "korean_word": "발화",
+  "english_word": "utterance",
+  "meaning_ko": "말이나 소리를 냄",
+  "example_sentence": "언어학자는 어린아이의 발화를 연구하여 언어 습득 과정을 분석했다."
+ },
+ {
+  "part_number": 75,
+  "seq": 2,
+  "korean_word": "주목",
+  "english_word": "attention",
+  "meaning_ko": "어떤 것에 관심을 두고 봄",
+  "example_sentence": "새로 나온 책이 많은 주목을 받고 있다."
+ },
+ {
+  "part_number": 75,
+  "seq": 3,
+  "korean_word": "비판적",
+  "english_word": "critical",
+  "meaning_ko": "잘못된 점을 찾아내고 평가하는 태도",
+  "example_sentence": "그는 비판적인 시각으로 상황을 바라봤다."
+ },
+ {
+  "part_number": 75,
+  "seq": 4,
+  "korean_word": "시각",
+  "english_word": "perspective",
+  "meaning_ko": "무언가를 바라보는 관점",
+  "example_sentence": "이 그림은 다양한 시각에서 감상할 때 더 흥미롭다."
+ },
+ {
+  "part_number": 75,
+  "seq": 5,
+  "korean_word": "견해",
+  "english_word": "opinion",
+  "meaning_ko": "어떤 것에 대한 생각이나 의견",
+  "example_sentence": "나의 견해는 친구와 다를 수 있다."
+ },
+ {
+  "part_number": 75,
+  "seq": 6,
+  "korean_word": "제안",
+  "english_word": "suggestion",
+  "meaning_ko": "어떤 의견이나 방법을 내놓음",
+  "example_sentence": "친구가 놀러 가자고 제안했다."
+ },
+ {
+  "part_number": 75,
+  "seq": 7,
+  "korean_word": "의문",
+  "english_word": "question",
+  "meaning_ko": "궁금하게 여기는 점",
+  "example_sentence": "수업 중에 의문이 생겨 질문했다."
+ },
+ {
+  "part_number": 75,
+  "seq": 8,
+  "korean_word": "제기",
+  "english_word": "raise",
+  "meaning_ko": "문제나 질문을 내놓음",
+  "example_sentence": "회의에서 중요한 문제를 제기했다."
+ },
+ {
+  "part_number": 76,
+  "seq": 1,
+  "korean_word": "학습",
+  "english_word": "learning",
+  "meaning_ko": "공부하여 배움을 쌓는 것",
+  "example_sentence": "학생들은 매일 새로운 지식을 학습하며 성장한다."
+ },
+ {
+  "part_number": 76,
+  "seq": 2,
+  "korean_word": "독자",
+  "english_word": "reader",
+  "meaning_ko": "글을 읽는 사람",
+  "example_sentence": "독자가 쉽게 이해할 수 있도록 내용이 간결하게 정리되어 있다."
+ },
+ {
+  "part_number": 76,
+  "seq": 3,
+  "korean_word": "견해",
+  "english_word": "opinion",
+  "meaning_ko": "어떤 것에 대한 생각이나 의견",
+  "example_sentence": "친구의 견해는 나와 조금 달랐다."
+ },
+ {
+  "part_number": 76,
+  "seq": 4,
+  "korean_word": "시각 자료",
+  "english_word": "visual material",
+  "meaning_ko": "그림, 사진 등 눈으로 보는 자료",
+  "example_sentence": "수업에서 시각 자료를 활용해 설명했다."
+ },
+ {
+  "part_number": 76,
+  "seq": 5,
+  "korean_word": "참조",
+  "english_word": "reference",
+  "meaning_ko": "어떤 것을 참고함",
+  "example_sentence": "새로운 시스템을 설계할 때 기존 모델을 참조하는 것이 중요하다."
+ },
+ {
+  "part_number": 76,
+  "seq": 6,
+  "korean_word": "상호 보완",
+  "english_word": "mutual complement",
+  "meaning_ko": "서로 부족한 부분을 채워 줌",
+  "example_sentence": "상호 보완적인 관계를 통해 더 창의적인 해결책이 나올 수 있었다."
+ },
+ {
+  "part_number": 76,
+  "seq": 7,
+  "korean_word": "기여",
+  "english_word": "contribution",
+  "meaning_ko": "도움이 되도록 힘을 보탬",
+  "example_sentence": "이 연구는 과학 기술 발전에 큰 기여를 한 것으로 평가받고 있다."
+ },
+ {
+  "part_number": 76,
+  "seq": 8,
+  "korean_word": "단서",
+  "english_word": "clue",
+  "meaning_ko": "문제를 해결하는 실마리",
+  "example_sentence": "탐정은 사건 해결을 위한 단서를 찾았다."
+ },
+ {
+  "part_number": 77,
+  "seq": 1,
+  "korean_word": "오인",
+  "english_word": "misunderstanding",
+  "meaning_ko": "잘못 이해하거나 착각함",
+  "example_sentence": "감독의 의도를 오인한 배우가 잘못된 방향으로 연기를 준비했다."
+ },
+ {
+  "part_number": 77,
+  "seq": 2,
+  "korean_word": "부당",
+  "english_word": "unfair",
+  "meaning_ko": "올바르지 않거나 합당하지 않은 것",
+  "example_sentence": "부당한 대우는 받아들일 수 없다."
+ },
+ {
+  "part_number": 77,
+  "seq": 3,
+  "korean_word": "영업",
+  "english_word": "business operation",
+  "meaning_ko": "상품이나 서비스를 판매하는 일",
+  "example_sentence": "그녀는 영업에서 경력을 시작한 후 마케팅으로 전환했습니다."
+ },
+ {
+  "part_number": 77,
+  "seq": 4,
+  "korean_word": "은폐",
+  "english_word": "concealment",
+  "meaning_ko": "사실을 숨기거나 가리는 것",
+  "example_sentence": "실수를 은폐하지 말고 솔직하게 말해야 한다."
+ },
+ {
+  "part_number": 77,
+  "seq": 5,
+  "korean_word": "시정명령",
+  "english_word": "corrective order",
+  "meaning_ko": "잘못된 것을 고치라는 명령",
+  "example_sentence": "정부는 잘못된 영업에 대해 시정명령을 내렸다."
+ },
+ {
+  "part_number": 77,
+  "seq": 6,
+  "korean_word": "과징금",
+  "english_word": "penalty surcharge",
+  "meaning_ko": "법을 어겼을 때 부과하는 벌금",
+  "example_sentence": "규칙을 어긴 회사는 과징금을 내야 했다."
+ },
+ {
+  "part_number": 77,
+  "seq": 7,
+  "korean_word": "부과",
+  "english_word": "imposition",
+  "meaning_ko": "세금이나 벌금을 매기고 내게 함",
+  "example_sentence": "정부는 새로운 세금을 부과했다."
+ },
+ {
+  "part_number": 77,
+  "seq": 8,
+  "korean_word": "형사 처벌",
+  "english_word": "criminal punishment",
+  "meaning_ko": "법을 어긴 사람에게 내리는 벌",
+  "example_sentence": "범죄를 저지른 사람은 형사 처벌을 받는다."
+ },
+ {
+  "part_number": 78,
+  "seq": 1,
+  "korean_word": "리얼리즘",
+  "english_word": "realism",
+  "meaning_ko": "현실을 사실적으로 표현하는 예술 기법",
+  "example_sentence": "리얼리즘 영화는 화려한 효과보다 평범한 사람들의 이야기를 강조합니다."
+ },
+ {
+  "part_number": 78,
+  "seq": 2,
+  "korean_word": "인식",
+  "english_word": "perception",
+  "meaning_ko": "어떤 것을 알고 이해함",
+  "example_sentence": "우리는 다양한 방법으로 세상을 인식한다."
+ },
+ {
+  "part_number": 78,
+  "seq": 3,
+  "korean_word": "객관적",
+  "english_word": "objective",
+  "meaning_ko": "개인의 의견이 아닌 사실에 따른 것",
+  "example_sentence": "객관적으로 사건을 평가하는 것이 중요하다."
+ },
+ {
+  "part_number": 78,
+  "seq": 4,
+  "korean_word": "물리적",
+  "english_word": "physical",
+  "meaning_ko": "실제로 존재하는 자연의 성질",
+  "example_sentence": "실험실에서는 물리적 상태 변화를 관찰하기 위해 특별한 장비를 사용합니다."
+ },
+ {
+  "part_number": 78,
+  "seq": 5,
+  "korean_word": "시공간",
+  "english_word": "space-time",
+  "meaning_ko": "시간과 공간을 합친 개념",
+  "example_sentence": "영화는 시공간을 초월한 사랑 이야기를 그려냈습니다."
+ },
+ {
+  "part_number": 78,
+  "seq": 6,
+  "korean_word": "총체",
+  "english_word": "entirety",
+  "meaning_ko": "모든 부분을 합친 전체",
+  "example_sentence": "이 문제는 총체적인 관점에서 접근해야 해결할 수 있습니다."
+ },
+ {
+  "part_number": 78,
+  "seq": 7,
+  "korean_word": "미결정",
+  "english_word": "indeterminacy",
+  "meaning_ko": "아직 결정되지 않은 상태",
+  "example_sentence": "사건의 결과는 미결정 상태로 남아 있다."
+ },
+ {
+  "part_number": 78,
+  "seq": 8,
+  "korean_word": "연속성",
+  "english_word": "continuity",
+  "meaning_ko": "끊어지지 않고 이어지는 성질",
+  "example_sentence": "이 드라마는 높은 연속성을 가지고 있다."
+ },
+ {
+  "part_number": 79,
+  "seq": 1,
+  "korean_word": "예술",
+  "english_word": "art",
+  "meaning_ko": "아름다움과 감동을 표현하는 창작 활동",
+  "example_sentence": "예술은 사람들에게 감동을 줄 수 있다."
+ },
+ {
+  "part_number": 79,
+  "seq": 2,
+  "korean_word": "의도",
+  "english_word": "intention",
+  "meaning_ko": "하고자 하는 생각이나 목적",
+  "example_sentence": "이번 행사 기획의 의도는 지역 사회의 화합을 도모하는 데 있다."
+ },
+ {
+  "part_number": 79,
+  "seq": 3,
+  "korean_word": "계몽",
+  "english_word": "enlightenment",
+  "meaning_ko": "무지를 깨우쳐 바른 지식을 줌",
+  "example_sentence": "그 책은 사람들을 계몽하려는 목적으로 쓰였다."
+ },
+ {
+  "part_number": 79,
+  "seq": 4,
+  "korean_word": "상호 작용",
+  "english_word": "interaction",
+  "meaning_ko": "서로 영향을 주고받는 것",
+  "example_sentence": "두 친구는 상호 작용을 통해 의견을 나눴다."
+ },
+ {
+  "part_number": 79,
+  "seq": 5,
+  "korean_word": "생산",
+  "english_word": "production",
+  "meaning_ko": "물건이나 서비스를 만들어 냄",
+  "example_sentence": "공장에서 제품을 생산하고 있다."
+ },
+ {
+  "part_number": 79,
+  "seq": 6,
+  "korean_word": "능동적",
+  "english_word": "active",
+  "meaning_ko": "스스로 적극적으로 행동하는 것",
+  "example_sentence": "학생들은 능동적으로 수업에 참여했다."
+ },
+ {
+  "part_number": 79,
+  "seq": 7,
+  "korean_word": "존재",
+  "english_word": "existence",
+  "meaning_ko": "어떤 것이 실제로 있음",
+  "example_sentence": "우주에는 다양한 생명체가 존재할 수 있다."
+ },
+ {
+  "part_number": 79,
+  "seq": 8,
+  "korean_word": "수평적",
+  "english_word": "horizontal",
+  "meaning_ko": "서로 비슷한 위치나 상태에 있는 것",
+  "example_sentence": "두 회사는 수평적인 관계를 유지하고 있다."
+ },
+ {
+  "part_number": 80,
+  "seq": 1,
+  "korean_word": "사령",
+  "english_word": "officer",
+  "meaning_ko": "명령을 받들어 일하는 사람",
+  "example_sentence": "사령이 왕의 명령을 전달했다."
+ },
+ {
+  "part_number": 80,
+  "seq": 2,
+  "korean_word": "호위",
+  "english_word": "escort",
+  "meaning_ko": "보호하면서 지킴",
+  "example_sentence": "옛날에는 왕이 이동할 때마다 수백 명의 병사가 호위에 나섰다."
+ },
+ {
+  "part_number": 80,
+  "seq": 3,
+  "korean_word": "귀인",
+  "english_word": "noble person",
+  "meaning_ko": "높은 신분이나 존경받는 사람",
+  "example_sentence": "그는 삶의 중요한 순간마다 귀인을 만나 길이 열렸다."
+ },
+ {
+  "part_number": 80,
+  "seq": 4,
+  "korean_word": "가마",
+  "english_word": "palanquin",
+  "meaning_ko": "사람이 타고 이동할 수 있게 만든 탈것",
+  "example_sentence": "옛날에는 가마를 타고 이동했다."
+ },
+ {
+  "part_number": 80,
+  "seq": 5,
+  "korean_word": "아전",
+  "english_word": "local official",
+  "meaning_ko": "고을에서 일을 맡은 관리",
+  "example_sentence": "고을의 아전들은 백성들과 밀접하게 소통하며 지역 문제를 해결했다."
+ },
+ {
+  "part_number": 80,
+  "seq": 6,
+  "korean_word": "기생",
+  "english_word": "courtesan",
+  "meaning_ko": "조선 시대에 노래와 춤으로 즐거움을 주던 여성",
+  "example_sentence": "기생들은 연회에서 노래를 부르며 춤을 췄다."
+ },
+ {
+  "part_number": 80,
+  "seq": 7,
+  "korean_word": "낭자",
+  "english_word": "young lady",
+  "meaning_ko": "젊고 예쁜 여성",
+  "example_sentence": "옛날에는 귀한 집안의 딸을 낭자라 부르곤 했다."
+ },
+ {
+  "part_number": 80,
+  "seq": 8,
+  "korean_word": "사또",
+  "english_word": "magistrate",
+  "meaning_ko": "조선 시대에 고을을 다스리던 높은 관리",
+  "example_sentence": "마을 사람들이 사또에게 억울함을 호소하러 관아로 찾아갔다."
+ },
+ {
+  "part_number": 81,
+  "seq": 1,
+  "korean_word": "호",
+  "english_word": "pen name",
+  "meaning_ko": "예술가나 작가가 사용하는 별명",
+  "example_sentence": "그는 ‘청산’이라는 호를 사용했다."
+ },
+ {
+  "part_number": 81,
+  "seq": 2,
+  "korean_word": "춘향전",
+  "english_word": "Chunhyangjeon",
+  "meaning_ko": "조선 시대의 대표적인 사랑 이야기",
+  "example_sentence": "‘춘향전’은 사랑과 정절의 이야기를 담고 있다."
+ },
+ {
+  "part_number": 81,
+  "seq": 3,
+  "korean_word": "바탕",
+  "english_word": "basis",
+  "meaning_ko": "어떤 것의 기초가 되는 부분",
+  "example_sentence": "이 이야기는 실화를 바탕으로 만들어졌다."
+ },
+ {
+  "part_number": 81,
+  "seq": 4,
+  "korean_word": "시구",
+  "english_word": "verse",
+  "meaning_ko": "시의 한 구절이나 짧은 부분",
+  "example_sentence": "그 시의 시구는 자연의 아름다움을 생생하게 묘사하고 있었다."
+ },
+ {
+  "part_number": 81,
+  "seq": 5,
+  "korean_word": "견해",
+  "english_word": "opinion",
+  "meaning_ko": "어떤 것에 대한 생각이나 의견",
+  "example_sentence": "다양한 견해를 듣는 것이 결정을 내리는 데 도움이 될 것이다."
+ },
+ {
+  "part_number": 81,
+  "seq": 6,
+  "korean_word": "평",
+  "english_word": "review",
+  "meaning_ko": "작품이나 사람에 대해 평가하는 말",
+  "example_sentence": "이 제품은 사용자들로부터 좋은 평을 받고 있다."
+ },
+ {
+  "part_number": 81,
+  "seq": 7,
+  "korean_word": "감상",
+  "english_word": "appreciation",
+  "meaning_ko": "예술 작품을 보고 느끼고 즐김",
+  "example_sentence": "미술관에서 그림 감상을 즐겼다."
+ },
+ {
+  "part_number": 81,
+  "seq": 8,
+  "korean_word": "비평적",
+  "english_word": "critical",
+  "meaning_ko": "작품에 대해 판단하고 분석하는 태도",
+  "example_sentence": "그 글은 비평적 시각으로 쓰여졌다."
+ },
+ {
+  "part_number": 82,
+  "seq": 1,
+  "korean_word": "태반",
+  "english_word": "placenta",
+  "meaning_ko": "임신 중 태아에게 영양을 공급하는 기관",
+  "example_sentence": "산모의 건강은 태반의 기능에도 큰 영향을 미친다."
+ },
+ {
+  "part_number": 82,
+  "seq": 2,
+  "korean_word": "생가",
+  "english_word": "birthplace",
+  "meaning_ko": "사람이 태어난 집",
+  "example_sentence": "그의 생가는 문화유산으로 지정되어 보존되고 있다."
+ },
+ {
+  "part_number": 82,
+  "seq": 3,
+  "korean_word": "상실감",
+  "english_word": "sense of loss",
+  "meaning_ko": "잃어버린 후 느끼는 허전한 기분",
+  "example_sentence": "상실감이 클 때는 친구의 위로가 필요하다."
+ },
+ {
+  "part_number": 82,
+  "seq": 4,
+  "korean_word": "소외감",
+  "english_word": "feeling of alienation",
+  "meaning_ko": "다른 사람들로부터 멀어져 있다는 느낌",
+  "example_sentence": "친구들 사이에서 소외감을 느낄 때가 있다."
+ },
+ {
+  "part_number": 82,
+  "seq": 5,
+  "korean_word": "수치심",
+  "english_word": "sense of shame",
+  "meaning_ko": "부끄럽고 창피한 느낌",
+  "example_sentence": "잘못된 행동을 한 후 수치심을 느꼈다."
+ },
+ {
+  "part_number": 82,
+  "seq": 6,
+  "korean_word": "수용",
+  "english_word": "acceptance",
+  "meaning_ko": "어떤 것을 받아들이는 것",
+  "example_sentence": "새로운 환경을 수용하는 자세가 필요하다."
+ },
+ {
+  "part_number": 82,
+  "seq": 7,
+  "korean_word": "기약",
+  "english_word": "promise or arrangement",
+  "meaning_ko": "약속하거나 기다리는 일",
+  "example_sentence": "그들은 다시 만날 기약도 없이 헤어졌다."
+ },
+ {
+  "part_number": 82,
+  "seq": 8,
+  "korean_word": "섭리",
+  "english_word": "providence",
+  "meaning_ko": "자연이나 생명의 이치와 질서",
+  "example_sentence": "봄이 오고 여름이 가는 것은 섭리에 따른 자연스러운 현상이다."
+ },
+ {
+  "part_number": 83,
+  "seq": 1,
+  "korean_word": "포괄",
+  "english_word": "inclusion",
+  "meaning_ko": "어떤 범위 안에 포함하여 모두 아우름",
+  "example_sentence": "그의 의견은 다양한 주제를 포괄하고 있다."
+ },
+ {
+  "part_number": 83,
+  "seq": 2,
+  "korean_word": "동질적",
+  "english_word": "homogeneous",
+  "meaning_ko": "성질이 같거나 비슷함",
+  "example_sentence": "같은 나이대의 학생들이 모여 있어 동질적인 분위기가 형성되었다."
+ },
+ {
+  "part_number": 83,
+  "seq": 3,
+  "korean_word": "의인화",
+  "english_word": "personification",
+  "meaning_ko": "사람이 아닌 것을 사람처럼 표현하는 것",
+  "example_sentence": "작가는 동물들을 의인화하여 인간 사회의 문제를 풍자하고 있다."
+ },
+ {
+  "part_number": 83,
+  "seq": 4,
+  "korean_word": "통사 구조",
+  "english_word": "syntactic structure",
+  "meaning_ko": "문장에서 단어들이 결합하는 방식",
+  "example_sentence": "이 문장은 독특한 통사 구조를 가지고 있다."
+ },
+ {
+  "part_number": 83,
+  "seq": 5,
+  "korean_word": "시구",
+  "english_word": "verse",
+  "meaning_ko": "시의 한 구절",
+  "example_sentence": "시구 하나하나에 담긴 감정이 독자의 마음을 움직였다."
+ },
+ {
+  "part_number": 83,
+  "seq": 6,
+  "korean_word": "변주",
+  "english_word": "variation",
+  "meaning_ko": "같은 주제를 조금씩 바꿔서 표현함",
+  "example_sentence": "이 곡은 변주를 통해 다양한 감정을 전달한다."
+ },
+ {
+  "part_number": 83,
+  "seq": 7,
+  "korean_word": "추이",
+  "english_word": "transition",
+  "meaning_ko": "시간이 흐르면서 변화함",
+  "example_sentence": "시간의 추이에 따라 사람들의 생각이 바뀌는 경우가 많다."
+ },
+ {
+  "part_number": 83,
+  "seq": 8,
+  "korean_word": "부재",
+  "english_word": "absence",
+  "meaning_ko": "어떤 것이 없거나 존재하지 않음",
+  "example_sentence": "회의 중 대표의 부재로 인해 중요한 결정을 미루기로 했다."
+ },
+ {
+  "part_number": 84,
+  "seq": 1,
+  "korean_word": "불안",
+  "english_word": "anxiety",
+  "meaning_ko": "마음이 편하지 않고 걱정스러운 상태",
+  "example_sentence": "시험 전에는 불안을 느끼는 학생들이 많다."
+ },
+ {
+  "part_number": 84,
+  "seq": 2,
+  "korean_word": "심화",
+  "english_word": "intensification",
+  "meaning_ko": "더 깊어지고 강해짐",
+  "example_sentence": "심화 학습을 통해 학생들은 복잡한 개념도 쉽게 이해할 수 있게 되었다."
+ },
+ {
+  "part_number": 84,
+  "seq": 3,
+  "korean_word": "이상향",
+  "english_word": "ideal",
+  "meaning_ko": "이상적으로 생각하는 장소나 상태",
+  "example_sentence": "그는 모두가 평등하고 행복하게 사는 이상향을 꿈꾼다."
+ },
+ {
+  "part_number": 84,
+  "seq": 4,
+  "korean_word": "형상화",
+  "english_word": "embodiment",
+  "meaning_ko": "생각이나 감정을 구체적인 형태로 표현함",
+  "example_sentence": "작가는 상상의 세계를 그림으로 형상화했다."
+ },
+ {
+  "part_number": 84,
+  "seq": 5,
+  "korean_word": "태도",
+  "english_word": "attitude",
+  "meaning_ko": "어떤 상황에 대해 가지는 마음가짐이나 행동",
+  "example_sentence": "태도가 바른 학생이 선생님께 칭찬을 받았다."
+ },
+ {
+  "part_number": 84,
+  "seq": 6,
+  "korean_word": "책임감",
+  "english_word": "sense of responsibility",
+  "meaning_ko": "자신이 맡은 일에 대해 책임을 느끼는 마음",
+  "example_sentence": "그는 약속을 지키는 데 있어 항상 책임감 있게 행동한다."
+ },
+ {
+  "part_number": 84,
+  "seq": 7,
+  "korean_word": "극복",
+  "english_word": "overcoming",
+  "meaning_ko": "어려운 상황을 이겨냄",
+  "example_sentence": "그는 어려움을 극복하고 목표를 이루었다."
+ },
+ {
+  "part_number": 84,
+  "seq": 8,
+  "korean_word": "주목",
+  "english_word": "attention",
+  "meaning_ko": "어떤 것에 집중하여 보는 것",
+  "example_sentence": "새로운 발명품이 많은 사람들의 주목을 받았다."
+ },
+ {
+  "part_number": 85,
+  "seq": 1,
+  "korean_word": "시",
+  "english_word": "poem",
+  "meaning_ko": "감정과 생각을 표현한 짧은 글",
+  "example_sentence": "우리는 국어 시간에 시를 배운다."
+ },
+ {
+  "part_number": 85,
+  "seq": 2,
+  "korean_word": "성년",
+  "english_word": "adulthood",
+  "meaning_ko": "어른이 된 나이",
+  "example_sentence": "성년이 되면 많은 책임이 생긴다."
+ },
+ {
+  "part_number": 85,
+  "seq": 3,
+  "korean_word": "화자",
+  "english_word": "speaker",
+  "meaning_ko": "시나 이야기에서 말하는 사람",
+  "example_sentence": "이 시의 화자는 어린 시절을 회상하고 있다."
+ },
+ {
+  "part_number": 85,
+  "seq": 4,
+  "korean_word": "유년",
+  "english_word": "childhood",
+  "meaning_ko": "어릴 때의 시기",
+  "example_sentence": "유년 시절에 친구들과 놀던 기억이 있다."
+ },
+ {
+  "part_number": 85,
+  "seq": 5,
+  "korean_word": "회상",
+  "english_word": "recollection",
+  "meaning_ko": "지나간 일을 떠올림",
+  "example_sentence": "사진을 보며 즐거운 회상을 했다."
+ },
+ {
+  "part_number": 85,
+  "seq": 6,
+  "korean_word": "기억",
+  "english_word": "memory",
+  "meaning_ko": "과거에 겪었던 일을 떠올리는 능력",
+  "example_sentence": "그는 중요한 약속을 기억하기 위해 메모를 남겼다."
+ },
+ {
+  "part_number": 85,
+  "seq": 7,
+  "korean_word": "투영",
+  "english_word": "projection",
+  "meaning_ko": "자신의 생각이나 느낌을 다른 것에 비춰 표현함",
+  "example_sentence": "그림에 자신의 감정을 투영했다."
+ },
+ {
+  "part_number": 85,
+  "seq": 8,
+  "korean_word": "간직",
+  "english_word": "cherish",
+  "meaning_ko": "중요한 것을 소중히 보관함",
+  "example_sentence": "첫 여행에서 찍은 사진은 지금도 앨범 속에 간직되어 있다."
+ },
+ {
+  "part_number": 86,
+  "seq": 1,
+  "korean_word": "갈등",
+  "english_word": "conflict",
+  "meaning_ko": "서로 다른 의견이나 감정이 충돌하는 것",
+  "example_sentence": "친구들 사이에 작은 갈등이 생겼다."
+ },
+ {
+  "part_number": 86,
+  "seq": 2,
+  "korean_word": "표면화",
+  "english_word": "externalization",
+  "meaning_ko": "안에 있는 것을 겉으로 드러내는 것",
+  "example_sentence": "팀 내 갈등이 표면화되기 전에 해결책을 마련해야 한다."
+ },
+ {
+  "part_number": 86,
+  "seq": 3,
+  "korean_word": "교차",
+  "english_word": "intersection",
+  "meaning_ko": "서로 다른 것들이 만나거나 엇갈림",
+  "example_sentence": "길에서 두 차선이 교차한다."
+ },
+ {
+  "part_number": 86,
+  "seq": 4,
+  "korean_word": "인식",
+  "english_word": "recognition",
+  "meaning_ko": "어떤 것을 알고 이해함",
+  "example_sentence": "문제의 심각성을 인식하고 해결책을 찾았다."
+ },
+ {
+  "part_number": 86,
+  "seq": 5,
+  "korean_word": "서술자",
+  "english_word": "narrator",
+  "meaning_ko": "이야기나 사건을 전해주는 사람",
+  "example_sentence": "서술자는 주인공의 과거를 회상하며 이야기를 시작했다."
+ },
+ {
+  "part_number": 86,
+  "seq": 6,
+  "korean_word": "시선",
+  "english_word": "perspective",
+  "meaning_ko": "바라보는 방향이나 관점",
+  "example_sentence": "그는 새로운 시선으로 문제를 바라보았다."
+ },
+ {
+  "part_number": 86,
+  "seq": 7,
+  "korean_word": "삽화",
+  "english_word": "illustration",
+  "meaning_ko": "책이나 글에 들어가는 그림",
+  "example_sentence": "동화책에는 이야기를 돕는 아름다운 삽화가 많이 포함되어 있다."
+ },
+ {
+  "part_number": 86,
+  "seq": 8,
+  "korean_word": "입체적",
+  "english_word": "three-dimensional",
+  "meaning_ko": "사물을 여러 방향에서 볼 수 있게 표현한 것",
+  "example_sentence": "입체적인 그래프는 데이터를 이해하는 데 도움을 준다."
+ },
+ {
+  "part_number": 87,
+  "seq": 1,
+  "korean_word": "중도적",
+  "english_word": "moderate",
+  "meaning_ko": "어느 한쪽으로 치우치지 않고 중간에 있는 태도나 성향",
+  "example_sentence": "그는 중도적 입장을 유지하려고 노력했다."
+ },
+ {
+  "part_number": 87,
+  "seq": 2,
+  "korean_word": "주인공",
+  "english_word": "protagonist",
+  "meaning_ko": "이야기나 사건에서 중심이 되는 인물",
+  "example_sentence": "이 소설의 주인공은 용기를 통해 어려움을 극복합니다."
+ },
+ {
+  "part_number": 87,
+  "seq": 3,
+  "korean_word": "논리",
+  "english_word": "logic",
+  "meaning_ko": "생각이나 말이 이치에 맞는지 따지는 것",
+  "example_sentence": "그의 주장은 논리가 명확하여 모두가 쉽게 납득할 수 있었다."
+ },
+ {
+  "part_number": 87,
+  "seq": 4,
+  "korean_word": "인식",
+  "english_word": "recognition",
+  "meaning_ko": "어떤 것을 알고 이해함",
+  "example_sentence": "문제의 중요성을 인식하고 해결책을 찾았다."
+ },
+ {
+  "part_number": 87,
+  "seq": 5,
+  "korean_word": "측면",
+  "english_word": "aspect",
+  "meaning_ko": "사물이나 사건을 바라보는 방향",
+  "example_sentence": "이 문제를 다양한 측면에서 살펴보자."
+ },
+ {
+  "part_number": 87,
+  "seq": 6,
+  "korean_word": "주체적",
+  "english_word": "autonomous",
+  "meaning_ko": "스스로 결정하고 행동하는 성향",
+  "example_sentence": "학생들은 주체적으로 학습 계획을 세우고 실천하는 능력을 키워야 한다."
+ },
+ {
+  "part_number": 87,
+  "seq": 7,
+  "korean_word": "동화",
+  "english_word": "assimilation",
+  "meaning_ko": "다른 것과 비슷하게 변화하여 같아짐",
+  "example_sentence": "새로운 환경에 잘 동화되는 것이 중요하다."
+ },
+ {
+  "part_number": 87,
+  "seq": 8,
+  "korean_word": "수용",
+  "english_word": "acceptance",
+  "meaning_ko": "어떤 것을 받아들이는 것",
+  "example_sentence": "의견을 수용하고 함께 논의했다."
+ },
+ {
+  "part_number": 88,
+  "seq": 1,
+  "korean_word": "요구",
+  "english_word": "demand",
+  "meaning_ko": "필요하거나 원하는 것을 강하게 요청함",
+  "example_sentence": "학생들은 더 좋은 시설을 요구했다."
+ },
+ {
+  "part_number": 88,
+  "seq": 2,
+  "korean_word": "의인화",
+  "english_word": "personification",
+  "meaning_ko": "사람처럼 표현하는 방법",
+  "example_sentence": "동화에서는 동물을 의인화하여 이야기를 풀어간다."
+ },
+ {
+  "part_number": 88,
+  "seq": 3,
+  "korean_word": "유대감",
+  "english_word": "bond",
+  "meaning_ko": "서로 연결되어 있다는 느낌",
+  "example_sentence": "친구들과의 유대감이 깊어졌다."
+ },
+ {
+  "part_number": 88,
+  "seq": 4,
+  "korean_word": "대비",
+  "english_word": "contrast",
+  "meaning_ko": "서로 다른 점을 비교하여 차이를 나타냄",
+  "example_sentence": "두 색깔을 대비시켜 작품을 만들었다."
+ },
+ {
+  "part_number": 88,
+  "seq": 5,
+  "korean_word": "전망",
+  "english_word": "outlook",
+  "meaning_ko": "앞으로의 상황이나 결과를 예상함",
+  "example_sentence": "경제에 대한 전망이 밝지 않다."
+ },
+ {
+  "part_number": 88,
+  "seq": 6,
+  "korean_word": "친밀감",
+  "english_word": "intimacy",
+  "meaning_ko": "가깝고 친한 느낌",
+  "example_sentence": "가족과의 친밀감이 큰 위로가 된다."
+ },
+ {
+  "part_number": 88,
+  "seq": 7,
+  "korean_word": "묘사",
+  "english_word": "depiction",
+  "meaning_ko": "어떤 것을 글이나 그림으로 표현함",
+  "example_sentence": "시는 아름다운 자연의 모습을 묘사했다."
+ },
+ {
+  "part_number": 88,
+  "seq": 8,
+  "korean_word": "변화상",
+  "english_word": "changing aspect",
+  "meaning_ko": "시간이 지나면서 달라지는 모습",
+  "example_sentence": "도시의 변화상을 기록한 사진전이 개최되었다."
+ },
+ {
+  "part_number": 89,
+  "seq": 1,
+  "korean_word": "음보",
+  "english_word": "metrical unit",
+  "meaning_ko": "시에서 운율을 이루는 단위",
+  "example_sentence": "이 시는 4음보로 구성되어 있어 읽는 데에 경쾌함을 준다."
+ },
+ {
+  "part_number": 89,
+  "seq": 2,
+  "korean_word": "시어",
+  "english_word": "poetic diction",
+  "meaning_ko": "시에서 사용되는 특별한 단어나 표현",
+  "example_sentence": "시인은 아름다운 시어로 감정을 표현했다."
+ },
+ {
+  "part_number": 89,
+  "seq": 3,
+  "korean_word": "시상",
+  "english_word": "poetic idea",
+  "meaning_ko": "시 속에서 전개되는 주제나 생각",
+  "example_sentence": "시상은 마지막 연에서 절정에 이른다."
+ },
+ {
+  "part_number": 89,
+  "seq": 4,
+  "korean_word": "전개",
+  "english_word": "development",
+  "meaning_ko": "어떤 내용을 풀어 나가는 것",
+  "example_sentence": "이야기가 흥미롭게 전개되었다."
+ },
+ {
+  "part_number": 89,
+  "seq": 5,
+  "korean_word": "중장",
+  "english_word": "middle stanza",
+  "meaning_ko": "시나 글에서 중간 부분에 해당하는 구절",
+  "example_sentence": "시의 중장은 감정이 깊어지는 부분이다."
+ },
+ {
+  "part_number": 89,
+  "seq": 6,
+  "korean_word": "종장",
+  "english_word": "final stanza",
+  "meaning_ko": "시나 글에서 끝부분에 해당하는 구절",
+  "example_sentence": "종장에서 시의 결론을 강조했다."
+ },
+ {
+  "part_number": 89,
+  "seq": 7,
+  "korean_word": "초장",
+  "english_word": "first stanza",
+  "meaning_ko": "시나 글의 첫 부분 구절",
+  "example_sentence": "초장에서 시의 분위기가 드러난다."
+ },
+ {
+  "part_number": 89,
+  "seq": 8,
+  "korean_word": "집약",
+  "english_word": "condensation",
+  "meaning_ko": "여러 가지를 한데 모아 요약함",
+  "example_sentence": "짧은 시에 큰 의미가 집약되어 있다."
+ },
+ {
+  "part_number": 90,
+  "seq": 1,
+  "korean_word": "당파",
+  "english_word": "faction",
+  "meaning_ko": "정치나 사회에서 같은 생각을 가진 무리",
+  "example_sentence": "당파 간의 갈등이 정치에 큰 영향을 미쳤다."
+ },
+ {
+  "part_number": 90,
+  "seq": 2,
+  "korean_word": "대립",
+  "english_word": "opposition",
+  "meaning_ko": "서로 다른 입장에서 맞섬",
+  "example_sentence": "두 사람의 의견이 대립하여 논쟁이 생겼다."
+ },
+ {
+  "part_number": 90,
+  "seq": 3,
+  "korean_word": "투쟁",
+  "english_word": "struggle",
+  "meaning_ko": "어떤 목표를 위해 싸우는 일",
+  "example_sentence": "사람들은 더 나은 삶을 위해 투쟁했다."
+ },
+ {
+  "part_number": 90,
+  "seq": 4,
+  "korean_word": "파직",
+  "english_word": "dismissal",
+  "meaning_ko": "직위에서 물러나게 함",
+  "example_sentence": "관리가 잘못을 저질러 파직되었다."
+ },
+ {
+  "part_number": 90,
+  "seq": 5,
+  "korean_word": "유배",
+  "english_word": "exile",
+  "meaning_ko": "죄를 지어 멀리 보내는 형벌",
+  "example_sentence": "그는 유배를 가서 외딴섬에서 살았다."
+ },
+ {
+  "part_number": 90,
+  "seq": 6,
+  "korean_word": "은거",
+  "english_word": "seclusion",
+  "meaning_ko": "세상과 떨어져 숨어 지내는 것",
+  "example_sentence": "은거하며 조용히 지내는 생활을 선택했다."
+ },
+ {
+  "part_number": 90,
+  "seq": 7,
+  "korean_word": "처세관",
+  "english_word": "life philosophy",
+  "meaning_ko": "삶을 살아가는 방식이나 태도",
+  "example_sentence": "현대인은 개인의 행복과 타인과의 조화를 중시하는 처세관을 지향한다."
+ },
+ {
+  "part_number": 90,
+  "seq": 8,
+  "korean_word": "몰입",
+  "english_word": "immersion",
+  "meaning_ko": "어떤 일에 깊이 빠져 집중함",
+  "example_sentence": "그는 독서에 몰입하여 주변의 소음을 전혀 인식하지 못했다."
+ },
+ {
+  "part_number": 91,
+  "seq": 1,
+  "korean_word": "효과음",
+  "english_word": "sound effect",
+  "meaning_ko": "장면에 맞춰 나오는 소리",
+  "example_sentence": "영화에서는 다양한 효과음이 사용된다."
+ },
+ {
+  "part_number": 91,
+  "seq": 2,
+  "korean_word": "착용",
+  "english_word": "wearing",
+  "meaning_ko": "옷이나 장비를 몸에 입거나 두름",
+  "example_sentence": "헬멧을 착용하고 자전거를 타야 해요."
+ },
+ {
+  "part_number": 91,
+  "seq": 3,
+  "korean_word": "자료",
+  "english_word": "data",
+  "meaning_ko": "어떤 정보를 모아 놓은 것",
+  "example_sentence": "보고서를 쓰기 위해 자료를 수집했다."
+ },
+ {
+  "part_number": 91,
+  "seq": 4,
+  "korean_word": "조수석",
+  "english_word": "passenger seat",
+  "meaning_ko": "운전자 옆에 있는 자리",
+  "example_sentence": "친구는 조수석에 앉아서 길을 안내했다."
+ },
+ {
+  "part_number": 91,
+  "seq": 5,
+  "korean_word": "탑승자",
+  "english_word": "passenger",
+  "meaning_ko": "차나 비행기에 탄 사람",
+  "example_sentence": "모든 탑승자는 안전하게 벨트를 매야 한다."
+ },
+ {
+  "part_number": 91,
+  "seq": 6,
+  "korean_word": "충돌",
+  "english_word": "collision",
+  "meaning_ko": "서로 세게 부딪침",
+  "example_sentence": "두 차가 충돌하여 큰 사고가 났다."
+ },
+ {
+  "part_number": 91,
+  "seq": 7,
+  "korean_word": "중상",
+  "english_word": "severe injury",
+  "meaning_ko": "심하게 다치는 것",
+  "example_sentence": "사고로 중상을 입어 병원에 입원했다."
+ },
+ {
+  "part_number": 91,
+  "seq": 8,
+  "korean_word": "보호",
+  "english_word": "protection",
+  "meaning_ko": "위험에서 지켜 주는 것",
+  "example_sentence": "안전모는 머리를 보호해 줍니다."
+ },
+ {
+  "part_number": 92,
+  "seq": 1,
+  "korean_word": "전환",
+  "english_word": "transition",
+  "meaning_ko": "방향이나 상태를 바꾸는 것",
+  "example_sentence": "그는 대화의 주제를 자연스럽게 다른 이야기로 전환했다."
+ },
+ {
+  "part_number": 92,
+  "seq": 2,
+  "korean_word": "신뢰성",
+  "english_word": "reliability",
+  "meaning_ko": "믿을 수 있는 정도",
+  "example_sentence": "실험 결과의 신뢰성이 중요하다."
+ },
+ {
+  "part_number": 92,
+  "seq": 3,
+  "korean_word": "정보",
+  "english_word": "information",
+  "meaning_ko": "사실이나 지식에 관한 소식",
+  "example_sentence": "우리는 인터넷을 통해 많은 정보를 얻는다."
+ },
+ {
+  "part_number": 92,
+  "seq": 4,
+  "korean_word": "긍정적",
+  "english_word": "positive",
+  "meaning_ko": "좋게 생각하는 태도",
+  "example_sentence": "긍정적인 태도로 일을 해결했다."
+ },
+ {
+  "part_number": 92,
+  "seq": 5,
+  "korean_word": "경험",
+  "english_word": "experience",
+  "meaning_ko": "직접 겪어 본 일",
+  "example_sentence": "여행을 통해 다양한 경험을 쌓았다."
+ },
+ {
+  "part_number": 92,
+  "seq": 6,
+  "korean_word": "배경지식",
+  "english_word": "background knowledge",
+  "meaning_ko": "어떤 주제에 대해 미리 알고 있는 지식",
+  "example_sentence": "배경지식이 있으면 내용을 쉽게 이해할 수 있다."
+ },
+ {
+  "part_number": 92,
+  "seq": 7,
+  "korean_word": "탐색",
+  "english_word": "exploration",
+  "meaning_ko": "무엇을 찾아 나서는 것",
+  "example_sentence": "우리는 새로운 기술을 탐색하고 있다."
+ },
+ {
+  "part_number": 92,
+  "seq": 8,
+  "korean_word": "언급",
+  "english_word": "mention",
+  "meaning_ko": "어떤 내용을 말하거나 나타냄",
+  "example_sentence": "발표에서 중요한 사실을 언급했다."
+ },
+ {
+  "part_number": 93,
+  "seq": 1,
+  "korean_word": "전시",
+  "english_word": "exhibition",
+  "meaning_ko": "어떤 것을 사람들에게 보여 줌",
+  "example_sentence": "박물관에는 다양한 유물이 전시되어 있다."
+ },
+ {
+  "part_number": 93,
+  "seq": 2,
+  "korean_word": "관측",
+  "english_word": "observation",
+  "meaning_ko": "주의 깊게 살펴보는 것",
+  "example_sentence": "과학자는 별의 움직임을 관측했다."
+ },
+ {
+  "part_number": 93,
+  "seq": 3,
+  "korean_word": "가상",
+  "english_word": "simulation",
+  "meaning_ko": "실제가 아닌 상상으로 꾸며진 것",
+  "example_sentence": "그 영화는 가상과 현실의 경계를 흐리는 독특한 전개로 유명하다."
+ },
+ {
+  "part_number": 93,
+  "seq": 4,
+  "korean_word": "취재",
+  "english_word": "coverage",
+  "meaning_ko": "기사를 위해 자료를 조사함",
+  "example_sentence": "기자가 사건 현장을 취재했다."
+ },
+ {
+  "part_number": 93,
+  "seq": 5,
+  "korean_word": "천문학자",
+  "english_word": "astronomer",
+  "meaning_ko": "별과 우주를 연구하는 과학자",
+  "example_sentence": "천문학자는 별을 연구하고 관측한다."
+ },
+ {
+  "part_number": 93,
+  "seq": 6,
+  "korean_word": "유네스코",
+  "english_word": "UNESCO",
+  "meaning_ko": "세계 문화와 자연 유산을 보호하는 국제 단체",
+  "example_sentence": "유네스코는 많은 문화 유산을 보호한다."
+ },
+ {
+  "part_number": 93,
+  "seq": 7,
+  "korean_word": "등재",
+  "english_word": "registration",
+  "meaning_ko": "책이나 명단에 이름을 올림",
+  "example_sentence": "새로운 단어가 사전에 등재되었다."
+ },
+ {
+  "part_number": 93,
+  "seq": 8,
+  "korean_word": "관람객",
+  "english_word": "spectator",
+  "meaning_ko": "전시나 공연을 보는 사람",
+  "example_sentence": "많은 관람객이 미술 전시회를 방문했다."
+ },
+ {
+  "part_number": 94,
+  "seq": 1,
+  "korean_word": "발화",
+  "english_word": "utterance",
+  "meaning_ko": "말을 하거나 의견을 나타내는 것",
+  "example_sentence": "언어 치료사는 아이의 발화를 관찰하며 언어 발달 상태를 평가했다."
+ },
+ {
+  "part_number": 94,
+  "seq": 2,
+  "korean_word": "세부적",
+  "english_word": "detailed",
+  "meaning_ko": "작은 부분까지 자세한 것",
+  "example_sentence": "세부적인 설명이 필요하다."
+ },
+ {
+  "part_number": 94,
+  "seq": 3,
+  "korean_word": "요청",
+  "english_word": "request",
+  "meaning_ko": "어떤 것을 해 달라고 부탁함",
+  "example_sentence": "선생님께 도움을 요청했다."
+ },
+ {
+  "part_number": 94,
+  "seq": 4,
+  "korean_word": "대안",
+  "english_word": "alternative",
+  "meaning_ko": "문제를 해결하기 위한 다른 방법",
+  "example_sentence": "새로운 대안을 제시해 보자."
+ },
+ {
+  "part_number": 94,
+  "seq": 5,
+  "korean_word": "예상",
+  "english_word": "expectation",
+  "meaning_ko": "앞으로 일어날 일을 미리 생각함",
+  "example_sentence": "예상하지 못한 일이 발생했다."
+ },
+ {
+  "part_number": 94,
+  "seq": 6,
+  "korean_word": "유사한",
+  "english_word": "similar",
+  "meaning_ko": "서로 비슷한 것",
+  "example_sentence": "그는 다른 도시에서도 유사한 경험을 했다고 말했다."
+ },
+ {
+  "part_number": 94,
+  "seq": 7,
+  "korean_word": "재진술",
+  "english_word": "restatement",
+  "meaning_ko": "말을 다시 표현하거나 설명함",
+  "example_sentence": "책의 결론 부분은 주요 논점을 간단히 재진술하며 마무리된다."
+ },
+ {
+  "part_number": 94,
+  "seq": 8,
+  "korean_word": "방안",
+  "english_word": "plan",
+  "meaning_ko": "문제를 해결하기 위한 방법이나 계획",
+  "example_sentence": "문제 해결을 위한 방안을 생각해 보자."
+ },
+ {
+  "part_number": 95,
+  "seq": 1,
+  "korean_word": "의견",
+  "english_word": "opinion",
+  "meaning_ko": "생각이나 견해",
+  "example_sentence": "친구의 의견을 듣고 결정을 내렸어요."
+ },
+ {
+  "part_number": 95,
+  "seq": 2,
+  "korean_word": "반영",
+  "english_word": "reflection",
+  "meaning_ko": "어떤 것을 받아들여 나타냄",
+  "example_sentence": "선생님의 조언을 계획에 반영했습니다."
+ },
+ {
+  "part_number": 95,
+  "seq": 3,
+  "korean_word": "참여",
+  "english_word": "participation",
+  "meaning_ko": "어떤 일에 같이 나서거나 힘을 더함",
+  "example_sentence": "운동회에 모든 학생이 참여했어요."
+ },
+ {
+  "part_number": 95,
+  "seq": 4,
+  "korean_word": "의향",
+  "english_word": "intention",
+  "meaning_ko": "무엇을 하려는 생각이나 계획",
+  "example_sentence": "이번 활동에 참여할 의향이 있나요?"
+ },
+ {
+  "part_number": 95,
+  "seq": 5,
+  "korean_word": "삭제",
+  "english_word": "deletion",
+  "meaning_ko": "어떤 내용을 없애는 것",
+  "example_sentence": "쓸모없는 부분은 삭제하고 다시 작성했습니다."
+ },
+ {
+  "part_number": 95,
+  "seq": 6,
+  "korean_word": "조건",
+  "english_word": "condition",
+  "meaning_ko": "어떤 일을 하는 데 필요한 요건",
+  "example_sentence": "성공은 꾸준한 노력과 인내라는 조건에 달려 있다."
+ },
+ {
+  "part_number": 95,
+  "seq": 7,
+  "korean_word": "구체화",
+  "english_word": "elaboration",
+  "meaning_ko": "내용을 더 자세히 설명함",
+  "example_sentence": "계획을 구체화하여 실행에 옮겼다."
+ },
+ {
+  "part_number": 95,
+  "seq": 8,
+  "korean_word": "소감",
+  "english_word": "impression",
+  "meaning_ko": "어떤 일을 하고 느낀 생각",
+  "example_sentence": "친구와의 여행 소감을 일기에 썼습니다."
+ },
+ {
+  "part_number": 96,
+  "seq": 1,
+  "korean_word": "초고",
+  "english_word": "draft",
+  "meaning_ko": "글을 처음 쓴 원고",
+  "example_sentence": "작가는 초고를 다듬어 최종 원고로 만들었다."
+ },
+ {
+  "part_number": 96,
+  "seq": 2,
+  "korean_word": "의견",
+  "english_word": "opinion",
+  "meaning_ko": "생각이나 견해",
+  "example_sentence": "친구의 의견을 들은 후 결정을 내렸다."
+ },
+ {
+  "part_number": 96,
+  "seq": 3,
+  "korean_word": "흐름",
+  "english_word": "flow",
+  "meaning_ko": "자연스럽게 이어지는 것",
+  "example_sentence": "이야기가 자연스러운 흐름으로 진행되었다."
+ },
+ {
+  "part_number": 96,
+  "seq": 4,
+  "korean_word": "삭제",
+  "english_word": "deletion",
+  "meaning_ko": "어떤 내용을 없애는 것",
+  "example_sentence": "쓸모없는 부분은 삭제하고 다시 작성했다."
+ },
+ {
+  "part_number": 96,
+  "seq": 5,
+  "korean_word": "순서",
+  "english_word": "order",
+  "meaning_ko": "일이나 사건이 일어나는 차례",
+  "example_sentence": "발표 순서를 정하고 발표를 시작했다."
+ },
+ {
+  "part_number": 96,
+  "seq": 6,
+  "korean_word": "구체화",
+  "english_word": "elaboration",
+  "meaning_ko": "내용을 더 자세히 설명함",
+  "example_sentence": "계획을 구체화하여 실행에 옮겼다."
+ },
+ {
+  "part_number": 96,
+  "seq": 7,
+  "korean_word": "성찰",
+  "english_word": "reflection",
+  "meaning_ko": "자신의 행동이나 마음을 깊이 돌아봄",
+  "example_sentence": "일기를 쓰며 하루를 성찰하는 시간을 가졌다."
+ },
+ {
+  "part_number": 96,
+  "seq": 8,
+  "korean_word": "추가",
+  "english_word": "addition",
+  "meaning_ko": "더하는 것",
+  "example_sentence": "친구가 모임에 추가로 참가했다."
+ },
+ {
+  "part_number": 97,
+  "seq": 1,
+  "korean_word": "조성",
+  "english_word": "creation",
+  "meaning_ko": "어떤 장소나 환경을 새로 만드는 것",
+  "example_sentence": "공원 조성 계획이 진행 중입니다."
+ },
+ {
+  "part_number": 97,
+  "seq": 2,
+  "korean_word": "건의",
+  "english_word": "suggestion",
+  "meaning_ko": "개선을 위해 의견을 제안함",
+  "example_sentence": "학생들은 급식 개선을 건의했습니다."
+ },
+ {
+  "part_number": 97,
+  "seq": 3,
+  "korean_word": "비품",
+  "english_word": "equipment",
+  "meaning_ko": "특정 목적에 필요한 물건",
+  "example_sentence": "체육 수업에 필요한 비품이 준비되어 있어요."
+ },
+ {
+  "part_number": 97,
+  "seq": 4,
+  "korean_word": "적극적",
+  "english_word": "proactive",
+  "meaning_ko": "열정적으로 참여하는 태도",
+  "example_sentence": "그는 학급 활동에 적극적으로 참여합니다."
+ },
+ {
+  "part_number": 97,
+  "seq": 5,
+  "korean_word": "설치",
+  "english_word": "installation",
+  "meaning_ko": "기구나 시설을 자리에 맞게 마련함",
+  "example_sentence": "교실에 에어컨을 설치했습니다."
+ },
+ {
+  "part_number": 97,
+  "seq": 6,
+  "korean_word": "음향",
+  "english_word": "sound",
+  "meaning_ko": "소리와 관련된 장비나 효과",
+  "example_sentence": "공연장에 음향 장비가 잘 갖춰져 있습니다."
+ },
+ {
+  "part_number": 97,
+  "seq": 7,
+  "korean_word": "비치",
+  "english_word": "placement",
+  "meaning_ko": "필요한 물건을 준비해 놓음",
+  "example_sentence": "책상 위에 연필과 지우개를 비치해 두었어요."
+ },
+ {
+  "part_number": 97,
+  "seq": 8,
+  "korean_word": "몰입",
+  "english_word": "immersion",
+  "meaning_ko": "어떤 일에 깊이 빠져서 집중함",
+  "example_sentence": "그는 독서에 몰입해 시간을 잊었어요."
+ },
+ {
+  "part_number": 98,
+  "seq": 1,
+  "korean_word": "조성",
+  "english_word": "creation",
+  "meaning_ko": "어떤 장소나 환경을 새로 만드는 것",
+  "example_sentence": "공원 조성 계획이 진행 중입니다."
+ },
+ {
+  "part_number": 98,
+  "seq": 2,
+  "korean_word": "근거",
+  "english_word": "basis",
+  "meaning_ko": "어떤 일이나 주장을 뒷받침하는 이유",
+  "example_sentence": "논문에는 정확한 근거가 필요해요."
+ },
+ {
+  "part_number": 98,
+  "seq": 3,
+  "korean_word": "학술",
+  "english_word": "academic",
+  "meaning_ko": "학문이나 연구와 관련된 것",
+  "example_sentence": "학술 대회에서 새로운 연구를 발표했습니다."
+ },
+ {
+  "part_number": 98,
+  "seq": 4,
+  "korean_word": "인용",
+  "english_word": "citation",
+  "meaning_ko": "다른 자료나 글을 참고하여 가져오는 것",
+  "example_sentence": "발표 자료에 논문을 인용했어요."
+ },
+ {
+  "part_number": 98,
+  "seq": 5,
+  "korean_word": "방안",
+  "english_word": "plan",
+  "meaning_ko": "문제를 해결하기 위한 방법이나 계획",
+  "example_sentence": "문제 해결을 위한 방안을 생각해 보자."
+ },
+ {
+  "part_number": 98,
+  "seq": 6,
+  "korean_word": "비교",
+  "english_word": "comparison",
+  "meaning_ko": "둘 이상의 것을 견주어 봄",
+  "example_sentence": "두 제품의 성능을 비교해 보았다."
+ },
+ {
+  "part_number": 98,
+  "seq": 7,
+  "korean_word": "반론",
+  "english_word": "counterargument",
+  "meaning_ko": "어떤 주장에 반대하는 의견",
+  "example_sentence": "발표 중 반론이 제기되었습니다."
+ },
+ {
+  "part_number": 98,
+  "seq": 8,
+  "korean_word": "반박",
+  "english_word": "refutation",
+  "meaning_ko": "상대방의 주장에 대해 반대하는 의견을 내세움",
+  "example_sentence": "그의 의견에 반박할 증거를 찾았다."
+ },
+ {
+  "part_number": 99,
+  "seq": 1,
+  "korean_word": "오류",
+  "english_word": "error",
+  "meaning_ko": "잘못된 점이나 틀린 부분",
+  "example_sentence": "문서에 오류가 있어 수정했습니다."
+ },
+ {
+  "part_number": 99,
+  "seq": 2,
+  "korean_word": "제보",
+  "english_word": "report",
+  "meaning_ko": "사실이나 정보를 알려줌",
+  "example_sentence": "새로운 소식을 기자에게 제보했습니다."
+ },
+ {
+  "part_number": 99,
+  "seq": 3,
+  "korean_word": "누리집",
+  "english_word": "website",
+  "meaning_ko": "인터넷에서 정보를 제공하는 페이지",
+  "example_sentence": "학교 누리집에서 공지 사항을 확인했습니다."
+ },
+ {
+  "part_number": 99,
+  "seq": 4,
+  "korean_word": "발송",
+  "english_word": "sending",
+  "meaning_ko": "편지나 물건을 보내는 것",
+  "example_sentence": "소포를 발송했습니다."
+ },
+ {
+  "part_number": 99,
+  "seq": 5,
+  "korean_word": "발신",
+  "english_word": "sender",
+  "meaning_ko": "편지나 메시지를 보낸 사람",
+  "example_sentence": "이 편지의 발신 주소가 적혀 있어요."
+ },
+ {
+  "part_number": 99,
+  "seq": 6,
+  "korean_word": "전용",
+  "english_word": "exclusive use",
+  "meaning_ko": "특정한 목적에만 쓰임",
+  "example_sentence": "전용 주차장은 입주민만 사용할 수 있습니다."
+ },
+ {
+  "part_number": 99,
+  "seq": 7,
+  "korean_word": "회신",
+  "english_word": "reply",
+  "meaning_ko": "받은 편지나 연락에 대해 답장함",
+  "example_sentence": "이메일로 회신을 보내 주세요."
+ },
+ {
+  "part_number": 99,
+  "seq": 8,
+  "korean_word": "수신",
+  "english_word": "reception",
+  "meaning_ko": "메시지나 편지를 받는 것",
+  "example_sentence": "메일 수신을 확인했습니다."
+ },
+ {
+  "part_number": 100,
+  "seq": 1,
+  "korean_word": "단어",
+  "english_word": "word",
+  "meaning_ko": "하나의 뜻을 가진 말",
+  "example_sentence": "우리는 오늘 새로운 단어를 배웠어요."
+ },
+ {
+  "part_number": 100,
+  "seq": 2,
+  "korean_word": "품사",
+  "english_word": "part of speech",
+  "meaning_ko": "단어의 성격에 따라 구분하는 종류",
+  "example_sentence": "명사와 동사는 대표적인 품사예요."
+ },
+ {
+  "part_number": 100,
+  "seq": 3,
+  "korean_word": "통용",
+  "english_word": "interchangeability",
+  "meaning_ko": "일반적으로 두루 씀",
+  "example_sentence": "이 지역에서는 두 가지 언어가 모두 통용되고 있다."
+ },
+ {
+  "part_number": 100,
+  "seq": 4,
+  "korean_word": "현상",
+  "english_word": "phenomenon",
+  "meaning_ko": "일어나고 있는 일이나 상태",
+  "example_sentence": "무지개는 빛의 굴절과 반사의 결과로 나타나는 자연 현상이다."
+ },
+ {
+  "part_number": 100,
+  "seq": 5,
+  "korean_word": "관형사",
+  "english_word": "determiner",
+  "meaning_ko": "명사를 꾸며 주는 품사",
+  "example_sentence": "'이'는 관형사로 쓰일 수 있어요."
+ },
+ {
+  "part_number": 100,
+  "seq": 6,
+  "korean_word": "명사",
+  "english_word": "noun",
+  "meaning_ko": "사람, 장소, 사물의 이름을 나타내는 품사",
+  "example_sentence": "'사과'는 명사에 해당해요."
+ },
+ {
+  "part_number": 100,
+  "seq": 7,
+  "korean_word": "부사",
+  "english_word": "adverb",
+  "meaning_ko": "동사나 형용사를 꾸며 주는 품사",
+  "example_sentence": "'빨리'는 부사로 사용되는 단어입니다."
+ },
+ {
+  "part_number": 100,
+  "seq": 8,
+  "korean_word": "그저께",
+  "english_word": "the day before yesterday",
+  "meaning_ko": "이틀 전을 가리키는 말",
+  "example_sentence": "그저께 먹은 치킨이 또 먹고 싶다."
+ }
+]

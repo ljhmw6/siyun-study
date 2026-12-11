@@ -4,6 +4,7 @@ import { child } from "./child.ts";
 import { parent } from "./parent.ts";
 import { parentAi, worker } from "./aiq.ts";
 import { grammarChild, grammarParent } from "./grammar.ts";
+import { kvocabChild, kvocabParent } from "./kvocab.ts";
 
 const ALLOWED_ORIGINS = (Deno.env.get("ALLOWED_ORIGINS") ?? "*").split(",").map((s) => s.trim());
 
@@ -18,8 +19,8 @@ function cors(origin: string | null) {
 }
 
 const ROUTES: Record<string, Record<string, (b: any) => Promise<unknown>>> = {
-  child: { ...child, ...grammarChild },
-  parent: { ...parent, ...parentAi, ...grammarParent, "child.today": child.today },
+  child: { ...child, ...grammarChild, ...kvocabChild },
+  parent: { ...parent, ...parentAi, ...grammarParent, ...kvocabParent, "child.today": child.today },
   worker,
 };
 
