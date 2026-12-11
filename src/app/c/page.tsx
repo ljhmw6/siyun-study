@@ -2,7 +2,11 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { enablePush, pushState, refreshPush, type PushState } from "@/lib/push";
 import { call, CAUSE_PICK, CHILD_CAUSE, coinText, loadKey, NEXT_ACTIONS, POLISH_REASONS, shrinkPhoto, STATUS_LABEL, SUBJECT_ICON, SUBJECT_LABEL, SUBJECT_TONE, WHY_DIFF } from "@/lib/api";
-import { BottomNav, Btn, Card, Empty, Field, H, inputCls, Loading, Pill, Progress, Toast, useAsync, type Tab } from "@/components/ui";
+import { QInput, QView, SayWord } from "@/components/qinput";
+import { GrammarLesson } from "@/components/grammar/lesson";
+import { KVocabSession } from "@/components/kvocab/session";
+import { SocialLesson } from "@/components/social/lesson";
+import { BottomNav, Btn, Card, Empty, Field, H, inputCls, Loading, overlayCls, Pill, Progress, sheetCls, Toast, useAsync, type Tab } from "@/components/ui";
 
 type Any = any;
 // 지금 열려 있는 일정(행동 기록: 제출 전 검토·멈춤·도움 요청에 쓰임)
@@ -311,9 +315,16 @@ function Checkin({ phase, item, api, onDone }: Any) {
 
 function Work({ item, api, onFinish, onClose, say }: Any) {
   const [a, setA] = useState<Any>(null);
-  useEffect(() => { if (item.assignment_id) api("assignment.get", { id: item.assignment_id }).then(setA); }, [item, api]);
+  useEffect(() => { if (item.assignment_id && item.subject !== "grammar" && item.subject !== "kvocab" && item.subject !== "society") api("assignment.get", { id: item.assignment_id }).then(setA); }, [item, api]);
   // 과제가 있으면 제출한 뒤에만 '다 했어요'를 보여 준다
-  const submitted = !item.assignment_id || (a?.attempts ?? []).some((t: Any) => t.status === "submitted" || t.status === "graded");
+  // 영어 문법은 자기 화면이 진행 상태를 알려 준다(영작까지 내면 '다 했어')
+  const grammar = item.subject === "grammar";
+  const kvocab = item.subject === "kvocab";
+  const society = item.subject === "society";
+  const own = grammar || kvocab || society; // 자기 화면이 진행 상태를 알려 주는 과목
+  const [gDone, setGDone] = useState(false);
+  const onGState = useCallback((s: { done: boolean }) => setGDone(s.done), []);
+  const submitted = own ? gDone : !item.assignment_id || (a?.attempts ?? []).some((t: Any) => t.status === "submitted" || t.status === "graded");
   // 수학(사진 제출)은 제출하면 바로 오늘 공부 완료(따로 '다 했어요' 없음)
   const mathMode = isPhotoWork(a?.assignment, a?.questions ?? []);
   const finishMath = async () => { const r = await api("item.complete", { id: item.id }); const c = coinText(r?.coins); if (c) say(c); onClose(); };
@@ -335,10 +346,13 @@ function Work({ item, api, onFinish, onClose, say }: Any) {
     <ItemCtx.Provider value={{ id: item.id, plan: item.last_plan ?? null, say }}>
     <div>
       <div className="mb-4 flex items-center gap-3"><span className={`flex h-14 w-14 items-center justify-center rounded-2xl text-3xl ${(SUBJECT_TONE[item.subject] ?? { bg: "bg-slate-50" }).bg}`}>{SUBJECT_ICON[item.subject ?? item.kind] ?? "📌"}</span><div><h2 className="text-2xl font-extrabold">{item.title}</h2>{item.detail && <p className="text-lg text-slate-600">{item.detail}</p>}</div></div>
-      {item.assignment_id && !a && <Loading />}
-      {a && <Assignment a={a} api={api} say={say} onMathDone={finishMath} reloadA={() => api("assignment.get", { id: item.assignment_id }).then(setA)} />}
-      {!item.assignment_id && <Card>공부할 교재와 범위는 위에 적혀 있어. 다 했으면 아래 버튼을 눌러.</Card>}
-      <div className="sticky bottom-20 mt-6 lg:bottom-4 flex items-center gap-2 rounded-3xl bg-white/90 p-2 shadow-lg ring-1 ring-slate-100 backdrop-blur">{mathMode ? <p className="flex-1 px-3 text-base text-slate-500">{submitted ? "제출 완료! 부모님이 채점할 거야" : "모든 문제 사진을 올리고 제출하면 끝!"}</p> : submitted ? <Btn size="lg" className="flex-1" onClick={onFinish}>다 했어 ✓</Btn> : <p className="flex-1 px-3 text-base text-slate-500">{a ? "제출하면 '다 했어' 버튼이 나와" : ""}</p>}<Btn kind="sub" size="lg" onClick={() => setHelpOpen(true)}>{helped ? "🙋 다시 부르기" : "🙋 도움"}</Btn><Btn kind="sub" size="lg" onClick={later}>잠깐 멈춤</Btn></div>
+      {grammar && <GrammarLesson itemId={item.id} api={api} say={say} onState={onGState} />}
+      {kvocab && <KVocabSession itemId={item.id} api={api} say={say} onState={onGState} />}
+      {society && <SocialLesson itemId={item.id} api={api} say={say} onState={onGState} />}
+      {!own && item.assignment_id && !a && <Loading />}
+      {!own && a && <Assignment a={a} api={api} say={say} onMathDone={finishMath} reloadA={() => api("assignment.get", { id: item.assignment_id }).then(setA)} />}
+      {!own && !item.assignment_id && <Card>공부할 교재와 범위는 위에 적혀 있어. 다 했으면 아래 버튼을 눌러.</Card>}
+      <div className="sticky bottom-20 mt-6 lg:bottom-4 flex items-center gap-2 rounded-3xl bg-white/90 p-2 shadow-lg ring-1 ring-slate-100 backdrop-blur">{mathMode ? <p className="flex-1 px-3 text-base text-slate-500">{submitted ? "제출 완료! 부모님이 채점할 거야" : "모든 문제 사진을 올리고 제출하면 끝!"}</p> : submitted ? <Btn size="lg" className="flex-1" onClick={onFinish}>다 했어 ✓</Btn> : <p className="flex-1 px-3 text-base text-slate-500">{grammar ? "영작까지 내면 '다 했어' 버튼이 나와" : kvocab ? "마무리 퀴즈까지 풀면 '다 했어' 버튼이 나와" : society ? "서술형까지 내면 '다 했어' 버튼이 나와" : a ? "제출하면 '다 했어' 버튼이 나와" : ""}</p>}<Btn kind="sub" size="lg" onClick={() => setHelpOpen(true)}>{helped ? "🙋 다시 부르기" : "🙋 도움"}</Btn><Btn kind="sub" size="lg" onClick={later}>잠깐 멈춤</Btn></div>
       {helpOpen && <div className="fixed inset-0 z-40 flex items-end justify-center bg-slate-900/40 p-3 backdrop-blur-sm sm:items-center" onClick={() => setHelpOpen(false)}>
         <div className="w-full max-w-lg rounded-3xl bg-white p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
           <h2 className="mb-1 text-2xl font-extrabold">🙋 어디서 막혔어?</h2>
@@ -553,47 +567,6 @@ function KpsoTag({ q }: Any) {
 }
 
 // 수학처럼 노트에 푸는 문제: 보기만 보여 주고 고르지는 않는다
-function QView({ q }: Any) {
-  const choices: string[] = q?.choices?.options ?? q?.choices ?? [];
-  if (!choices.length) return null;
-  return <div className="grid gap-2">{choices.map((c: string, i: number) => <div key={i} className="rounded-2xl bg-slate-50 px-4 py-3 text-lg ring-1 ring-slate-200"><b className="mr-2">{"①②③④⑤⑥⑦⑧"[i] ?? i + 1}</b>{c}</div>)}</div>;
-}
-
-function QInput({ q, v, set, locked }: Any) {
-  const choices: string[] = q.choices?.options ?? q.choices ?? [];
-  if (q.qtype === "mc" || q.qtype === "choice") {
-    const multi = q.data?.multi;
-    return <div className="grid gap-2">{choices.map((c: string, i: number) => {
-      const on = multi ? (v ?? []).includes(i) : v === i;
-      return <button key={i} disabled={locked} onClick={() => set(multi ? (on ? v.filter((x: number) => x !== i) : [...(v ?? []), i]) : i)} className={`min-h-14 rounded-2xl px-4 text-left text-lg transition ${on ? "bg-indigo-600 text-white shadow" : "bg-slate-50 ring-1 ring-slate-200 hover:bg-slate-100"}`}><b className="mr-2">{"①②③④⑤⑥⑦⑧"[i] ?? i + 1}</b>{c}</button>;
-    })}</div>;
-  }
-  if (q.qtype === "classify") {
-    const cats: string[] = q.data?.categories ?? [];
-    // 낱말마다 갈래 버튼을 한 번 누르면 고르기(패드에서 목록 열기 없이). 다시 누르면 취소
-    return <div className="grid gap-2">{choices.map((c: string) => <div key={c} className="flex flex-wrap items-center gap-2 rounded-2xl bg-slate-50 p-2 ring-1 ring-slate-200"><span className="min-w-[8rem] flex-1 px-1 text-lg">{c}</span><div className="flex flex-wrap gap-1.5">{cats.map((k) => {
-      const on = v?.[c] === k;
-      return <button key={k} type="button" disabled={locked} onClick={() => { const nv = { ...(v ?? {}) }; if (on) delete nv[c]; else nv[c] = k; set(nv); }} className={`min-h-12 min-w-[4.5rem] rounded-xl px-3 text-lg font-semibold transition active:scale-95 ${on ? "bg-indigo-600 text-white shadow" : "bg-white text-slate-700 ring-1 ring-slate-300"}`}>{k}</button>;
-    })}</div></div>)}</div>;
-  }
-  if (q.qtype === "steps") {
-    const n = q.data?.steps ?? 2;
-    return <div className="grid gap-2">{Array.from({ length: n }, (_, i) => <input key={i} disabled={locked} className={inputCls} placeholder={`${i + 1}단계`} value={v?.[i] ?? ""} onChange={(e) => { const nv = [...(v ?? [])]; nv[i] = e.target.value; set(nv); }} />)}</div>;
-  }
-  if (q.subject === "writing") return <textarea disabled={locked} rows={3} lang="en" spellCheck={false} autoCorrect="off" autoCapitalize="sentences" className={inputCls + " text-xl"} value={v ?? ""} onChange={(e) => set(e.target.value)} placeholder="Write your sentence here." />;
-  if (q.qtype === "essay" && q.data?.frame) return <FrameInput v={v} set={set} locked={locked} />;
-  if (q.qtype === "essay" || q.qtype === "data" || q.qtype === "sentence") return <textarea disabled={locked} rows={q.qtype === "sentence" ? 2 : 5} className={inputCls} value={v ?? ""} onChange={(e) => set(e.target.value)} placeholder="내 생각을 써 봐" />;
-  return <input disabled={locked} className={inputCls} value={v ?? ""} onChange={(e) => set(e.target.value)} placeholder="답" />;
-}
-
-// 과학 서술형 쓰기 틀: 주장(답) → 근거(관찰·자료) → 이유(과학 개념). 한 글로 합쳐서 낸다
-const FRAME = [["주장", "내 답은?"], ["근거", "그렇게 생각한 관찰이나 자료는? (표·그림의 숫자나 사실)"], ["이유", "그 근거가 왜 답을 뒷받침해? (과학 개념으로)"]] as const;
-function FrameInput({ v, set, locked }: Any) {
-  const parts: string[] = FRAME.map(([k]) => { const m = new RegExp(`(?:^|\n)${k}: ([\\s\\S]*?)(?=\n(?:주장|근거|이유): |$)`).exec(String(v ?? "")); return m ? m[1] : ""; });
-  const upd = (i: number, t: string) => { const p = [...parts]; p[i] = t; set(p.every((x) => !x.trim()) ? "" : FRAME.map(([k], j) => `${k}: ${p[j]}`).join("\n")); };
-  return <div className="grid gap-2">{FRAME.map(([k, hint], i) => <label key={k} className="block"><span className="mb-1 block font-bold text-indigo-700">{i + 1}. {k}</span><textarea disabled={locked} rows={2} className={inputCls} value={parts[i]} placeholder={hint} onChange={(e) => upd(i, e.target.value)} /></label>)}</div>;
-}
-
 // ---------- 기초연산 ----------
 function Arith({ api, onClose }: Any) {
   const [s, setS] = useState<Any>(null);
@@ -657,6 +630,7 @@ function Wrong({ api, say, reload }: Any) {
       <h1 className="text-3xl font-extrabold">🔁 틀린 문제 다시 보기</h1>
       <p className="mb-4 mt-1 text-slate-500">틀려도 괜찮아. 왜 틀렸는지 알고 고치면 실력이 쑥 커져.</p>
       <Polish api={api} say={say} />
+      <Praise api={api} />
       {!todo.length && !waiting.length && <Empty icon="🎉">지금 다시 볼 문제가 없어.</Empty>}
       <div className="grid items-start lg:grid-cols-2 lg:gap-x-4">{todo.map((w) => <WrongCard key={w.id} w={w} api={api} say={say} reload={() => { load(); reload(); }} />)}</div>
       {waiting.length > 0 && <><H>부모님이 확인하는 중</H>{waiting.map((w) => <Card key={w.id} className="mb-2">{w.question?.prompt ?? "문제"} <Pill tone="amber">확인 중</Pill></Card>)}</>}
@@ -1002,28 +976,6 @@ function QImage({ url }: Any) {
   return <a href={url} target="_blank" rel="noreferrer"><img src={url} alt="문제" className="w-full rounded-xl bg-white ring-1 ring-slate-200" /></a>;
 }
 
-// 영어 단어 발음 듣기: 패드에 들어 있는 음성(크롬 TTS)을 쓴다. 보통 속도 / 천천히
-function SayWord({ word }: Any) {
-  const [ok] = useState(() => typeof window !== "undefined" && "speechSynthesis" in window);
-  if (!ok) return null;
-  const say = (rate: number) => {
-    const synth = window.speechSynthesis;
-    synth.cancel();
-    const u = new SpeechSynthesisUtterance(word);
-    u.lang = "en-US"; u.rate = rate;
-    const v = synth.getVoices().find((x) => x.lang?.toLowerCase().startsWith("en-us")) ?? synth.getVoices().find((x) => x.lang?.toLowerCase().startsWith("en"));
-    if (v) u.voice = v;
-    synth.speak(u);
-  };
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <b className="text-2xl text-teal-700" lang="en">{word}</b>
-      <button type="button" onClick={() => say(0.9)} className="min-h-12 rounded-2xl bg-teal-100 px-4 font-semibold text-teal-800 active:scale-95">🔊 발음 듣기</button>
-      <button type="button" onClick={() => say(0.55)} className="min-h-12 rounded-2xl bg-slate-100 px-4 font-semibold text-slate-700 active:scale-95">🐢 천천히</button>
-    </div>
-  );
-}
-
 // 채점이 끝난 공부: 예상과 실제를 나란히 보고, 달랐던 이유와 다음에 바꿀 행동 하나를 고른다
 function ReviewCard({ r, api, reload, say }: Any) {
   const [why, setWhy] = useState("");
@@ -1057,6 +1009,27 @@ function ReviewCard({ r, api, reload, say }: Any) {
   );
 }
 
+// 맞은 답에 온 한마디: 서술형 등에서 맞았을 때 부모님·AI가 남긴 의견
+function Praise({ api }: Any) {
+  const [list, setList] = useState<Any[] | null>(null);
+  useEffect(() => { api("praise.list").then(setList).catch(() => setList([])); }, [api]);
+  const seen = async (id: string) => { setList((l) => (l ?? []).filter((x) => x.id !== id)); await api("praise.seen", { id }).catch(() => {}); };
+  if (!list?.length) return null;
+  return (
+    <>
+      <H>💬 맞은 문제에 온 한마디</H>
+      <div className="grid items-start lg:grid-cols-2 lg:gap-x-4">{list.map((p) => (
+        <Card key={p.id} className="mb-3">
+          <p className="mb-1 text-slate-500">⭕ 맞았어</p>
+          {p.question?.image_url ? <QImage url={p.question.image_url} /> : <p className="text-lg font-semibold">{p.question?.prompt ?? "문제"}</p>}
+          <p className="mt-2 rounded-lg bg-amber-50 p-2">💬 {p.body}</p>
+          <Btn size="sm" kind="sub" className="mt-2" onClick={() => seen(p.id)}>확인했어</Btn>
+        </Card>
+      ))}</div>
+    </>
+  );
+}
+
 // 맞았지만 보완: 이유를 더 써서 다시 내기
 function Polish({ api, say }: Any) {
   const [list, setList] = useState<Any[] | null>(null);
@@ -1083,6 +1056,36 @@ function Polish({ api, say }: Any) {
 }
 
 // 내 기록: 지난주의 나와만 비교. 점수·등급 없음
+// 끝낸 사회 회차 다시 보기(복습은 첫 기록과 따로 남음)
+function SocialReviewList({ api }: Any) {
+  const [list, setList] = useState<Any[] | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  useEffect(() => { api("social.done_list").then(setList).catch(() => setList([])); }, [api]);
+  if (!list?.length) return null;
+  return (
+    <>
+      <H>🌏 사회 다시 보기</H>
+      <div className="flex flex-wrap gap-2">{list.map((l: Any) => <button key={l.id} onClick={() => setOpen(l.id)} className="min-h-12 rounded-2xl bg-white px-4 text-left text-lg font-semibold ring-1 ring-slate-200 hover:bg-amber-50">{l.lesson_number}회 {l.title}</button>)}</div>
+      {open && <div className={overlayCls}><div className={sheetCls + " max-w-3xl"}><div className="mb-2 flex justify-end"><Btn kind="sub" size="sm" onClick={() => setOpen(null)}>닫기 ✕</Btn></div><SocialLesson lessonId={open} api={api} say={() => {}} /></div></div>}
+    </>
+  );
+}
+
+// 끝낸 영어 문법 주제 다시 보기(복습은 첫 기록과 따로 남음)
+function GrammarReviewList({ api }: Any) {
+  const [list, setList] = useState<Any[] | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  useEffect(() => { api("grammar.done_list").then(setList).catch(() => setList([])); }, [api]);
+  if (!list?.length) return null;
+  return (
+    <>
+      <H>🔤 영어 문법 다시 보기</H>
+      <div className="flex flex-wrap gap-2">{list.map((l: Any) => <button key={l.id} onClick={() => setOpen(l.id)} className="min-h-12 rounded-2xl bg-white px-4 text-left text-lg font-semibold ring-1 ring-slate-200 hover:bg-indigo-50">#{l.lesson_number} {l.title}</button>)}</div>
+      {open && <div className={overlayCls}><div className={sheetCls + " max-w-3xl"}><div className="mb-2 flex justify-end"><Btn kind="sub" size="sm" onClick={() => setOpen(null)}>닫기 ✕</Btn></div><GrammarLesson lessonId={open} api={api} say={() => {}} /></div></div>}
+    </>
+  );
+}
+
 function Mine({ api }: Any) {
   const [m, setM] = useState<Any>(null);
   const [more, setMore] = useState(false);
@@ -1125,6 +1128,8 @@ function Mine({ api }: Any) {
             </div>
           </Card>);
       })}</div>
+      <GrammarReviewList api={api} />
+      <SocialReviewList api={api} />
       <H>예상 vs 실제</H>
       {!m.recent.length ? <Empty icon="🔮">시작 전에 예상하고, 채점 뒤 돌아보기를 하면 여기에 쌓여.</Empty> : (
         <Card className="p-4 lg:p-5">
