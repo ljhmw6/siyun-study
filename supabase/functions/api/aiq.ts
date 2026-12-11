@@ -1,6 +1,7 @@
 // AI 보조: API 호출 없음. 부모가 요청을 쌓고, Claude Code(worker 키)가 처리 결과를 올리고, 부모가 승인한다.
 import { addDays, db, HttpError, must, req, seoulToday } from "./shared.ts";
 import { parent } from "./parent.ts";
+import { lessonReport } from "./lessons.ts";
 
 type H = (b: any) => Promise<unknown>;
 const d = () => db();
@@ -72,7 +73,7 @@ async function reportData(start: string, end: string, kind: "weekly" | "monthly"
       items: (raw.items ?? []).length, solve_analyses: raw.solve_analyses.length,
       graded_answers: (stats as any).perSubject?.reduce((t: number, x: any) => t + (x.answered ?? 0), 0) ?? 0,
     },
-    A_metrics: { exec_weeks: exec, per_subject: stats, self_vs_actual: compare, kpso },
+    A_metrics: { exec_weeks: exec, per_subject: stats, self_vs_actual: compare, kpso, lessons: await lessonReport(start, end).catch(() => null) },
     B_parent_obs: { daily_notes: raw.parent_daily_notes, ef: raw.ef, tag_counts: tagsNow },
     C_solve: { analyses: raw.solve_analyses, error_type_counts: errNow },
     D_history: {

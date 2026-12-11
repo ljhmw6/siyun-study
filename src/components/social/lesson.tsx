@@ -12,7 +12,7 @@ const STEPS = [["cartoon", "만화"], ["concept", "개념"], ["vocab", "어휘"]
 const CONCEPT_KEYS = ["question", "core", "data"];
 const VOCAB_KEYS = ["vocab", "summary"];
 
-export function SocialLesson({ itemId, lessonId, api, say, onState }: { itemId?: string; lessonId?: string; api: Any; say: (m: string) => void; onState?: (s: { done: boolean }) => void }) {
+export function SocialLesson({ itemId, lessonId, api, say, onState, confirm }: { itemId?: string; lessonId?: string; api: Any; say: (m: string) => void; onState?: (s: { done: boolean }) => void; confirm?: (fn: () => Promise<void>) => void }) {
   const [g, setG] = useState<Any>(null);
   const [step, setStep] = useState<string>("cartoon");
   const [sub, setSub] = useState(0);
@@ -59,7 +59,7 @@ export function SocialLesson({ itemId, lessonId, api, say, onState }: { itemId?:
       {step === "concept" && <Paged secs={conceptSecs} sub={sub} setSub={setSub} empty="개념 설명을 준비하고 있어." onPrev={() => go("cartoon")} onNext={() => go("vocab")} nextLabel="사회 어휘 보기" />}
       {step === "vocab" && <Paged secs={vocabSecs} sub={sub} setSub={setSub} empty="어휘를 준비하고 있어." onPrev={() => go("concept")} onNext={() => go("quiz", progress.quiz_index ?? 0)} nextLabel="확인 문제 풀기" />}
       {step === "quiz" && <Quiz g={g} setG={setG} api={api} say={say} onWriting={() => go("essay")} onBack={() => go("concept")} review={review} />}
-      {step === "essay" && !review && <Essay g={g} api={api} say={say} reload={load} />}
+      {step === "essay" && !review && <Essay g={g} api={api} say={say} reload={load} confirm={confirm} />}
     </div>
   );
 }
@@ -179,7 +179,7 @@ function Result({ q, st }: Any) {
 }
 
 // 서술형 2문제: 주장 → 근거 → 설명 순서로 쓰기. 내면 부모님이 확인한다
-function Essay({ g, api, say, reload }: Any) {
+function Essay({ g, api, say, reload, confirm }: Any) {
   const { writing, writingResults, progress } = g;
   const [ans, setAns] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -205,11 +205,11 @@ function Essay({ g, api, say, reload }: Any) {
           </Card>
         );
       })}</div>
-      {!submitted && <Btn size="lg" className="w-full" disabled={busy || writing.some((q: Any) => !(ans[q.id] ?? "").trim())} onClick={async () => {
+      {!submitted && <Btn size="lg" className="w-full" disabled={busy || writing.some((q: Any) => !(ans[q.id] ?? "").trim())} onClick={() => { const go = async () => {
         setBusy(true);
         try { const r = await api("social.submit_essay", { progress_id: progress.id, answers: writing.map((q: Any) => ({ question_id: q.id, answer: ans[q.id] })) }); const c = (r.coins ?? []).map((k: Any) => `+${k.xp}`).join(" "); say(`서술형을 냈어. 부모님이 확인해 줄 거야${c ? ` · 코인 ${c}` : ""}`); await reload(); }
         catch (e) { say(e instanceof Error ? e.message : "다시 해 줘"); } finally { setBusy(false); }
-      }}>서술형 내기</Btn>}
+      }; if (confirm) confirm(go); else go(); }}>서술형 내기</Btn>}
     </div>
   );
 }

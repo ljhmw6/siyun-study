@@ -2,7 +2,7 @@
 import { MiniChart } from "../charts";
 import { useCallback, useEffect, useState } from "react";
 import { Btn, Card, H, Pill, Segmented, Loading } from "../ui";
-import { CAUSE_LABEL, STATUS_LABEL, SUBJECT_LABEL } from "@/lib/api";
+import { CAUSE_LABEL, LESSON_Q, STATUS_LABEL, SUBJECT_LABEL } from "@/lib/api";
 
 type Any = any;
 type P = { api: (op: string, a?: Any) => Promise<Any>; say: (m: string) => void };
@@ -21,13 +21,34 @@ function Tile({ label, value, sub }: { label: string; value: string; sub?: strin
 }
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : null);
 
+// 서버(api)가 회차형 과목을 아직 모를 때만 화면에서 합친다(다시 배포되면 lessons_included가 와서 건너뜀)
+function mergeLessons(x: Any, s: Any, c: Any, l: Any) {
+  if (s && !s.lessons_included) s.perSubject = (s.perSubject ?? []).map((p: Any) => (p.subject === "kvocab" && !p.answered && l.kvocab?.stat?.answered ? { ...p, answered: l.kvocab.stat.answered, ok: l.kvocab.stat.ok, accuracy: l.kvocab.stat.accuracy } : p));
+  const pred: Any[] = (l.pred ?? []).filter((r: Any) => r.est_correct != null);
+  if (x && !x.lessons_included) for (const w of x.weeks ?? []) {
+    const end = addD(w.week, 6), gaps = pred.filter((r) => r.date >= w.week && r.date <= end).map((r) => r.est_correct - r.correct);
+    if (!gaps.length) continue;
+    const g = w.learn.pred_gap ?? { v: null, n: 0 }, n = (g.n ?? 0) + gaps.length;
+    w.learn.pred_gap = { v: Math.round((((g.v ?? 0) * (g.n ?? 0) + gaps.reduce((a, b) => a + b, 0)) / n) * 10) / 10, n };
+  }
+  if (c && !c.lessons_included) for (const row of c.selfVsActual ?? []) {
+    if (row.actual_accuracy != null || !(row.subject in LESSON_Q)) continue;
+    const m = (l.pred ?? []).find((r: Any) => r.date === row.date && r.subject === row.subject);
+    if (m) row.actual_accuracy = m.accuracy;
+  }
+}
+const addD = (d: string, n: number) => { const t = new Date(d + "T00:00:00Z"); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+
 export function Insight({ api }: P) {
   const [sub, setSub] = useState("exec");
   const [s, setS] = useState<Any>(null), [c, setC] = useState<Any>(null), [r, setR] = useState<Any>(null), [ef, setEf] = useState<Any[]>([]), [pr, setPr] = useState<Any[]>([]);
-  const [x, setX] = useState<Any>(null), [kp, setKp] = useState<Any>(null);
+  const [x, setX] = useState<Any>(null), [kp, setKp] = useState<Any>(null), [l, setL] = useState<Any>(null);
   const load = useCallback(async () => {
     const [xx, ss, cc, rr, ee, pp, kk] = await Promise.all([api("exec.stats"), api("stats"), api("compare"), api("reflect.view"), api("ef.list"), api("crud.list", { table: "reflection_prompts" }), api("kpso.stats").catch(() => null)]);
-    setX(xx); setS(ss); setC(cc); setR(rr); setEf(ee); setPr(pp); setKp(kk);
+    // 회차형 과목(영어 문법·사회·국어 어휘) 자료: 작은 insight 함수. api가 예전 버전이면(lessons_included 없음) 여기서 채운다
+    const ll = await api("insight.lessons", { from: xx?.weeks?.[0]?.week }).catch(() => null);
+    if (ll) mergeLessons(xx, ss, cc, ll);
+    setX(xx); setS(ss); setC(cc); setR(rr); setEf(ee); setPr(pp); setKp(kk); setL(ll);
   }, [api]);
   useEffect(() => { load(); }, [load]);
   if (!s) return <Loading />;
@@ -81,6 +102,7 @@ export function Insight({ api }: P) {
             ))}
           </Card>
         </>}
+        {l && <Lessons l={l} />}
         <H>기초연산</H>
         <div className="mb-3 grid gap-3 md:grid-cols-2">
           <MiniChart title="한 번에 맞힌 비율" kind="line" points={s.arith.filter((a: Any) => a.completed).map((a: Any) => ({ label: md(a.date), value: a.accuracy, tip: `${a.first_try_correct}/${a.total}` }))} />
@@ -317,4 +339,35 @@ function Exec({ x }: { x: Any }) {
       <p className="mt-2 text-sm text-slate-500">5번 미만인 칸은 판단하지 않아요. 변화는 2주 이상 추세로만 봐 주세요.</p>
     </>
   );
+}
+
+// 회차형 과목: 회차마다 퀴즈 점수(첫 시도)·그 자리 다시 풀기, 시작 전 예상과 비교, 국어 단어 상태
+function Lessons({ l }: { l: Any }) {
+  const rows: Any[] = [...(l.grammar ?? []).map((r: Any) => ({ ...r, subject: "grammar" })), ...(l.society ?? []).map((r: Any) => ({ ...r, subject: "society" }))].filter((r) => !r.review).sort((a, b) => b.date.localeCompare(a.date));
+  const kv: Any[] = [...(l.kvocab?.sessions ?? [])].reverse();
+  const pred: Any[] = l.pred ?? [];
+  const est = (subject: string, date: string) => pred.find((p) => p.subject === subject && p.date === date)?.est_correct;
+  const ws = l.kvocab?.word_status ?? {}, wTot = Object.values(ws).reduce((t: number, v: Any) => t + v, 0) as number;
+  if (!rows.length && !kv.length && !wTot) return null;
+  return (<>
+    <H>영어 문법 · 사회 · 국어 어휘</H>
+    <p className="-mt-2 mb-2 text-sm text-slate-400">회차마다 처음 푼 점수, 시작 전에 예상한 개수, 그 자리에서 다시 푼 문제</p>
+    <Card className="!p-4">
+      {rows.map((r, i) => { const e = est(r.subject, r.date); return (
+        <div key={i} className="border-t border-slate-100 py-2 first:border-0 first:pt-0">
+          <div className="flex items-baseline justify-between gap-2"><b className="min-w-0 truncate text-slate-800">{SUBJECT_LABEL[r.subject]} {r.lesson}. {r.title}</b><span className="shrink-0 text-sm text-slate-500">{md(r.date)}</span></div>
+          <p className="text-sm text-slate-600"><b className="text-slate-900">{r.quiz_correct}/{r.quiz_total}</b>{e != null && ` · 예상 ${e}`}{r.retried_in_place > 0 && ` · 다시 풀기 ${r.retried_in_place}개 중 ${r.retry_ok}개 맞힘`}{r.shown_answer > 0 && ` · 해설 본 문제 ${r.shown_answer}`}{r.minutes != null && ` · ${r.minutes}분`}</p>
+        </div>); })}
+      {kv.map((k, i) => { const e = est("kvocab", k.date); return (
+        <div key={`k${i}`} className="border-t border-slate-100 py-2 first:border-0 first:pt-0">
+          <div className="flex items-baseline justify-between gap-2"><b className="text-slate-800">국어 어휘 파트 {k.part}</b><span className="text-sm text-slate-500">{md(k.date)}</span></div>
+          <p className="text-sm text-slate-600">마무리 <b className="text-slate-900">{k.final}</b>{e != null && ` · 예상 ${e}`}{k.warmup && ` · 복습 ${k.warmup}`} · {k.minutes}분</p>
+        </div>); })}
+      {wTot > 0 && <div className="mt-2 border-t border-slate-100 pt-2.5">
+        <p className="mb-1 text-sm font-semibold text-slate-500">국어 단어 {wTot}개</p>
+        <div className="flex flex-wrap gap-1.5">{([["mastered", "익힘"], ["review", "복습 중"], ["learning", "다시 볼 단어"], ["new", "처음 봄"]] as [string, string][]).map(([k, t]) => <Pill key={k}>{t} {ws[k] ?? 0}</Pill>)}</div>
+        {(l.kvocab?.often_wrong ?? []).length > 0 && <p className="mt-2 text-sm text-slate-600">자주 틀린 단어: {l.kvocab.often_wrong.map((w: Any) => `${w.word}(${w.wrong})`).join(", ")}</p>}
+      </div>}
+    </Card>
+  </>);
 }
