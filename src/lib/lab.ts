@@ -152,3 +152,21 @@ export const LEVELS: [key: string, label: string, desc: string, tone: string][] 
   ["partial", "일부 스스로", "일부는 혼자, 일부는 도움", "bg-sky-500"],
   ["independent", "혼자서", "스스로 해냄", "bg-emerald-500"],
 ];
+
+// ---------- 7단계: 결과물·회고 ----------
+export const RESULT_KINDS: [key: string, label: string, icon: string][] = [
+  ["report", "보고서", "📄"], ["data", "실험 데이터", "📊"], ["build", "만든 물건", "🛠️"], ["code", "코드", "💻"], ["game", "게임", "🎮"], ["app", "앱", "📱"],
+  ["slides", "발표 자료", "🖥️"], ["video", "영상", "🎬"], ["writing", "글", "✏️"], ["drawing", "그림", "🎨"], ["design", "설계도", "📐"], ["other", "기타", "✨"],
+];
+export const CRITERIA: [key: string, label: string][] = [["yes", "다 채웠어"], ["partly", "일부만"], ["no", "아직 못 채웠어"]];
+export const REFLECT_QS: [key: string, label: string, hint: string, required?: boolean][] = [
+  ["q1_wondered", "처음에 뭐가 궁금했어?", "제안서의 핵심 질문을 떠올려 봐", true],
+  ["q2_found", "그래서 뭘 알아냈어?", "결과를 한두 문장으로", true],
+  ["q3_diff", "처음 예상이랑 뭐가 달랐어?", "예상: … / 실제: …", true],
+  ["q4_hardest", "가장 어려웠던 건 뭐야?", "언제, 무엇이", true],
+  ["q5_solved", "그 어려움을 어떻게 풀었어?", "누가 도와줬다면 그것도 적어"],
+  ["q6_unsolved", "아직 못 푼 건 뭐야?", "없으면 비워도 돼"],
+  ["q7_change", "다시 한다면 뭘 바꿀래?", "계획, 재료, 순서 중에서"],
+  ["q8_learned", "새로 배운 건 뭐야?", "지식이든 방법이든", true],
+  ["q9_next_topic", "다음에 해 보고 싶은 건?", "이어서 궁금해진 것"],
+];

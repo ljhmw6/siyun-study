@@ -52,7 +52,7 @@ export type Tab = [key: string, label: string, icon?: string];
 // 부모 화면: 위쪽 머리글 안의 탭
 export function TopBar({ title, badge, tabs, active, onChange }: { title: string; badge?: string; tabs: Tab[]; active: string; onChange: (k: string) => void }) {
   return (
-    <header className="sticky top-0 z-20 border-b border-slate-200/70 bg-white/90 backdrop-blur">
+    <header className="sticky top-0 z-20 border-b border-slate-200/70 bg-white/90 backdrop-blur print:hidden">
       <div className="mx-auto max-w-5xl px-4 pt-3">
         <div className="flex items-center gap-2"><span className="text-xl">📚</span><b className="text-lg text-slate-900">{title}</b>{badge && <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-sm font-semibold text-indigo-700">{badge}</span>}</div>
         <nav className="-mx-1 mt-2 flex gap-1 overflow-x-auto pb-2 [scrollbar-width:none]">

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { LabGuide } from "@/components/lab/guide";
 import { CoachReview } from "@/components/lab/coach";
 import { Growth } from "@/components/lab/growth";
+import { PortfolioList, Story } from "@/components/lab/finish";
 import { ActivityItem, LogStats, ProjectSummary, ProjectCard, ProjectFilter, StageBoard, Timeline, toneOf, useProjectDetails, WeekStrip } from "@/components/lab/views";
 import { Btn, inputCls } from "@/components/ui";
 import { CHECKS, DECISION_LABEL, IDEA_STATUS, INTERVENTIONS, labCall, LAB_NAME, NEEDS, PROPOSAL_FIELDS, STATUS_LABEL, STATUS_TONE } from "@/lib/lab";
@@ -13,7 +14,6 @@ type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 type Api = (op: string, args?: Any) => Promise<Any>;
 
 const MENU: [string, string][] = [["overview", "프로젝트 현황"], ["approval", "승인 대기"], ["active", "진행 중"], ["log", "활동 기록"], ["done", "완료"], ["stopped", "중단·반려"], ["coach", "AI 코치"], ["growth", "성장 관찰"], ["portfolio", "포트폴리오"], ["guide", "아이 가이드"]];
-const LATER: Record<string, string> = { portfolio: "완료한 프로젝트의 전체 과정은 결과물·회고 단계(7단계)와 함께 열립니다." };
 
 function Chip({ s }: { s: string }) { return <span className={`inline-flex whitespace-nowrap rounded-md px-2 py-0.5 text-sm font-semibold ${STATUS_TONE[s] ?? "bg-slate-100"}`}>{STATUS_LABEL[s] ?? s}</span>; }
 const day = (iso: string) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
@@ -25,7 +25,7 @@ export function LabAdmin({ parentKey, say }: { parentKey: string; say: (m: strin
   const go = (m: string) => { setMenu(m); setOpen(null); };
   return (
     <div>
-      <div className="-mx-4 mb-4 bg-slate-900 px-4 py-4 text-white sm:mx-0 sm:rounded-2xl">
+      <div className="-mx-4 mb-4 bg-slate-900 px-4 py-4 text-white sm:mx-0 sm:rounded-2xl print:hidden">
         <div className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-400 font-black text-slate-900">S</span><b className="text-lg">{LAB_NAME} 관리</b><span className="text-sm text-slate-400">루틴과 별도 기록</span></div>
         <nav className="-mx-1 mt-3 flex gap-1 overflow-x-auto">
           {MENU.map(([k, l]) => <button key={k} onClick={() => go(k)} className={`min-h-10 shrink-0 rounded-lg px-3 text-sm font-semibold ${menu === k ? "bg-teal-400 text-slate-900" : "text-slate-300 hover:bg-white/10"}`}>{l}</button>)}
@@ -42,7 +42,7 @@ export function LabAdmin({ parentKey, say }: { parentKey: string; say: (m: strin
           {menu === "log" && <ParentLog api={api} say={say} open={setOpen} />}
           {menu === "done" && <List api={api} statuses={["done"]} open={setOpen} empty="아직 완료한 프로젝트가 없어요." />}
           {menu === "stopped" && <List api={api} statuses={["stopped", "rejected"]} open={setOpen} empty="중단·반려된 프로젝트가 없어요." />}
-          {LATER[menu] && <div className="rounded-2xl border-2 border-dashed border-slate-200 bg-white p-6 text-slate-600">{LATER[menu]}</div>}
+          {menu === "portfolio" && <PortfolioList api={api} say={say} open={setOpen} parent />}
         </>
       )}
     </div>
@@ -123,18 +123,22 @@ function ProjectDetail({ api, id, back, say }: { api: Api; id: string; back: () 
   const pr = submitted[ver] ?? d.proposals[0];
   const prev = submitted[ver + 1];
   const working = !["proposal", "approval", "on_hold", "rejected"].includes(p.status);
-  const t = tab ?? (working ? "work" : "proposal");
-  const tabs: [string, string][] = [...(working ? [["work", `계획·활동 ${d.activities.length}`], ["check", `점검·개입 ${d.checkpoints.length + (d.interventions?.length ?? 0)}`]] as [string, string][] : []), ["proposal", `제안서·승인${submitted.length > 1 ? ` (버전 ${submitted.length})` : ""}`], ["notes", `이력·메모 ${d.notes?.length ?? 0}`]];
+  const hasStory = ["finalization", "reflection", "done"].includes(p.status);
+  const t = tab ?? (p.status === "done" ? "story" : working ? "work" : "proposal");
+  const tabs: [string, string][] = [...(hasStory ? [["story", p.status === "done" ? "포트폴리오" : `결과물·회고 ${d.results.length}`]] as [string, string][] : []), ...(working ? [["work", `계획·활동 ${d.activities.length}`], ["check", `점검·개입 ${d.checkpoints.length + (d.interventions?.length ?? 0)}`]] as [string, string][] : []), ["proposal", `제안서·승인${submitted.length > 1 ? ` (버전 ${submitted.length})` : ""}`], ["notes", `이력·메모 ${d.notes?.length ?? 0}`]];
   return (
     <>
+      <div className="print:hidden">
       <button onClick={back} className="mb-2 font-semibold text-slate-500">← 목록</button>
       <div className="flex flex-wrap items-start gap-2"><h2 className="flex-1 text-2xl font-extrabold">{p.title}</h2><Chip s={p.status} /></div>
       <p className="text-slate-500">{[p.category, `관심 ${p.interest ?? "-"}/5`, `시작 의향 ${p.want_start ?? "-"}/5`].filter(Boolean).join(" · ")}</p>
-      <ProjectSummary d={d} parent />
-      <div className="sticky top-0 z-10 mt-4 flex gap-1 overflow-x-auto rounded-2xl bg-slate-100 p-1">
+      {t !== "story" && <ProjectSummary d={d} parent />}
+      </div>
+      <div className="sticky top-0 z-10 mt-4 flex gap-1 overflow-x-auto rounded-2xl bg-slate-100 p-1 print:hidden">
         {tabs.map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={`min-h-11 shrink-0 rounded-xl px-4 font-semibold ${t === k ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"}`}>{l}</button>)}
       </div>
       {p.status === "stopped" && <p className="mt-4 rounded-xl bg-zinc-100 px-4 py-3">중단 이유(아이): {p.stopped_reason}</p>}
+      {t === "story" && (d.results.length || d.reflection ? <Story d={d} parent /> : <p className="mt-4 rounded-xl bg-violet-50 px-4 py-3 text-violet-900">시윤이가 결과물을 정리하는 중이에요. 올라오면 여기서 볼 수 있어요.</p>)}
       {t === "proposal" && (
         <>
       {submitted.length > 1 && (
