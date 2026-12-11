@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { LabGuide } from "@/components/lab/guide";
 import { CoachReview } from "@/components/lab/coach";
+import { Growth } from "@/components/lab/growth";
 import { ActivityItem, LogStats, ProjectSummary, ProjectCard, ProjectFilter, StageBoard, Timeline, toneOf, useProjectDetails, WeekStrip } from "@/components/lab/views";
 import { Btn, inputCls } from "@/components/ui";
 import { CHECKS, DECISION_LABEL, IDEA_STATUS, INTERVENTIONS, labCall, LAB_NAME, NEEDS, PROPOSAL_FIELDS, STATUS_LABEL, STATUS_TONE } from "@/lib/lab";
@@ -12,7 +13,7 @@ type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 type Api = (op: string, args?: Any) => Promise<Any>;
 
 const MENU: [string, string][] = [["overview", "프로젝트 현황"], ["approval", "승인 대기"], ["active", "진행 중"], ["log", "활동 기록"], ["done", "완료"], ["stopped", "중단·반려"], ["coach", "AI 코치"], ["growth", "성장 관찰"], ["portfolio", "포트폴리오"], ["guide", "아이 가이드"]];
-const LATER: Record<string, string> = { growth: "자발적 시작, 개입 정도, 계획과 실행의 차이 같은 관찰 지표는 활동 기록이 쌓인 뒤(6단계) 열립니다.", portfolio: "완료한 프로젝트의 전체 과정은 결과물·회고 단계(7단계)와 함께 열립니다." };
+const LATER: Record<string, string> = { portfolio: "완료한 프로젝트의 전체 과정은 결과물·회고 단계(7단계)와 함께 열립니다." };
 
 function Chip({ s }: { s: string }) { return <span className={`inline-flex whitespace-nowrap rounded-md px-2 py-0.5 text-sm font-semibold ${STATUS_TONE[s] ?? "bg-slate-100"}`}>{STATUS_LABEL[s] ?? s}</span>; }
 const day = (iso: string) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
@@ -37,6 +38,7 @@ export function LabAdmin({ parentKey, say }: { parentKey: string; say: (m: strin
           {menu === "active" && <List api={api} statuses={["proposal", "planning", "execution", "checkpoint", "finalization", "reflection"]} open={setOpen} empty="진행 중인 프로젝트가 없어요." />}
           {menu === "guide" && <LabGuide />}
           {menu === "coach" && <CoachReview api={api} say={say} />}
+          {menu === "growth" && <Growth api={api} say={say} open={setOpen} />}
           {menu === "log" && <ParentLog api={api} say={say} open={setOpen} />}
           {menu === "done" && <List api={api} statuses={["done"]} open={setOpen} empty="아직 완료한 프로젝트가 없어요." />}
           {menu === "stopped" && <List api={api} statuses={["stopped", "rejected"]} open={setOpen} empty="중단·반려된 프로젝트가 없어요." />}

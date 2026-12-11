@@ -23,7 +23,7 @@ export function Growth({ api, say, open }: { api: Api; say: (m: string | null) =
 
   const v = useMemo(() => {
     if (!data) return null;
-    const f = <T extends Any>(xs: T[]) => (pid === "all" ? xs : xs.filter((x: Any) => x.project_id === pid));
+    const f = (xs: Any[]): Any[] => (pid === "all" ? xs : xs.filter((x) => x.project_id === pid));
     return { metrics: f(data.metrics), acts: f(data.activities), ivs: f(data.interventions), asm: f(data.assessments) };
   }, [data, pid]);
 
