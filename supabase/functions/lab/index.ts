@@ -61,6 +61,21 @@ const ACTIVE = ["approval", "on_hold", "planning", "execution", "checkpoint", "f
 const NEED_KEYS = ["purchase", "outside", "online", "personal_info", "danger"] as const;
 const CHECK_KEYS = ["topic", "safety", "cost", "materials", "outside", "online", "privacy"] as const;
 // 제출 전에 꼭 있어야 하는 칸(나머지는 비어도 제출 가능, 규칙 코치가 질문으로 안내)
+const RESULT_KINDS = ["report", "data", "build", "code", "game", "app", "slides", "video", "writing", "drawing", "design", "other"] as const;
+const REFLECT_REQUIRED: [string, string][] = [["q1_wondered", "처음 궁금했던 것"], ["q2_found", "알아낸 것"], ["q3_diff", "예상과 다른 점"], ["q4_hardest", "가장 어려웠던 것"], ["q8_learned", "새로 배운 것"], ["next_behavior", "다음에 바꿀 행동"]];
+// 포트폴리오: 끝낸 프로젝트 요약
+async function portfolio(tx: Tx) {
+  return await tx`select p.id, p.title, p.status, p.started_at, p.completed_at, c.name as category,
+      (select count(*)::int from lab.activities a where a.project_id = p.id) as activities,
+      (select coalesce(sum(minutes), 0)::int from lab.activities a where a.project_id = p.id) as minutes,
+      (select count(distinct activity_date)::int from lab.activities a where a.project_id = p.id) as days,
+      (select json_agg(json_build_object('kind', r.kind, 'title', r.title) order by r.created_at) from lab.results r where r.project_id = p.id) as results,
+      (select key_question from lab.proposals s where s.project_id = p.id and s.submitted_at is not null order by version desc limit 1) as key_question,
+      (select q2_found from lab.reflections f where f.project_id = p.id) as found,
+      (select self_completeness from lab.reflections f where f.project_id = p.id) as self_completeness,
+      (select a.storage_path from lab.attachments a where a.project_id = p.id and a.mime like 'image/%' order by (a.owner_kind = 'result') desc, a.created_at desc limit 1) as storage_path
+    from lab.projects p left join lab.categories c on c.id = p.category_id where p.status = 'done' order by p.completed_at desc`.then((r) => signAll(r as Any[]));
+}
 const REQUIRED: [string, string][] = [["title", "프로젝트 제목"], ["why", "시작한 이유"], ["key_question", "핵심 질문"], ["activities", "직접 해보고 싶은 활동"], ["done_criteria", "최종 완성 기준"], ["est_days", "예상 기간"]];
 
 async function latestProposal(tx: Tx | typeof sql, projectId: string) {
@@ -85,7 +100,11 @@ async function projectFull(tx: Tx | typeof sql, id: string, forParent: boolean) 
   const doneIds = new Set((activities as Any[]).filter((a) => a.milestone_done && a.milestone_id).map((a) => a.milestone_id));
   const doneGoals = new Set((milestones as Any[]).filter((m) => doneIds.has(m.id)).map((m) => m.goal));
   const doneMilestones = (milestones as Any[]).filter((m) => doneIds.has(m.id) || doneGoals.has(m.goal)).map((m) => m.id);
-  const out: Any = { project: p, proposals, approvals, history, plans, activities, checkpoints, done_milestones: doneMilestones };
+  const results = await tx`select * from lab.results where project_id = ${id} order by created_at`;
+  const rfiles = await attachmentsFor(tx, "result", results.map((r: Any) => r.id));
+  for (const r of results as Any[]) r.files = rfiles.filter((f: Any) => f.owner_id === r.id);
+  const reflection = (await tx`select * from lab.reflections where project_id = ${id}`)[0] ?? null;
+  const out: Any = { project: p, proposals, approvals, history, plans, activities, checkpoints, done_milestones: doneMilestones, results, reflection };
   if (forParent) {
     out.notes = await tx`select id, body, created_at from lab.parent_notes where project_id = ${id} order by created_at desc`;
     out.interventions = await tx`select id, activity_id, kind, note, created_at from lab.interventions where project_id = ${id} order by created_at desc`;
@@ -376,6 +395,66 @@ const child: Record<string, (tx: Tx, a: Any) => Promise<unknown>> = {
     await tx`insert into lab.ai_messages (session_id, role, body, reply_to) values (${sess.id}, 'rule', ${ruleReply(q, thought, coach)}, ${m.id})`;
     return { id: m.id, session_id: sess.id };
   },
+  // ---------- 7단계: 결과물 → 회고 → 완료 ----------
+  async "project.finalize"(tx, a) {
+    const id = uuid(a.id);
+    if (!(await tx`select 1 from lab.activities where project_id = ${id} limit 1`).length) throw new HttpError(400, "활동 기록이 하나는 있어야 마무리할 수 있어");
+    const r = await tx`update lab.projects set status = 'finalization' where id = ${id} and status = 'execution' returning id`;
+    if (!r.length) throw new HttpError(400, "실행 중인 프로젝트만 마무리 단계로 갈 수 있어");
+    return r[0];
+  },
+  async "project.resume"(tx, a) {
+    const id = uuid(a.id);
+    const r = await tx`update lab.projects set status = 'execution' where id = ${id} and status = 'finalization' returning id`;
+    if (!r.length) throw new HttpError(400, "결과물 단계에서만 실행으로 돌아갈 수 있어");
+    return r[0];
+  },
+  async "result.add"(tx, a) {
+    const pid = uuid(a.project_id, "project_id");
+    const p = (await tx`select status from lab.projects where id = ${pid}`)[0];
+    if (!p || p.status !== "finalization") throw new HttpError(400, "결과물은 마무리 단계에서 올릴 수 있어");
+    const f = a.fields ?? {};
+    const v = { kind: oneOf(f.kind, RESULT_KINDS, "결과물 종류"), title: str(f.title, 100), description: str(f.description), link: str(f.link, 500), conclusion: str(f.conclusion), criteria_met: f.criteria_met ? oneOf(f.criteria_met, ["yes", "partly", "no"] as const, "완성 기준") : null };
+    if (!v.title) throw new HttpError(400, "결과물 이름을 적어 줘");
+    if (!v.description) throw new HttpError(400, "결과물이 뭔지 한두 줄로 설명해 줘");
+    if (v.link && !/^https?:\/\//i.test(v.link)) throw new HttpError(400, "링크는 http로 시작해야 해");
+    return (await tx`insert into lab.results ${tx({ ...v, project_id: pid } as Any)} returning id`)[0];
+  },
+  async "project.toReflect"(tx, a) {
+    const id = uuid(a.id);
+    if (!(await tx`select 1 from lab.results where project_id = ${id} limit 1`).length) throw new HttpError(400, "결과물을 하나는 올려야 회고로 넘어갈 수 있어");
+    const r = await tx`update lab.projects set status = 'reflection' where id = ${id} and status = 'finalization' returning id`;
+    if (!r.length) throw new HttpError(400, "결과물 단계에서만 회고로 갈 수 있어");
+    return r[0];
+  },
+  async "reflection.save"(tx, a) {
+    const pid = uuid(a.project_id, "project_id");
+    const p = (await tx`select status, started_at from lab.projects where id = ${pid}`)[0];
+    if (!p || p.status !== "reflection") throw new HttpError(400, "회고 단계에서만 쓸 수 있어");
+    const f = a.fields ?? {};
+    const days = (await tx`select greatest(1, (current_date - min(activity_date)) + 1)::int as d from lab.activities where project_id = ${pid}`)[0]?.d ?? null;
+    const v: Any = {
+      q1_wondered: str(f.q1_wondered), q2_found: str(f.q2_found), q3_diff: str(f.q3_diff), q4_hardest: str(f.q4_hardest), q5_solved: str(f.q5_solved),
+      q6_unsolved: str(f.q6_unsolved), q7_change: str(f.q7_change), q8_learned: str(f.q8_learned), q9_next_topic: str(f.q9_next_topic),
+      post_difficulty: int(f.post_difficulty, 1, 5), self_completeness: int(f.self_completeness, 1, 5),
+      criteria_met: f.criteria_met ? oneOf(f.criteria_met, ["yes", "partly", "no"] as const, "완성 기준") : null,
+      gap_note: str(f.gap_note), next_behavior: str(f.next_behavior, 500), post_days: days,
+    };
+    await tx`insert into lab.reflections ${tx({ ...v, project_id: pid })} on conflict (project_id) do update set ${tx(v)}`;
+    return { ok: true };
+  },
+  async "project.complete"(tx, a) {
+    const id = uuid(a.id);
+    const r = (await tx`select * from lab.reflections where project_id = ${id}`)[0];
+    if (!r) throw new HttpError(400, "회고를 먼저 저장해 줘");
+    const missing = REFLECT_REQUIRED.filter(([k]) => !r[k]).map(([, l]) => l);
+    if (r.post_difficulty == null || r.self_completeness == null || !r.criteria_met) missing.push("끝나고 스스로 평가");
+    if (missing.length) throw new HttpError(400, `아직 빈 칸이 있어: ${missing.join(", ")}`);
+    const u = await tx`update lab.projects set status = 'done' where id = ${id} and status = 'reflection' returning id`;
+    if (!u.length) throw new HttpError(400, "회고 단계에서만 끝낼 수 있어");
+    return u[0];
+  },
+  async portfolio(tx) { return await portfolio(tx); },
   async "project.stop"(tx, a) {
     const id = uuid(a.id); const reason = str(a.reason, 500);
     if (!reason) throw new HttpError(400, "멈추는 이유를 한 줄 적어 줘");
@@ -473,6 +552,7 @@ const parent: Record<string, (tx: Tx, a: Any) => Promise<unknown>> = {
     if (!ev.length) throw new HttpError(400, "근거 활동 기록을 하나 이상 골라 주세요");
     return (await tx`insert into lab.assessments (project_id, competency, level, evidence, note) values (${pid}, ${competency}, ${level}, ${ev}::uuid[], ${str(a.note, 1000)}) returning id`)[0];
   },
+  async portfolio(tx) { return await portfolio(tx); },
   async "note.add"(tx, a) {
     const body = str(a.body, 2000); if (!body) throw new HttpError(400, "메모 내용을 적어 주세요");
     return (await tx`insert into lab.parent_notes (project_id, body) values (${a.project_id ? uuid(a.project_id) : null}, ${body}) returning id`)[0];

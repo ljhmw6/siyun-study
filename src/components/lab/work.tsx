@@ -243,7 +243,7 @@ export function ExecutionStage({ api, d, reload, say }: { api: Api; d: Any; relo
   const [tab, setTab] = useState("plan");
   const plan = d.plans[0];
   const ms = (plan?.milestones ?? []).map((m: Any) => ({ ...m, done: d.done_milestones.includes(m.id) }));
-  const canLog = ["execution", "checkpoint", "finalization"].includes(d.project.status);
+  const canLog = ["execution", "checkpoint"].includes(d.project.status);
   const fin = () => { setMode(null); setEdit(null); setPhotoFor(null); reload(); };
   const msGoal = (id: string) => ms.find((m: Any) => m.id === id)?.goal ?? d.plans.flatMap((p: Any) => p.milestones).find((m: Any) => m.id === id)?.goal;
   return (
@@ -253,6 +253,7 @@ export function ExecutionStage({ api, d, reload, say }: { api: Api; d: Any; relo
           <Btn onClick={() => setMode("log")}>+ 오늘 활동 기록</Btn>
           {d.project.status === "execution" && <Btn kind="sub" onClick={() => setMode("check")}>중간 점검</Btn>}
           {d.project.status === "execution" && <Btn kind="ghost" onClick={() => setMode("plan")}>계획만 고치기</Btn>}
+          {d.project.status === "execution" && d.activities.length > 0 && <Btn kind="soft" className="ml-auto" onClick={async () => { if (!window.confirm("결과물 만들기 단계로 넘어갈까? 필요하면 다시 실행으로 돌아올 수 있어.")) return; try { await api("project.finalize", { id: d.project.id }); say("이제 결과물을 정리해 올려 보자!"); reload(); } catch (e) { say((e as Error).message); } }}>다 했어 → 결과물 만들기</Btn>}
         </div>
       )}
       <div className="mt-4">

@@ -1,10 +1,11 @@
 "use client";
 // 시윤랩 아이 화면. 루틴 앱 메뉴는 하나도 없다. 문구는 친구 같은 반말.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CoachBox, Panel, Scale, Soon, StageBar, StatusChip, Title } from "./bits";
+import { CoachBox, Panel, Scale, StageBar, StatusChip, Title } from "./bits";
 import { ExecutionStage, LogTab, PlanStage } from "./work";
 import { LabGuide } from "./guide";
 import { CoachTab } from "./coach";
+import { FinalizeStage, PortfolioList, ReflectStage, Story } from "./finish";
 import { ProjectCard, ProjectSummary, useProjectDetails, WeekStrip } from "./views";
 import { Btn, Field, inputCls, Toast, useAsync } from "@/components/ui";
 import { ACTIVE, coachIdea, coachProposal, DECISION_LABEL, fmtDay, IDEA_STATUS, LAB_NAME, NEEDS, PROPOSAL_FIELDS, STATUS_LABEL } from "@/lib/lab";
@@ -21,8 +22,8 @@ export function LabApp({ api }: { api: Api }) {
   const { msg, setMsg } = useAsync();
   const go = (t: string, id: string | null = null) => { setTab(t); setOpenId(id); window.scrollTo(0, 0); };
   return (
-    <div className="pb-28 lg:pb-10 lg:pl-28">
-      <header className="sticky top-0 z-20 bg-slate-900 text-white shadow-md">
+    <div className="pb-28 lg:pb-10 lg:pl-28 print:p-0">
+      <header className="sticky top-0 z-20 bg-slate-900 text-white shadow-md print:hidden">
         <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-400 text-lg font-black text-slate-900">S</span>
           <div className="flex-1"><b className="text-lg tracking-tight">{LAB_NAME}</b><p className="text-xs text-slate-300">생각을 시작하고, 끝까지 완성하다.</p></div>
@@ -35,9 +36,9 @@ export function LabApp({ api }: { api: Api }) {
         {tab === "log" && <LogTab api={api} say={setMsg} open={(id) => go("projects", id)} />}
         {tab === "coach" && <CoachTab api={api} say={setMsg} />}
         {tab === "guide" && <LabGuide go={(t) => go(t)} />}
-        {tab === "portfolio" && <Soon title="포트폴리오" step="프로젝트를 끝까지 완성하면 여기에 모여. 결과물 단계와 함께 열려." />}
+        {tab === "portfolio" && <PortfolioList api={api} say={setMsg} open={(id) => go("projects", id)} />}
       </main>
-      <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:inset-y-0 lg:right-auto lg:w-28 lg:border-r lg:border-t-0 lg:bg-slate-900 lg:pb-0 lg:pt-20">
+      <nav className="fixed inset-x-0 bottom-0 z-20 print:hidden border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:inset-y-0 lg:right-auto lg:w-28 lg:border-r lg:border-t-0 lg:bg-slate-900 lg:pb-0 lg:pt-20">
         <div className="mx-auto flex max-w-3xl lg:flex-col lg:gap-1">
           {NAV.map(([k, l, i]) => (
             <button key={k} onClick={() => go(k)} className={`flex min-h-16 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-semibold sm:text-sm lg:mx-2 lg:flex-none lg:rounded-2xl lg:py-3 ${tab === k ? "text-teal-700 lg:bg-teal-400/15 lg:text-teal-300" : "text-slate-400 lg:text-slate-400 lg:hover:text-white"}`}>
@@ -277,23 +278,27 @@ function ProjectView({ id, api, back, say }: { id: string; api: Api; back: () =>
   const canStop = !["done", "stopped", "rejected"].includes(p.status);
   return (
     <>
-      <button onClick={back} className="mb-2 font-semibold text-slate-500">← 프로젝트 목록</button>
-      <div className="flex flex-wrap items-start gap-2"><h1 className="flex-1 text-2xl font-extrabold">{p.title}</h1><StatusChip s={p.status} /></div>
+      <button onClick={back} className="mb-2 font-semibold text-slate-500 print:hidden">← 프로젝트 목록</button>
+      <div className="print:hidden"><div className="flex flex-wrap items-start gap-2"><h1 className="flex-1 text-2xl font-extrabold">{p.title}</h1><StatusChip s={p.status} /></div>
       {p.category && <p className="text-slate-500">{p.category}</p>}
-      <div className="mt-3"><StageBar status={p.status} /></div>
-      {!["proposal", "approval"].includes(p.status) && <ProjectSummary d={d} />}
+      <div className="mt-3"><StageBar status={p.status} /></div></div>
+      {!["proposal", "approval", "done"].includes(p.status) && <ProjectSummary d={d} />}
       {last && last.decision !== "approved" && (p.status === "proposal" || p.status === "on_hold" || p.status === "rejected") && (
         <div className="mt-4 rounded-2xl bg-amber-50 p-4 text-amber-900 ring-1 ring-amber-200"><b>부모님 의견 ({DECISION_LABEL[last.decision]})</b><p className="mt-1 whitespace-pre-wrap">{last.comment}</p></div>
       )}
       {p.status === "proposal" && <ProposalEditor api={api} projectId={p.id} draft={d.proposals[0]} reload={load} say={say} />}
       {p.status === "approval" && <Panel className="mt-4"><p className="text-slate-700">부모님이 확인하고 있어. 그동안 다른 아이디어를 보관함에 넣어 둬도 좋아.</p></Panel>}
       {p.status === "planning" && <PlanStage key={d.plans.length} api={api} d={d} reload={load} say={say} />}
-      {(["execution", "checkpoint", "finalization", "reflection", "done"].includes(p.status) || (p.status === "stopped" && d.plans.length > 0)) && <ExecutionStage api={api} d={d} reload={load} say={say} />}
+      {p.status === "finalization" && <FinalizeStage api={api} d={d} reload={load} say={say} />}
+      {p.status === "reflection" && <ReflectStage key={p.status} api={api} d={d} reload={load} say={say} />}
+      {p.status === "done" && <Story d={d} />}
+      {(["execution", "checkpoint"].includes(p.status) || (p.status === "stopped" && d.plans.length > 0)) && <ExecutionStage api={api} d={d} reload={load} say={say} />}
+      {["finalization", "reflection", "done"].includes(p.status) && <details className="mt-6 print:hidden"><summary className="cursor-pointer font-bold text-slate-700">계획·활동 기록 다시 보기 ({d.activities.length})</summary><ExecutionStage api={api} d={d} reload={load} say={say} /></details>}
       {p.status !== "proposal" && (
-        <details className="mt-6"><summary className="cursor-pointer font-bold text-slate-700">승인받은 제안서 보기</summary><ProposalRead pr={d.proposals.find((x: Any) => x.submitted_at) ?? d.proposals[0]} /></details>
+        <details className="mt-6 print:hidden"><summary className="cursor-pointer font-bold text-slate-700">승인받은 제안서 보기</summary><ProposalRead pr={d.proposals.find((x: Any) => x.submitted_at) ?? d.proposals[0]} /></details>
       )}
       {p.status === "stopped" && <Panel className="mt-4"><p className="text-slate-700">멈춘 이유: {p.stopped_reason}</p><p className="text-sm text-slate-500">지금까지 쓴 기록은 그대로 남아 있어.</p></Panel>}
-      <details className="mt-4"><summary className="cursor-pointer font-bold text-slate-700">지나온 길 ({d.history.length})</summary>
+      <details className="mt-4 print:hidden"><summary className="cursor-pointer font-bold text-slate-700">지나온 길 ({d.history.length})</summary>
         <ol className="mt-2 flex flex-wrap items-center gap-1.5">{d.history.map((h: Any, n: number) => <li key={n} className="flex items-center gap-1.5 text-sm">{n > 0 && <span className="text-slate-300">→</span>}<span className="rounded-lg bg-white px-2.5 py-1 ring-1 ring-slate-200"><span className="text-slate-400">{fmtDay(h.created_at)}</span> {STATUS_LABEL[h.to_status] ?? h.to_status}{h.note ? ` · ${h.note}` : ""}</span></li>)}</ol>
       </details>
       {canStop && (
