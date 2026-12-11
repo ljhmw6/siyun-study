@@ -15,9 +15,9 @@ export function loadKey(name: "p" | "c"): string | null {
 export function clearKey(name: "p" | "c") { localStorage.removeItem(`siyun-key-${name}`); }
 
 export async function call<T = any>(key: string, op: string, args: Record<string, unknown> = {}): Promise<T> {
-  // 국어 어휘(kvocab.*)·사회(social.*)는 작은 전용 함수로 간다(api 함수 재배포 부담을 줄이려고)
+  // 국어 어휘(kvocab.*)·사회(social.*)·관찰 보조(insight.*)는 작은 전용 함수로 간다(api 함수 재배포 부담을 줄이려고)
   const pre = op.split(".")[0];
-  const url = pre === "kvocab" || pre === "social" ? BASE.replace(/\/api$/, `/${pre}`) : BASE;
+  const url = pre === "kvocab" || pre === "social" || pre === "insight" ? BASE.replace(/\/api$/, `/${pre}`) : BASE;
   const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json", "x-access-key": key }, body: JSON.stringify({ op, args }) });
   const j = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(j.error ?? `오류 ${res.status}`);
@@ -50,6 +50,8 @@ export const CHILD_CAUSE: Record<string, string> = {
   no_check: "내기 전에 확인 안 했어", apply: "아는데 이 문제에 어떻게 쓰는지 못 떠올렸어", unsure: "잘 모르겠어",
   careless: "계산이나 옮겨 쓸 때 실수했어", data: "자료를 잘못 읽었어", other: "기타",
 };
+// 회차형 과목의 '맞힐 개수 예상' 문제 수(supabase/functions/api/lessons.ts LESSON_Q와 같게)
+export const LESSON_Q: Record<string, number> = { grammar: 9, society: 8, kvocab: 8 };
 export const SUBJECT_LABEL: Record<string, string> = { math: "수학", arith: "기초연산", science: "과학", social: "사회(예전)", society: "사회", vocab: "어휘", english: "영어", writing: "영작", grammar: "영어 문법", kvocab: "국어 어휘" };
 export const STATUS_LABEL: Record<string, string> = {
   grading: "채점 대기", wrong_confirmed: "오답 확인", retry_waiting: "재풀이 대기", retry_submitted: "재풀이 제출",

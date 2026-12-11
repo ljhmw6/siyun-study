@@ -3,6 +3,7 @@ import { addDays, CAUSES, db, HttpError, mondayOf, must, PARENT_EVENTS, req, seo
 import { activeMinutes, afterGraded, applyRetryResult, awardXp, kstDate, markResolved, selfStartOk, startDelay, withImages, openWrong, setWrongStatus, createRemediation, ensureWrongReview } from "./domain.ts";
 import { applyProposal, evaluateProgress, generateSchedule } from "./progress.ts";
 import { ARITH_LEVELS } from "./arith.ts";
+import { isLesson, kvocabStat, lessonResults } from "./lessons.ts";
 
 type H = (b: any) => Promise<unknown>;
 const d = () => db();
@@ -383,12 +384,16 @@ export const parent: Record<string, H> = {
   async compare(b) {
     const from = b.from ?? addDays(seoulToday(), -27);
     const checks = must(await d().from("checkins").select("*").eq("phase", "after").gte("created_at", from)) as any[];
-    const items = must(await d().from("schedule_items").select("id,date,subject,assignment_id").in("id", checks.map((c) => c.schedule_item_id).filter(Boolean).concat(["00000000-0000-0000-0000-000000000000"]))) as any[];
+    const items = must(await d().from("schedule_items").select("id,date,subject,title,status,assignment_id").in("id", checks.map((c) => c.schedule_item_id).filter(Boolean).concat(["00000000-0000-0000-0000-000000000000"]))) as any[];
+    // 회차형 과목(문법·사회·국어 어휘)은 퀴즈 점수가 실제 결과
+    const lres = await lessonResults(items);
     const rows = [];
     for (const c of checks) {
       const it = items.find((i) => i.id === c.schedule_item_id);
       let actual: number | null = null;
-      if (it?.assignment_id) {
+      const lr = it ? lres.get(it.id) : undefined;
+      if (lr) actual = rate(lr.correct, lr.total);
+      else if (it?.assignment_id && !isLesson(it.subject)) {
         const at = must(await d().from("attempts").select("id").eq("assignment_id", it.assignment_id).eq("kind", "first").limit(1)) as any[];
         if (at.length) {
           const ans = must(await d().from("attempt_answers").select("final_correct").eq("attempt_id", at[0].id).not("final_correct", "is", null)) as any[];
@@ -401,7 +406,7 @@ export const parent: Record<string, H> = {
     const byWrong: Record<string, any> = {};
     for (const c of causes) { byWrong[c.wrong_item_id] ??= {}; byWrong[c.wrong_item_id][c.by] = c.cause; }
     const pairs = Object.entries(byWrong).filter(([, v]) => v.child && v.parent).map(([id, v]) => ({ wrong_item_id: id, child: v.child, parent: v.parent, ai: v.ai ?? null, match: v.child === v.parent }));
-    return { selfVsActual: rows, causePairs: pairs, causeAgreement: rate(pairs.filter((p) => p.match).length, pairs.length) };
+    return { selfVsActual: rows, causePairs: pairs, causeAgreement: rate(pairs.filter((p) => p.match).length, pairs.length), lessons_included: true };
   },
 
   // ---------- 통계 ----------
@@ -415,6 +420,7 @@ export const parent: Record<string, H> = {
     const asg = must(await d().from("assignments").select("id,subject")) as any[];
     const ans = atts.length ? must(await d().from("attempt_answers").select("attempt_id,final_correct").in("attempt_id", atts.map((a) => a.id)).not("final_correct", "is", null)) as any[] : [];
     const ar = must(await d().from("arith_sessions").select("date,level,total,correct,first_try_correct,seconds,completed").gte("date", from).lte("date", to).order("date")) as any[];
+    const kv = await kvocabStat(from, to);
     const perSubject = subjects.filter((s) => s.in_stats).map((s) => {
       const its = items.filter((i) => i.subject === s.code);
       // 기초연산은 attempts가 아니라 arith_sessions에 문제별 답이 쌓인다(처음 답 = first_try_correct)
@@ -422,6 +428,8 @@ export const parent: Record<string, H> = {
         const done = ar.filter((a) => a.completed), n = done.reduce((t, a) => t + (a.total ?? 0), 0), ok = done.reduce((t, a) => t + (a.first_try_correct ?? 0), 0);
         return { subject: s.code, name: s.name, planned: its.length, done: its.filter((i) => i.status === "done").length, completion: rate(its.filter((i) => i.status === "done").length, its.length), answered: n, ok, accuracy: rate(ok, n) };
       }
+      // 국어 어휘는 문제가 회차마다 만들어져 attempts에 없다 → 마무리 퀴즈(vocab_sessions)로 센다
+      if (s.code === "kvocab") return { subject: s.code, name: s.name, planned: its.length, done: its.filter((i) => i.status === "done").length, completion: rate(its.filter((i) => i.status === "done").length, its.length), answered: kv.answered, ok: kv.ok, accuracy: kv.accuracy };
       const firstIds = new Set(atts.filter((a) => a.kind === "first" && asg.find((x) => x.id === a.assignment_id)?.subject === s.code).map((a) => a.id));
       const fa = ans.filter((a) => firstIds.has(a.attempt_id));
       return { subject: s.code, name: s.name, planned: its.length, done: its.filter((i) => i.status === "done").length, completion: rate(its.filter((i) => i.status === "done").length, its.length), answered: fa.length, ok: fa.filter((a) => a.final_correct).length, accuracy: rate(fa.filter((a) => a.final_correct).length, fa.length) };
@@ -455,6 +463,7 @@ export const parent: Record<string, H> = {
       english: { total: el.length, done: el.filter((r) => r.done).length, rate: rate(el.filter((r) => r.done).length, el.length) },
       arith: ar.map((a) => ({ ...a, accuracy: rate(a.first_try_correct, a.total), levelName: ARITH_LEVELS[a.level] })),
       wrongStatus, causeDist, ef: efAvg, xp: xp.reduce((s, r) => s + r.xp, 0),
+      lessons_included: true,
     };
   },
 
@@ -519,6 +528,7 @@ export const parent: Record<string, H> = {
     const pct = (n: number, t: number) => (t ? Math.round((n / t) * 100) : null);
     const median = (xs: number[]) => { if (!xs.length) return null; const s2 = [...xs].sort((a, b) => a - b); const m = Math.floor(s2.length / 2); return s2.length % 2 ? s2[m] : Math.round((s2[m - 1] + s2[m]) / 2); };
     const mean = (xs: number[]) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : null);
+    const lres = await lessonResults(items);
     const PARENT = ["prompt_start", "parent_help", "parent_did"];
     const out = weeks.map((w) => {
       const end = addDays(w, 6);
@@ -552,7 +562,10 @@ export const parent: Record<string, H> = {
       const retryOk = retried.filter((x) => rAns.some((a) => a.final_correct && retries.find((r) => r.id === a.attempt_id)?.wrong_item_id === x.id));
       const predGap: number[] = [], timeGap: number[] = [];
       for (const i of done) {
-        const at = atts.find((a) => a.assignment_id === i.assignment_id && a.status === "graded");
+        // 회차형 과목은 퀴즈 점수(첫 시도)와 비교, 그 밖은 채점 끝난 첫 풀이와 비교
+        const lr = lres.get(i.id);
+        if (lr && i.est_correct != null) predGap.push(i.est_correct - lr.correct);
+        const at = isLesson(i.subject) ? null : atts.find((a) => a.assignment_id === i.assignment_id && a.status === "graded");
         if (at && i.est_correct != null) { const a = ans.filter((x) => x.attempt_id === at.id); if (a.length) predGap.push(i.est_correct - a.filter((x) => x.final_correct).length); }
         const m = activeMinutes(i, ev(i));
         if (i.est_minutes != null && m != null) timeGap.push(i.est_minutes - m);
@@ -616,7 +629,7 @@ export const parent: Record<string, H> = {
     if (hi((x) => x.stages.s4)) tips.push("2주 연속 제출 전 확인을 80% 넘게 했어요. 채점 때 확인 여부를 묻는 것을 줄여도 돼요.");
     if (hi((x) => x.exec.routine_self)) tips.push("2주 연속 루틴을 말하기 전에 80% 넘게 했어요. 루틴 확인을 주 1회로 줄여 보세요.");
     if (hi((x) => x.exec.independent)) tips.push("2주 연속 부모 개입 없이 끝낸 과제가 80%를 넘었어요. 옆에서 지켜보는 시간을 줄여 보세요.");
-    return { weeks: out, tips };
+    return { weeks: out, tips, lessons_included: true };
   },
 
   // ---------- 보상 ----------

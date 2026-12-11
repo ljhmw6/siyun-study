@@ -3,6 +3,7 @@ import { addDays, CAUSES, CHILD_EVENTS, db, HttpError, mondayOf, must, req, seou
 import { activeMinutes, afterGraded, applyRetryResult, assertChildCanSee, autoGrade, awardXp, closeWrongReviewIfClear, coinNote, ensureWrongReview, openWrong, Q_PUBLIC, selfStartOk, setWrongStatus, withImages } from "./domain.ts";
 import { makeSet } from "./arith.ts";
 import { applyStudyTimes } from "./progress.ts";
+import { isLesson, LESSON_Q, lessonResults } from "./lessons.ts";
 
 type H = (b: any) => Promise<unknown>;
 const d = () => db();
@@ -53,7 +54,7 @@ export const child: Record<string, H> = {
       const lastPR = [...e].reverse().find((x) => x.kind === "pause" || x.kind === "resume");
       const lastH = [...e].reverse().find((x) => x.kind === "help" || x.kind === "parent_help");
       const lp = i.status !== "done" ? plans.find((p) => p.subject === i.subject && p.schedule_item_id !== i.id) : null;
-      return { ...i, first_step: ss.find((x) => x.subject === i.subject)?.first_step ?? null, q_count: i.assignment_id ? qCount(i.assignment_id) : null, paused: lastPR?.kind === "pause", help_waiting: lastH?.kind === "help", last_plan: lp ? { id: lp.id, action: lp.next_action } : null };
+      return { ...i, first_step: ss.find((x) => x.subject === i.subject)?.first_step ?? null, q_count: isLesson(i.subject) ? LESSON_Q[i.subject] : i.assignment_id ? qCount(i.assignment_id) : null, paused: lastPR?.kind === "pause", help_waiting: lastH?.kind === "help", last_plan: lp ? { id: lp.id, action: lp.next_action } : null };
     });
     await weeklyCoins(today);
     // 다음 할 일: 오늘 아이가 고른 것(아직 안 끝난 것)
@@ -665,23 +666,28 @@ export { WRONG_OPEN };
 
 // 채점이 끝났지만 아직 돌아보지 않은 공부: 예상(맞힐 개수·시간)과 실제를 나란히
 async function reviewReady(today: string, onlyId?: string) {
-  const COLS = "id,date,subject,title,assignment_id,started_at,completed_at,est_correct,est_minutes";
+  const COLS = "id,date,subject,title,status,assignment_id,started_at,completed_at,est_correct,est_minutes";
+  // 회차형 과목(문법·사회·국어 어휘)은 퀴즈가 바로 채점되므로 끝나면 바로 돌아본다(국어 어휘는 과제가 없음)
   const its = (onlyId
     ? must(await d().from("schedule_items").select(COLS).eq("id", onlyId))
-    : must(await d().from("schedule_items").select(COLS).eq("kind", "study").eq("status", "done").not("assignment_id", "is", null).gte("date", addDays(today, -14)))) as any[];
+    : must(await d().from("schedule_items").select(COLS).eq("kind", "study").eq("status", "done").gte("date", addDays(today, -14))).filter((i: any) => i.assignment_id || isLesson(i.subject))) as any[];
   if (!its.length) return [];
   const done = onlyId ? [] : (must(await d().from("action_plans").select("schedule_item_id").in("schedule_item_id", its.map((i) => i.id))) as any[]).map((p) => p.schedule_item_id);
   const left = its.filter((i) => !done.includes(i.id));
   if (!left.length) return [];
-  const atts = must(await d().from("attempts").select("id,assignment_id,status").eq("kind", "first").eq("status", "graded").in("assignment_id", left.map((i) => i.assignment_id))) as any[];
+  const lres = await lessonResults(left);
+  const aids = left.filter((i) => !isLesson(i.subject) && i.assignment_id).map((i) => i.assignment_id);
+  const atts = aids.length ? must(await d().from("attempts").select("id,assignment_id,status").eq("kind", "first").eq("status", "graded").in("assignment_id", aids)) as any[] : [];
   const ans = atts.length ? must(await d().from("attempt_answers").select("attempt_id,final_correct").in("attempt_id", atts.map((a) => a.id)).not("final_correct", "is", null)) as any[] : [];
   const evs = must(await d().from("item_events").select("schedule_item_id,kind,at").in("schedule_item_id", left.map((i) => i.id)).in("kind", ["pause", "resume"])) as any[];
   const out = [];
   for (const i of left) {
-    const at = atts.find((a) => a.assignment_id === i.assignment_id);
-    if (!at) continue;
-    const a = ans.filter((x) => x.attempt_id === at.id);
-    out.push({ id: i.id, date: i.date, subject: i.subject, title: i.title, est_correct: i.est_correct, correct: a.filter((x) => x.final_correct).length, total: a.length, est_minutes: i.est_minutes, minutes: activeMinutes(i, evs.filter((e) => e.schedule_item_id === i.id)) });
+    const lr = lres.get(i.id);
+    const at = lr ? null : atts.find((a) => a.assignment_id === i.assignment_id);
+    if (!lr && !at) continue;
+    const a = at ? ans.filter((x) => x.attempt_id === at.id) : [];
+    const correct = lr ? lr.correct : a.filter((x) => x.final_correct).length, total = lr ? lr.total : a.length;
+    out.push({ id: i.id, date: i.date, subject: i.subject, title: i.title, est_correct: i.est_correct, correct, total, est_minutes: i.est_minutes, minutes: activeMinutes(i, evs.filter((e) => e.schedule_item_id === i.id)) });
   }
   return out;
 }

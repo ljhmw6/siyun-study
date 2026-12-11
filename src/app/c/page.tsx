@@ -1,7 +1,7 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { enablePush, pushState, refreshPush, type PushState } from "@/lib/push";
-import { call, CAUSE_PICK, CHILD_CAUSE, coinText, loadKey, NEXT_ACTIONS, POLISH_REASONS, shrinkPhoto, STATUS_LABEL, SUBJECT_ICON, SUBJECT_LABEL, SUBJECT_TONE, WHY_DIFF } from "@/lib/api";
+import { call, CAUSE_PICK, CHILD_CAUSE, coinText, LESSON_Q, loadKey, NEXT_ACTIONS, POLISH_REASONS, shrinkPhoto, STATUS_LABEL, SUBJECT_ICON, SUBJECT_LABEL, SUBJECT_TONE, WHY_DIFF } from "@/lib/api";
 import { QInput, QView, SayWord } from "@/components/qinput";
 import { GrammarLesson } from "@/components/grammar/lesson";
 import { KVocabSession } from "@/components/kvocab/session";
@@ -282,12 +282,15 @@ function Open({ open, api, onClose, say }: Any) {
 function Checkin({ phase, item, api, onDone }: Any) {
   const [prompts, setPrompts] = useState<Any[] | null>(null);
   const [ans, setAns] = useState<Record<string, Any>>({});
+  // 회차형 과목(문법·사회·국어 어휘)은 열기 전에는 과제가 없어서 문제 수를 정해 둔다(확인·마무리 퀴즈 기준, 영작·서술형 제외)
+  const lessonQ = LESSON_Q[item.subject];
+  const qn: number | null = lessonQ ?? item.q_count ?? null;
   useEffect(() => {
     api("prompts", { phase }).then((all: Any[]) => {
       // 질문은 짧게 고정(시작 전: 맞힐 개수·걸릴 시간·어려울 곳 / 끝낸 뒤: 이해 정도·오래 걸린 곳). 문제 수를 모르면 개수 예측은 뺀다
-      setPrompts(all.filter((p) => p.kind !== "predict" || item.q_count));
+      setPrompts(all.filter((p) => p.kind !== "predict" || qn));
     });
-  }, [phase, api, item.q_count]);
+  }, [phase, api, qn]);
   if (!prompts) return null;
   const title = phase === "before" ? "시작하기 전에" : "끝내고 나서";
   return (
@@ -302,7 +305,7 @@ function Checkin({ phase, item, api, onDone }: Any) {
           <p className="mb-2 text-lg font-semibold">{p.text}</p>
           {p.kind === "scale" && <div className="flex gap-2">{Array.from({ length: p.options.max }, (_, i) => i + 1).map((v) => <button key={v} onClick={() => setAns({ ...ans, [p.code]: v })} className={`min-h-14 flex-1 rounded-2xl px-1 text-base font-semibold transition ${ans[p.code] === v ? "bg-indigo-600 text-white shadow" : "bg-slate-50 text-slate-600 hover:bg-slate-100"}`}>{p.options.labels?.[v - 1] ?? v}</button>)}</div>}
           {p.kind === "choice" && <div className="flex flex-wrap gap-2">{p.options.choices.map((c: string) => <button key={c} onClick={() => setAns({ ...ans, [p.code]: c })} className={`min-h-12 rounded-2xl px-4 font-semibold ${ans[p.code] === c ? "bg-indigo-600 text-white shadow" : "bg-slate-50 text-slate-600 hover:bg-slate-100"}`}>{c}</button>)}</div>}
-          {p.kind === "predict" && <div className="flex flex-wrap gap-2">{Array.from({ length: item.q_count + 1 }, (_, v) => v).reverse().map((v) => <button key={v} onClick={() => setAns({ ...ans, [p.code]: v })} className={`min-h-12 min-w-12 rounded-2xl px-3 text-lg font-semibold ${ans[p.code] === v ? "bg-indigo-600 text-white shadow" : "bg-slate-50 text-slate-600 hover:bg-slate-100"}`}>{v}</button>)}<span className="self-center text-slate-500">/ {item.q_count}문제</span></div>}
+          {p.kind === "predict" && <div className="flex flex-wrap gap-2">{Array.from({ length: (qn ?? 0) + 1 }, (_, v) => v).reverse().map((v) => <button key={v} onClick={() => setAns({ ...ans, [p.code]: v })} className={`min-h-12 min-w-12 rounded-2xl px-3 text-lg font-semibold ${ans[p.code] === v ? "bg-indigo-600 text-white shadow" : "bg-slate-50 text-slate-600 hover:bg-slate-100"}`}>{v}</button>)}<span className="self-center text-slate-500">/ {qn}문제{lessonQ ? (item.subject === "kvocab" ? " (마무리 퀴즈)" : " (확인 문제)") : ""}</span></div>}
           {p.kind === "text" && <input className={inputCls} value={ans[p.code] ?? ""} onChange={(e) => setAns({ ...ans, [p.code]: e.target.value })} placeholder="짧게 써 봐" />}
         </Card>
       ))}
