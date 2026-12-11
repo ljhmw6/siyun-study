@@ -547,7 +547,7 @@ export const parent: Record<string, H> = {
       // 단계별 혼자 해낸 비율
       const paused = its.filter((i) => ev(i).some((e) => e.kind === "pause"));
       const pausedBack = paused.filter((i) => (i.status === "done" || ev(i).some((e) => e.kind === "resume")) && !ev(i).some((e) => e.kind === "prompt_start" && e.at > (ev(i).find((x) => x.kind === "pause")?.at ?? "")));
-      const submitItems = done.filter((i) => i.assignment_id);
+      const submitItems = done.filter((i) => i.assignment_id || isLesson(i.subject)); // 국어 어휘는 과제 없이 끝내기 전 확인
       const checked = submitItems.filter((i) => ev(i).some((e) => e.kind === "self_check" && (e.data?.checks ?? []).length));
       const wc = causes.filter((c) => kstDate(c.created_at) >= w && kstDate(c.created_at) <= end);
       const byW: Record<string, Record<string, string>> = {};

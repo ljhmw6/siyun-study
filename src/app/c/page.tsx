@@ -15,8 +15,14 @@ const ItemCtx = createContext<ItemC | null>(null);
 
 // 제출 전 스스로 검토: 한 것만 체크하고 내면 기록이 남는다
 const CHECKS = ["문제 조건에 표시하고 다시 읽었어", "답의 단위와 형식을 확인했어", "한 문제 이상 다시 풀어 봤어"];
-function useSelfCheck(api: Any) {
-  const ctx = useContext(ItemCtx);
+// 자기 화면에서 끝나는 과목(영어 문법·사회·국어 어휘)용 확인 항목
+const LESSON_CHECKS: Record<string, string[]> = {
+  grammar: ["대문자로 시작하고 마침표를 찍었어", "오늘 배운 문법을 넣었어", "쓴 문장을 소리 내어 다시 읽어 봤어"],
+  society: ["문제가 묻는 것에 맞게 답했어", "까닭이나 예를 넣어 썼어", "쓴 답을 처음부터 다시 읽어 봤어"],
+  kvocab: ["헷갈린 단어는 카드를 다시 봤어", "예문을 소리 내어 읽어 봤어", "틀린 단어 뜻을 다시 확인했어"],
+};
+function useSelfCheck(api: Any, list: string[] = CHECKS, title = "🔍 내기 전에 확인", own?: ItemC | null) {
+  const ctx = useContext(ItemCtx) ?? own ?? null;
   const plan = ctx?.plan ?? null;
   const [pending, setPending] = useState<null | (() => Promise<void>)>(null);
   const [checks, setChecks] = useState<string[]>([]);
@@ -26,9 +32,9 @@ function useSelfCheck(api: Any) {
   const ui = pending ? (
     <div className="fixed inset-0 z-40 flex items-end justify-center bg-slate-900/40 p-3 backdrop-blur-sm sm:items-center">
       <div className="w-full max-w-lg rounded-3xl bg-white p-5 shadow-2xl">
-        <h2 className="text-2xl font-extrabold">🔍 내기 전에 확인</h2>
+        <h2 className="text-2xl font-extrabold">{title}</h2>
         <p className="mb-3 text-slate-500">한 것만 눌러. 안 했으면 안 눌러도 돼.</p>
-        <div className="grid gap-2">{CHECKS.map((c) => <button key={c} onClick={() => setChecks(checks.includes(c) ? checks.filter((x) => x !== c) : [...checks, c])} className={`flex min-h-14 items-center gap-3 rounded-2xl px-4 text-left text-lg ring-1 ${checks.includes(c) ? "bg-emerald-50 ring-emerald-300" : "bg-white ring-slate-200"}`}><span className={`flex h-8 w-8 items-center justify-center rounded-full ${checks.includes(c) ? "bg-emerald-500 text-white" : "border-2 border-slate-300"}`}>{checks.includes(c) ? "✓" : ""}</span>{c}</button>)}</div>
+        <div className="grid gap-2">{list.map((c) => <button key={c} onClick={() => setChecks(checks.includes(c) ? checks.filter((x) => x !== c) : [...checks, c])} className={`flex min-h-14 items-center gap-3 rounded-2xl px-4 text-left text-lg ring-1 ${checks.includes(c) ? "bg-emerald-50 ring-emerald-300" : "bg-white ring-slate-200"}`}><span className={`flex h-8 w-8 items-center justify-center rounded-full ${checks.includes(c) ? "bg-emerald-500 text-white" : "border-2 border-slate-300"}`}>{checks.includes(c) ? "✓" : ""}</span>{c}</button>)}</div>
         <p className="mb-2 mt-4 font-semibold">확인하다가 고친 답이 있어?</p>
         <div className="flex gap-2">{["없어", "1개", "2개 이상"].map((v) => <button key={v} onClick={() => setFixed(v)} className={`min-h-12 flex-1 rounded-2xl font-semibold ${fixed === v ? "bg-indigo-600 text-white" : "bg-slate-100"}`}>{v}</button>)}</div>
         {plan && <><p className="mb-2 mt-4 font-semibold">지난번에 정한 것: <span className="text-indigo-700">{plan.action}</span>, 이번에 했어?</p>
@@ -325,6 +331,8 @@ function Work({ item, api, onFinish, onClose, say }: Any) {
   const kvocab = item.subject === "kvocab";
   const society = item.subject === "society";
   const own = grammar || kvocab || society; // 자기 화면이 진행 상태를 알려 주는 과목
+  // 자기 화면 과목도 '스스로 확인·지난번에 정한 행동 실천' 체크를 거친다(문법·사회: 영작·서술형 내기 전, 국어 어휘: 끝내기 전)
+  const sc = useSelfCheck(api, LESSON_CHECKS[item.subject] ?? CHECKS, kvocab ? "🔍 끝내기 전에 확인" : "🔍 내기 전에 확인", own ? { id: item.id, plan: item.last_plan ?? null, say } : null);
   const [gDone, setGDone] = useState(false);
   const onGState = useCallback((s: { done: boolean }) => setGDone(s.done), []);
   const submitted = own ? gDone : !item.assignment_id || (a?.attempts ?? []).some((t: Any) => t.status === "submitted" || t.status === "graded");
@@ -349,13 +357,14 @@ function Work({ item, api, onFinish, onClose, say }: Any) {
     <ItemCtx.Provider value={{ id: item.id, plan: item.last_plan ?? null, say }}>
     <div>
       <div className="mb-4 flex items-center gap-3"><span className={`flex h-14 w-14 items-center justify-center rounded-2xl text-3xl ${(SUBJECT_TONE[item.subject] ?? { bg: "bg-slate-50" }).bg}`}>{SUBJECT_ICON[item.subject ?? item.kind] ?? "📌"}</span><div><h2 className="text-2xl font-extrabold">{item.title}</h2>{item.detail && <p className="text-lg text-slate-600">{item.detail}</p>}</div></div>
-      {grammar && <GrammarLesson itemId={item.id} api={api} say={say} onState={onGState} />}
+      {sc.ui}
+      {grammar && <GrammarLesson itemId={item.id} api={api} say={say} onState={onGState} confirm={sc.ask} />}
       {kvocab && <KVocabSession itemId={item.id} api={api} say={say} onState={onGState} />}
-      {society && <SocialLesson itemId={item.id} api={api} say={say} onState={onGState} />}
+      {society && <SocialLesson itemId={item.id} api={api} say={say} onState={onGState} confirm={sc.ask} />}
       {!own && item.assignment_id && !a && <Loading />}
       {!own && a && <Assignment a={a} api={api} say={say} onMathDone={finishMath} reloadA={() => api("assignment.get", { id: item.assignment_id }).then(setA)} />}
       {!own && !item.assignment_id && <Card>공부할 교재와 범위는 위에 적혀 있어. 다 했으면 아래 버튼을 눌러.</Card>}
-      <div className="sticky bottom-20 mt-6 lg:bottom-4 flex items-center gap-2 rounded-3xl bg-white/90 p-2 shadow-lg ring-1 ring-slate-100 backdrop-blur">{mathMode ? <p className="flex-1 px-3 text-base text-slate-500">{submitted ? "제출 완료! 부모님이 채점할 거야" : "모든 문제 사진을 올리고 제출하면 끝!"}</p> : submitted ? <Btn size="lg" className="flex-1" onClick={onFinish}>다 했어 ✓</Btn> : <p className="flex-1 px-3 text-base text-slate-500">{grammar ? "영작까지 내면 '다 했어' 버튼이 나와" : kvocab ? "마무리 퀴즈까지 풀면 '다 했어' 버튼이 나와" : society ? "서술형까지 내면 '다 했어' 버튼이 나와" : a ? "제출하면 '다 했어' 버튼이 나와" : ""}</p>}<Btn kind="sub" size="lg" onClick={() => setHelpOpen(true)}>{helped ? "🙋 다시 부르기" : "🙋 도움"}</Btn><Btn kind="sub" size="lg" onClick={later}>잠깐 멈춤</Btn></div>
+      <div className="sticky bottom-20 mt-6 lg:bottom-4 flex items-center gap-2 rounded-3xl bg-white/90 p-2 shadow-lg ring-1 ring-slate-100 backdrop-blur">{mathMode ? <p className="flex-1 px-3 text-base text-slate-500">{submitted ? "제출 완료! 부모님이 채점할 거야" : "모든 문제 사진을 올리고 제출하면 끝!"}</p> : submitted ? <Btn size="lg" className="flex-1" onClick={kvocab ? () => sc.ask(async () => onFinish()) : onFinish}>다 했어 ✓</Btn> : <p className="flex-1 px-3 text-base text-slate-500">{grammar ? "영작까지 내면 '다 했어' 버튼이 나와" : kvocab ? "마무리 퀴즈까지 풀면 '다 했어' 버튼이 나와" : society ? "서술형까지 내면 '다 했어' 버튼이 나와" : a ? "제출하면 '다 했어' 버튼이 나와" : ""}</p>}<Btn kind="sub" size="lg" onClick={() => setHelpOpen(true)}>{helped ? "🙋 다시 부르기" : "🙋 도움"}</Btn><Btn kind="sub" size="lg" onClick={later}>잠깐 멈춤</Btn></div>
       {helpOpen && <div className="fixed inset-0 z-40 flex items-end justify-center bg-slate-900/40 p-3 backdrop-blur-sm sm:items-center" onClick={() => setHelpOpen(false)}>
         <div className="w-full max-w-lg rounded-3xl bg-white p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
           <h2 className="mb-1 text-2xl font-extrabold">🙋 어디서 막혔어?</h2>

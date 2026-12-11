@@ -11,7 +11,7 @@ const STEPS = [["cartoon", "만화"], ["concept", "개념"], ["examples", "예�
 const CONCEPT_KEYS = ["intro", "core", "structure"];
 const EXAMPLE_KEYS = ["examples", "compare", "summary"];
 
-export function GrammarLesson({ itemId, lessonId, api, say, onState }: { itemId?: string; lessonId?: string; api: Any; say: (m: string) => void; onState?: (s: { done: boolean }) => void }) {
+export function GrammarLesson({ itemId, lessonId, api, say, onState, confirm }: { itemId?: string; lessonId?: string; api: Any; say: (m: string) => void; onState?: (s: { done: boolean }) => void; confirm?: (fn: () => Promise<void>) => void }) {
   const [g, setG] = useState<Any>(null);
   const [step, setStep] = useState<string>("cartoon");
   const [sub, setSub] = useState(0);
@@ -58,7 +58,7 @@ export function GrammarLesson({ itemId, lessonId, api, say, onState }: { itemId?
       {step === "concept" && <Paged secs={conceptSecs} sub={sub} setSub={setSub} empty="개념 설명을 준비하고 있어." onPrev={() => go("cartoon")} onNext={() => go("examples")} nextLabel="예문 보러 가기" />}
       {step === "examples" && <Paged secs={exampleSecs} sub={sub} setSub={setSub} empty="예문을 준비하고 있어." onPrev={() => go("concept")} onNext={() => go("quiz", progress.quiz_index ?? 0)} nextLabel="확인 문제 풀기" />}
       {step === "quiz" && <Quiz g={g} setG={setG} api={api} say={say} onWriting={() => go("writing")} onBack={() => go("examples")} review={review} />}
-      {step === "writing" && !review && <Writing g={g} api={api} say={say} reload={load} />}
+      {step === "writing" && !review && <Writing g={g} api={api} say={say} reload={load} confirm={confirm} />}
     </div>
   );
 }
@@ -178,7 +178,7 @@ function Result({ q, st }: Any) {
 }
 
 // 영작: 기존 영작과 같은 입력(단어 카드 + 발음 + 영어 입력칸). 내면 부모님이 확인한다
-function Writing({ g, api, say, reload }: Any) {
+function Writing({ g, api, say, reload, confirm }: Any) {
   const { writing, writingResults, progress } = g;
   const [ans, setAns] = useState<Record<string, string>>({});
   const submitted = writingResults.length > 0;
@@ -205,10 +205,10 @@ function Writing({ g, api, say, reload }: Any) {
           </Card>
         );
       })}</div>
-      {!submitted && <Btn size="lg" className="w-full" disabled={writing.some((q: Any) => !(ans[q.id] ?? "").trim())} onClick={async () => {
+      {!submitted && <Btn size="lg" className="w-full" disabled={writing.some((q: Any) => !(ans[q.id] ?? "").trim())} onClick={() => { const go = async () => {
         try { const r = await api("grammar.submit_writing", { progress_id: progress.id, answers: writing.map((q: Any) => ({ question_id: q.id, answer: ans[q.id] })) }); const c = (r.coins ?? []).map((k: Any) => `+${k.xp}`).join(" "); say(`영작을 냈어. 부모님이 확인해 줄 거야${c ? ` · 코인 ${c}` : ""}`); await reload(); }
         catch (e) { say(e instanceof Error ? e.message : "다시 해 줘"); }
-      }}>영작 내기</Btn>}
+      }; if (confirm) confirm(go); else go(); }}>영작 내기</Btn>}
     </div>
   );
 }
