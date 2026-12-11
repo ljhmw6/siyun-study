@@ -1,3 +1,4 @@
+import { statMinutes } from "./timing.ts";
 import { addDays, db, HttpError, must, normalize, REVIEW_INTERVALS, seoulToday } from "./shared.ts";
 
 // ---------- 경험치 ----------
@@ -153,16 +154,9 @@ export function startDelay(it: { date: string; start_time?: string | null; start
   const plan = new Date(`${it.date}T${String(it.start_time).slice(0, 5)}:00+09:00`).getTime();
   return Math.round((new Date(it.started_at).getTime() - plan) / 60000);
 }
-// 실제 걸린 시간(분): 시작~끝에서 멈춘 시간을 뺀다
-export function activeMinutes(it: { started_at?: string | null; completed_at?: string | null }, evs: { kind: string; at: string }[]): number | null {
-  if (!it.started_at || !it.completed_at) return null;
-  let ms = new Date(it.completed_at).getTime() - new Date(it.started_at).getTime();
-  let pausedAt: number | null = null;
-  for (const e of [...evs].sort((a, b) => a.at.localeCompare(b.at))) {
-    if (e.kind === "pause" && pausedAt === null) pausedAt = new Date(e.at).getTime();
-    if (e.kind === "resume" && pausedAt !== null) { ms -= new Date(e.at).getTime() - pausedAt; pausedAt = null; }
-  }
-  return Math.max(1, Math.round(ms / 60000));
+// 실제 걸린 시간(분): 시작~끝에서 멈춘·자동 멈춘·화면 떠난 시간을 뺀다. 계획 시간의 3배를 넘으면 측정 이상 → null(통계에서 뺌)
+export function activeMinutes(it: { started_at?: string | null; completed_at?: string | null; minutes?: number | null; est_minutes?: number | null }, evs: { kind: string; at: string; data?: any }[]): number | null {
+  return statMinutes(it, evs);
 }
 
 // 스스로 시작: 재촉 없이, 그날 안에, 계획 시각 15분 안에 시작(계획 시각이 없으면 그날 안이면 됨)

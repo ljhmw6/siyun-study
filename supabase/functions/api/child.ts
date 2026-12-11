@@ -1,4 +1,5 @@
 // 아이 화면용 API. 정답·해설(조건부)·부모 메모·관찰 기록은 절대 내보내지 않는다.
+import { TIME_EVENTS } from "./timing.ts";
 import { addDays, CAUSES, CHILD_EVENTS, db, HttpError, mondayOf, must, req, seoulToday, weekday, WRONG_OPEN } from "./shared.ts";
 import { activeMinutes, afterGraded, applyRetryResult, assertChildCanSee, autoGrade, awardXp, closeWrongReviewIfClear, coinNote, ensureWrongReview, openWrong, Q_PUBLIC, selfStartOk, setWrongStatus, withImages } from "./domain.ts";
 import { makeSet } from "./arith.ts";
@@ -666,7 +667,7 @@ export { WRONG_OPEN };
 
 // 채점이 끝났지만 아직 돌아보지 않은 공부: 예상(맞힐 개수·시간)과 실제를 나란히
 async function reviewReady(today: string, onlyId?: string) {
-  const COLS = "id,date,subject,title,status,assignment_id,started_at,completed_at,est_correct,est_minutes";
+  const COLS = "id,date,subject,title,status,assignment_id,started_at,completed_at,est_correct,est_minutes,minutes";
   // 회차형 과목(문법·사회·국어 어휘)은 퀴즈가 바로 채점되므로 끝나면 바로 돌아본다(국어 어휘는 과제가 없음)
   const its = (onlyId
     ? must(await d().from("schedule_items").select(COLS).eq("id", onlyId))
@@ -679,7 +680,7 @@ async function reviewReady(today: string, onlyId?: string) {
   const aids = left.filter((i) => !isLesson(i.subject) && i.assignment_id).map((i) => i.assignment_id);
   const atts = aids.length ? must(await d().from("attempts").select("id,assignment_id,status").eq("kind", "first").eq("status", "graded").in("assignment_id", aids)) as any[] : [];
   const ans = atts.length ? must(await d().from("attempt_answers").select("attempt_id,final_correct").in("attempt_id", atts.map((a) => a.id)).not("final_correct", "is", null)) as any[] : [];
-  const evs = must(await d().from("item_events").select("schedule_item_id,kind,at").in("schedule_item_id", left.map((i) => i.id)).in("kind", ["pause", "resume"])) as any[];
+  const evs = must(await d().from("item_events").select("schedule_item_id,kind,at,data").in("schedule_item_id", left.map((i) => i.id)).in("kind", TIME_EVENTS)) as any[];
   const out = [];
   for (const i of left) {
     const lr = lres.get(i.id);

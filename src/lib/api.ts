@@ -14,11 +14,11 @@ export function loadKey(name: "p" | "c"): string | null {
 }
 export function clearKey(name: "p" | "c") { localStorage.removeItem(`siyun-key-${name}`); }
 
-export async function call<T = any>(key: string, op: string, args: Record<string, unknown> = {}): Promise<T> {
+export async function call<T = any>(key: string, op: string, args: Record<string, unknown> = {}, opts: { keepalive?: boolean } = {}): Promise<T> {
   // 국어 어휘(kvocab.*)·사회(social.*)·관찰 보조(insight.*)는 작은 전용 함수로 간다(api 함수 재배포 부담을 줄이려고)
   const pre = op.split(".")[0];
   const url = pre === "kvocab" || pre === "social" || pre === "insight" ? BASE.replace(/\/api$/, `/${pre}`) : BASE;
-  const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json", "x-access-key": key }, body: JSON.stringify({ op, args }) });
+  const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json", "x-access-key": key }, body: JSON.stringify({ op, args }), keepalive: opts.keepalive });
   const j = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(j.error ?? `오류 ${res.status}`);
   return j.data as T;

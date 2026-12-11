@@ -83,6 +83,7 @@
 | `A_metrics.self_vs_actual` | 아이 예상·자기평가 vs 실제, 아이·부모 오답 원인 일치 | `compare` |
 | `A_metrics.kpso` | 과학 영역·유형·사고 유형별 정답률(누적) | `kpso.stats` |
 | `A_metrics.lessons` | 회차형 과목(12/14~): 영어 문법·사회 회차별 확인 퀴즈 첫 시도 점수·그 자리 다시 풀기(retried_in_place/retry_ok)·해설 본 문제·걸린 분, 국어 어휘 회차별 복습·마무리 점수, 단어 상태(new/learning/review/mastered)·자주 틀린 단어, `pred`(시작 전 맞힐 개수 예상 vs 실제 퀴즈 점수) | `api/lessons.ts`. **api 재배포 전에는 jobs data에 없다** → 부모 키로 `functions/v1/insight`에 `{"op":"insight.lessons","args":{"from","to"}}`를 보내 같은 자료를 받아 쓸 것 |
+| 공부 시간(12/12~) | 일정 칸별 실제 걸린 분 = 시작~끝 − 멈춤·자동 멈춤(auto_pause: 다른 과목·화면 나감·화면 꺼짐·오래 손 안 댐)·자리 비움. 계획 시간의 3배를 넘으면 `outlier: true`(측정 이상)라 **시간 지표에서 빼고**, 보고서에 "시간이 오래 걸렸다"고 쓰지 말 것. `started_at`~`completed_at`을 그대로 빼서 시간을 계산하지 말 것 | 부모 키로 `functions/v1/insight`에 `{"op":"insight.times","args":{"from","to"}}` (`api/timing.ts`) |
 | `B_parent_obs` | 부모 하루 행동 기록(태그·잘한 점·어려웠던 점·메모), 실행기능 관찰(ef), 태그 횟수 | `daily_notes`, `ef_observations` |
 | `C_solve` | 문항별 풀이 분석(1장 기준), 오류 유형 횟수 | `solve_analyses` |
 | `D_history` | 이전 승인 보고서, 이전 8주(월간 13주) 행동 태그·오류 유형 횟수·풀이 분석·ef, 오답 목록 | |
