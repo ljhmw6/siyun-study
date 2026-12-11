@@ -35,7 +35,7 @@ export function WrongMgr({ api, say }: P) {
       <h1 className="mb-1 text-2xl font-extrabold tracking-tight text-slate-900">오답 관리</h1>
       <div className="my-3 flex gap-2">
         <select className={inputCls + " max-w-48"} value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}><option value="">모든 상태</option>{Object.entries(STATUS_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-        <select className={inputCls + " max-w-40"} value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })}><option value="">모든 과목</option>{["math", "science", "social", "vocab", "writing", "grammar"].map((k) => <option key={k} value={k}>{SUBJECT_LABEL[k]}</option>)}</select>
+        <select className={inputCls + " max-w-40"} value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })}><option value="">모든 과목</option>{["math", "science", "social", "society", "vocab", "writing", "grammar"].map((k) => <option key={k} value={k}>{SUBJECT_LABEL[k]}</option>)}</select>
       </div>
       <PolishMgr api={api} say={say} />
       {list?.map((w) => <One key={w.id} w={w} aiFb={aiFb[w.id] ?? ""} api={api} say={say} reload={load} />)}

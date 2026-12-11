@@ -47,18 +47,19 @@ export const CHILD_CAUSE: Record<string, string> = {
   no_check: "내기 전에 확인 안 했어", apply: "아는데 이 문제에 어떻게 쓰는지 못 떠올렸어", unsure: "잘 모르겠어",
   careless: "계산이나 옮겨 쓸 때 실수했어", data: "자료를 잘못 읽었어", other: "기타",
 };
-export const SUBJECT_LABEL: Record<string, string> = { math: "수학", arith: "기초연산", science: "과학", social: "사회", vocab: "어휘", english: "영어", writing: "영작", grammar: "영어 문법", kvocab: "국어 어휘" };
+export const SUBJECT_LABEL: Record<string, string> = { math: "수학", arith: "기초연산", science: "과학", social: "사회(예전)", society: "사회", vocab: "어휘", english: "영어", writing: "영작", grammar: "영어 문법", kvocab: "국어 어휘" };
 export const STATUS_LABEL: Record<string, string> = {
   grading: "채점 대기", wrong_confirmed: "오답 확인", retry_waiting: "재풀이 대기", retry_submitted: "재풀이 제출",
   remedial_needed: "보충 학습 필요", resolved: "해결 확인", reviewing: "누적 복습", retained: "복습 통과",
 };
-export const SUBJECT_ICON: Record<string, string> = { math: "🔢", arith: "➗", science: "🔬", social: "🌏", vocab: "📝", english: "🔤", writing: "✍️", grammar: "🔤", kvocab: "📚", wrong_review: "🔁", reflection: "💭", checkin: "✅", prep: "🎒" };
+export const SUBJECT_ICON: Record<string, string> = { math: "🔢", arith: "➗", science: "🔬", social: "🌏", society: "🌏", vocab: "📝", english: "🔤", writing: "✍️", grammar: "🔤", kvocab: "📚", wrong_review: "🔁", reflection: "💭", checkin: "✅", prep: "🎒" };
 // 과목별 색(아이 화면 카드 왼쪽 띠·아이콘 배경)
 export const SUBJECT_TONE: Record<string, { bar: string; bg: string; text: string }> = {
   math: { bar: "bg-indigo-500", bg: "bg-indigo-50", text: "text-indigo-700" },
   arith: { bar: "bg-violet-500", bg: "bg-violet-50", text: "text-violet-700" },
   science: { bar: "bg-emerald-500", bg: "bg-emerald-50", text: "text-emerald-700" },
   social: { bar: "bg-amber-500", bg: "bg-amber-50", text: "text-amber-700" },
+  society: { bar: "bg-amber-500", bg: "bg-amber-50", text: "text-amber-700" },
   vocab: { bar: "bg-sky-500", bg: "bg-sky-50", text: "text-sky-700" },
   english: { bar: "bg-rose-400", bg: "bg-rose-50", text: "text-rose-700" },
   writing: { bar: "bg-teal-500", bg: "bg-teal-50", text: "text-teal-700" },
