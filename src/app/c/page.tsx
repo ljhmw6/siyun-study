@@ -710,7 +710,9 @@ function Arith({ item, api, onClose }: Any) {
 // ---------- 오답 ----------
 function Wrong({ api, say, reload }: Any) {
   const [list, setList] = useState<Any[] | null>(null);
-  const load = useCallback(() => api("wrong.list").then(setList), [api]);
+  // 채점 기다리는 제출이 있는 오답(누적 복습은 내도 상태가 그대로라 따로 받아서 '확인하는 중'으로 옮긴다)
+  const load = useCallback(() => Promise.all([api("wrong.list"), api("wrongq.pending").catch(() => [])]).then(([ws, pend]: Any[]) =>
+    setList(ws.map((w: Any) => ({ ...w, review_pending: w.review_pending || (w.status === "reviewing" && pend.includes(w.id)) })))), [api]);
   useEffect(() => { load(); }, [load]);
   if (!list) return <Loading />;
   const todo = list.filter((w) => !w.review_pending && (["wrong_confirmed", "retry_waiting", "remedial_needed", "reviewing"].includes(w.status) || w.reviewDue));
