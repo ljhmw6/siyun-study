@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Btn, Card, Loading } from "@/components/ui";
 import { QInput, SayWord } from "@/components/qinput";
+import { useDraft } from "@/lib/draft";
 import { Rich, Section } from "@/components/grammar/blocks";
 
 type Any = any;
@@ -180,7 +181,7 @@ function Result({ q, st }: Any) {
 // 영작: 기존 영작과 같은 입력(단어 카드 + 발음 + 영어 입력칸). 내면 부모님이 확인한다
 function Writing({ g, api, say, reload, confirm }: Any) {
   const { writing, writingResults, progress } = g;
-  const [ans, setAns] = useState<Record<string, string>>({});
+  const [ans, setAns, clearAns] = useDraft<Record<string, string>>(`grammar:${progress.id}`, {}); // 쓰던 영작은 멈춰도 남는다
   const submitted = writingResults.length > 0;
   if (!["writing", "done"].includes(progress.status)) return <Card className="text-center text-lg text-slate-500">확인 문제 9개를 먼저 다 풀자!</Card>;
   if (!writing.length) return <Card className="text-center text-slate-500">영작 문제를 준비하고 있어.</Card>;
@@ -206,7 +207,7 @@ function Writing({ g, api, say, reload, confirm }: Any) {
         );
       })}</div>
       {!submitted && <Btn size="lg" className="w-full" disabled={writing.some((q: Any) => !(ans[q.id] ?? "").trim())} onClick={() => { const go = async () => {
-        try { const r = await api("grammar.submit_writing", { progress_id: progress.id, answers: writing.map((q: Any) => ({ question_id: q.id, answer: ans[q.id] })) }); const c = (r.coins ?? []).map((k: Any) => `+${k.xp}`).join(" "); say(`영작을 냈어. 부모님이 확인해 줄 거야${c ? ` · 코인 ${c}` : ""}`); await reload(); }
+        try { const r = await api("grammar.submit_writing", { progress_id: progress.id, answers: writing.map((q: Any) => ({ question_id: q.id, answer: ans[q.id] })) }); clearAns(); const c = (r.coins ?? []).map((k: Any) => `+${k.xp}`).join(" "); say(`영작을 냈어. 부모님이 확인해 줄 거야${c ? ` · 코인 ${c}` : ""}`); await reload(); }
         catch (e) { say(e instanceof Error ? e.message : "다시 해 줘"); }
       }; if (confirm) confirm(go); else go(); }}>영작 내기</Btn>}
     </div>

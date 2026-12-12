@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { enablePush, pushState, refreshPush, type PushState } from "@/lib/push";
 import { call, CAUSE_PICK, CHILD_CAUSE, coinText, LESSON_Q, loadKey, NEXT_ACTIONS, POLISH_REASONS, shrinkPhoto, STATUS_LABEL, SUBJECT_ICON, SUBJECT_LABEL, SUBJECT_TONE, WHY_DIFF } from "@/lib/api";
 import { QInput, QView, SayWord } from "@/components/qinput";
+import { useDraft } from "@/lib/draft";
 import { GrammarLesson } from "@/components/grammar/lesson";
 import { KVocabSession } from "@/components/kvocab/session";
 import { SocialLesson } from "@/components/social/lesson";
@@ -469,7 +470,7 @@ function Assignment({ a, api, say, reloadA, onMathDone }: Any) {
   const { assignment: as, questions, contents, results, material } = a;
   const sc = useSelfCheck(api);
   const submitted = a.attempts.length > 0;
-  const [ans, setAns] = useState<Record<string, Any>>({});
+  const [ans, setAns, clearAns] = useDraft<Record<string, Any>>(`asg:${as.id}`, {}); // 쓰던 답은 멈추거나 나가도 남는다
   const [photos, setPhotos] = useState<string[]>([]);
   const { busy, run } = useAsync();
   // 수학은 문제를 화면에서 보고, 노트에 식과 풀이를 써서 사진으로만 낸다(답 입력 없음)
@@ -513,7 +514,7 @@ function Assignment({ a, api, say, reloadA, onMathDone }: Any) {
         );
       })}</div>}
       {as.mode === "online" && !questions.length && <Card className="mb-3 text-center text-slate-500">문제를 준비하고 있어. 조금만 기다려 줘!</Card>}
-      {!photoMode && as.mode === "online" && !submitted && questions.length > 0 && <Btn disabled={busy} onClick={() => sc.ask(() => run(async () => { const r = await api("assignment.submit_online", { assignment_id: as.id, answers: questions.map((q: Any) => ({ question_id: q.id, answer: ans[q.id] ?? null })) }); const n = (r.results ?? []).filter((x: Any) => x.correct !== null || x.pending).length || r.total; const p = (r.results ?? []).filter((x: Any) => x.pending).length; say(p ? `${n}문제 중 ${r.correct}개 맞았어. ${p}문제는 부모님이 확인해 줄 거야` : `${n}문제 중 ${r.correct}개 맞았어`); reloadA(); }).then(() => {}))}>제출하기</Btn>}
+      {!photoMode && as.mode === "online" && !submitted && questions.length > 0 && <Btn disabled={busy} onClick={() => sc.ask(() => run(async () => { const r = await api("assignment.submit_online", { assignment_id: as.id, answers: questions.map((q: Any) => ({ question_id: q.id, answer: ans[q.id] ?? null })) }); clearAns(); const n = (r.results ?? []).filter((x: Any) => x.correct !== null || x.pending).length || r.total; const p = (r.results ?? []).filter((x: Any) => x.pending).length; say(p ? `${n}문제 중 ${r.correct}개 맞았어. ${p}문제는 부모님이 확인해 줄 거야` : `${n}문제 중 ${r.correct}개 맞았어`); reloadA(); }).then(() => {}))}>제출하기</Btn>}
       {(as.mode === "paper" || (photoMode && questions.length > 0)) && (
         <Card>
           <p className="mb-2 text-lg font-semibold">{!submitted ? (photoMode ? "식과 풀이를 쓴 노트를 사진으로 찍자" : "종이에 푼 풀이를 사진으로 찍자") : pendingPhotos ? "사진을 냈어. 부모님이 채점할 거야." : "채점이 끝났어."}</p>
@@ -767,10 +768,10 @@ function WrongCard({ w, api, say, reload }: Any) {
   const [cause, setCause] = useState<string>(w.my_cause?.cause ?? "");
   const [memo, setMemo] = useState("");
   const [sol, setSol] = useState<Any>(null);
-  const [ans, setAns] = useState<Any>(null);
+  const q = w.retry_question ?? w.question;
+  const [ans, setAns, clearAns] = useDraft<Any>(`wrong:${w.id}:${q?.id ?? ""}`, null);
   const [photos, setPhotos] = useState<string[]>([]);
   const { busy, run } = useAsync();
-  const q = w.retry_question ?? w.question;
   const photoQ = q?.qtype === "paper" || (q?.subject ?? w.subject) === "math" || q?.data?.answer_mode === "photo";
   async function retry(extra: Any = {}) {
     const r: Any = await run<Any>(() => api("wrong.retry", { wrong_id: w.id, answer: ans, photos: photos.length ? photos : undefined, ...extra }));
@@ -778,7 +779,7 @@ function WrongCard({ w, api, say, reload }: Any) {
     if (r.pending) say("제출했어. 부모님이 확인할 거야");
     else if (r.correct) say(r.next === "retry_original" ? "맞았어! 이제 처음 문제에 다시 도전하자" : "맞았어! 스스로 고쳤네 👏");
     else say("아직이야. 이제 '어디를 찾아볼까?'에서 풀이를 볼 수 있어");
-    setSol(null); setPhotos([]); setAns(null);
+    setSol(null); setPhotos([]); setAns(null); clearAns();
     reload();
   }
   return (
@@ -1094,7 +1095,7 @@ function Praise({ api }: Any) {
 // 맞았지만 보완: 이유를 더 써서 다시 내기
 function Polish({ api, say }: Any) {
   const [list, setList] = useState<Any[] | null>(null);
-  const [txt, setTxt] = useState<Record<string, string>>({});
+  const [txt, setTxt, clearTxt] = useDraft<Record<string, string>>("polish", {});
   const load = useCallback(() => api("polish.list").then(setList), [api]);
   useEffect(() => { load(); }, [load]);
   if (!list?.length) return null;
@@ -1109,7 +1110,7 @@ function Polish({ api, say }: Any) {
           <ul className="ml-5 mt-1 list-disc text-lg">{(p.reasons ?? []).map((r: string) => <li key={r}>{POLISH_REASONS.find((x) => x[0] === r)?.[2] ?? r}</li>)}</ul>
           {(p.feedback ?? []).map((f: string, i: number) => <p key={i} className="mt-2 rounded-lg bg-amber-50 p-2">💬 {f}</p>)}
           {p.status === "open" && <><textarea rows={3} className={inputCls + " mt-2"} value={txt[p.id] ?? ""} onChange={(e) => setTxt({ ...txt, [p.id]: e.target.value })} placeholder="여기에 써 줘" />
-          <div className="mt-2"><Btn disabled={(txt[p.id] ?? "").trim().length < 2} onClick={async () => { const r = await api("polish.submit", { id: p.id, text: txt[p.id] }); say(coinText(r?.coins) ?? "냈어"); load(); }}>보완해서 내기</Btn></div></>}
+          <div className="mt-2"><Btn disabled={(txt[p.id] ?? "").trim().length < 2} onClick={async () => { const r = await api("polish.submit", { id: p.id, text: txt[p.id] }); const rest = { ...txt }; delete rest[p.id]; if (Object.keys(rest).length) setTxt(rest); else { setTxt({}); clearTxt(); } say(coinText(r?.coins) ?? "냈어"); load(); }}>보완해서 내기</Btn></div></>}
         </Card>
       ))}</div>
     </>

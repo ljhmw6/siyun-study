@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Btn, Card, Loading, inputCls } from "@/components/ui";
 import { QInput } from "@/components/qinput";
+import { useDraft } from "@/lib/draft";
 import { Rich } from "@/components/grammar/blocks";
 import { SocialSection } from "@/components/social/blocks";
 
@@ -181,7 +182,7 @@ function Result({ q, st }: Any) {
 // 서술형 2문제: 주장 → 근거 → 설명 순서로 쓰기. 내면 부모님이 확인한다
 function Essay({ g, api, say, reload, confirm }: Any) {
   const { writing, writingResults, progress } = g;
-  const [ans, setAns] = useState<Record<string, string>>({});
+  const [ans, setAns, clearAns] = useDraft<Record<string, string>>(`society:${progress.id}`, {}); // 쓰던 서술형은 멈춰도 남는다
   const [busy, setBusy] = useState(false);
   const submitted = writingResults.length > 0;
   if (!["essay", "done"].includes(progress.status)) return <Card className="text-center text-lg text-slate-500">확인 문제 8개를 먼저 다 풀자!</Card>;
@@ -207,7 +208,7 @@ function Essay({ g, api, say, reload, confirm }: Any) {
       })}</div>
       {!submitted && <Btn size="lg" className="w-full" disabled={busy || writing.some((q: Any) => !(ans[q.id] ?? "").trim())} onClick={() => { const go = async () => {
         setBusy(true);
-        try { const r = await api("social.submit_essay", { progress_id: progress.id, answers: writing.map((q: Any) => ({ question_id: q.id, answer: ans[q.id] })) }); const c = (r.coins ?? []).map((k: Any) => `+${k.xp}`).join(" "); say(`서술형을 냈어. 부모님이 확인해 줄 거야${c ? ` · 코인 ${c}` : ""}`); await reload(); }
+        try { const r = await api("social.submit_essay", { progress_id: progress.id, answers: writing.map((q: Any) => ({ question_id: q.id, answer: ans[q.id] })) }); clearAns(); const c = (r.coins ?? []).map((k: Any) => `+${k.xp}`).join(" "); say(`서술형을 냈어. 부모님이 확인해 줄 거야${c ? ` · 코인 ${c}` : ""}`); await reload(); }
         catch (e) { say(e instanceof Error ? e.message : "다시 해 줘"); } finally { setBusy(false); }
       }; if (confirm) confirm(go); else go(); }}>서술형 내기</Btn>}
     </div>
