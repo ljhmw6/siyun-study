@@ -713,8 +713,8 @@ function Wrong({ api, say, reload }: Any) {
   const load = useCallback(() => api("wrong.list").then(setList), [api]);
   useEffect(() => { load(); }, [load]);
   if (!list) return <Loading />;
-  const todo = list.filter((w) => ["wrong_confirmed", "retry_waiting", "remedial_needed", "reviewing"].includes(w.status) || w.reviewDue);
-  const waiting = list.filter((w) => w.status === "retry_submitted");
+  const todo = list.filter((w) => !w.review_pending && (["wrong_confirmed", "retry_waiting", "remedial_needed", "reviewing"].includes(w.status) || w.reviewDue));
+  const waiting = list.filter((w) => w.status === "retry_submitted" || w.review_pending);
   return (
     <>
       <h1 className="text-3xl font-extrabold">🔁 틀린 문제 다시 보기</h1>
