@@ -340,3 +340,33 @@ S_NEW = {
                  "인구분포도만 보아도 산의 높이를 알 수 있다.", "경사가 급한 산지보다 평평한 곳에 사람이 많이 모여 산다."], answer=3,
         expl="두 지도를 겹쳐 보면 '경사가 급한 곳 ↔ 인구가 적은 곳'이 함께 나타나. 하지만 원인이 경사 하나뿐인지는 교통·일자리 같은 다른 자료를 더 봐야 알 수 있어."),
 }
+
+# ───────── 틀린 보기로 본 원인 (지향 12/12 "화면+보고서+오답 원인 모두") ─────────
+# question_keys.answer.why: 객관식은 보기 순서대로(정답 자리 null), 분류·단답은 원인 하나.
+# 글자: c 개념 오해 · n 조건 놓침 · d 자료 잘못 읽음 · l 정보 연결 못 함 · g 근거 없는 추측 · k 결론 선택 실수 · e 표현 부족 · - 정답
+WHY_CODE = {"c": "concept", "n": "condition", "d": "data", "l": "link", "g": "guess", "k": "conclusion", "e": "expression"}
+WHY = {
+    # 과학
+    "5a4a30d7": "nc-l", "5da4f61a": "c-cg", "2867ba2c": "dd-d", "ee60cfb3": "c-cc", "64dfc932": "-ccc", "5ea22085": "-ccc",
+    "10ebeaf6": "d-ld", "cc3d7567": "cc-c", "bf09a97d": "ll-c", "ff158400": "c-cc", "488baf70": "cg-c", "81700291": "cgc-",
+    "4f4530a2": "-ccc", "3b99418f": "l-cg", "b51c5f08": "ddd-", "22b0ed3b": "-gcc", "d9d26072": "-ggg", "e19880e5": "-ccc",
+    "dd0ef4f0": "ccc-", "5d36ec37": "d-cc", "29142a75": "gn-c", "0b3c24d2": "-clg", "d29608c1": "cc-c", "d744527c": "c-cc",
+    "c6fb2418": "cn-g", "14fdfb3b": "cc-c", "4497d38b": "c-cc", "ad69cac1": "cc-c", "ace3d17d": "kcc-", "c1ff2ff9": "-ccc",
+    "f24f7a6d": "cc-", "b261bb08": "dc-c", "da23538e": "-ccc", "ef4beb64": "ccc-", "6be79550": "gc-c", "a2ddf20a": "cc-c",
+    "dbda0afa": "c-gc", "9e58e281": "g-gc", "0dad46e2": "cc-g", "0d60746c": "ccc-", "d0892ab8": "d-cd", "e901b94e": "ccc-",
+    "c7fd6d0e": "c-cc", "ebe1de07": "cc-c", "6a2a8d83": "cgc-", "321b5956": "-ccl", "718f85fc": "g-gc", "7d9afe5b": "c-gc",
+    "3b6d5d1a": "n-nn", "e75a9861": "-ccc", "ac4d1449": "c-cc", "3e7b9f4a": "c-dg", "3cd0464b": "-ccc", "a2bc2003": "cc-c",
+    "21d3b328": "cdl-", "48cb6707": "ccc-", "8d30eb84": "ccc-", "1577b30a": "ccc-", "e66c3782": "-ccg", "14c45e1e": "gg-c",
+    "c2a5e871": "c-cg", "89ce8ae6": "-cgc", "6ea29da6": "cc-c", "bd94ba5d": "gcc-", "84d134b4": "-ccc", "69632859": "cc-c",
+    "84d5475f": "g-cg", "01764f1b": "ccc-", "4f03ce5f": "d-dd", "82735328": "cc-c", "1d109c15": "cgc-", "c511ff91": "c-cc",
+    "17d4caef": "cc-c", "f4065676": "cc-c", "cdd931f7": "g-dc", "d7c954c4": "ccc-", "00490614": "c-cl", "6972d6be": "cg-c",
+    "749b99d4": "-ccc", "e82f9e11": "nn-n", "c36fde2a": "-ddc",
+    "709407f2": "c", "68bf941d": "c", "bd51d52d": "c", "8b928c97": "c", "bee91ba2": "c", "78ef19c4": "c", "fd6f80aa": "l",
+    "777cc024": "l", "1126986f": "c", "2aa46b50": "l", "4f59eca3": "c", "c66b1f6e": "l", "c950958d": "c", "9ce4acb0": "c", "04d10a70": "c",
+    # 사회
+    "e23b8e2a": "cc-c", "2a81121f": "g-gg", "43ab7b57": "n-nn", "6e001f7f": "dgl-", "67af141c": "nn-n", "46e6e23b": "c-gg",
+    "ac40e533": "cg-c", "14922ad7": "cc-c", "6eea0329": "cc-c", "a0a77cad": "c-cc", "a772e804": "cn-g", "f13ae7c9": "dgc-",
+    "b8ec5cd0": "c-cc", "f20cfcb1": "g-kc", "5f9a36e6": "ld-d", "149457e3": "l-dc", "f1fe754b": "c-cg", "2c10b803": "c-cc",
+    "ba693a5a": "cg-c", "76b7950a": "n-ng", "7d8637c4": "ccc-", "a72c88c3": "-ncc", "d091ad32": "c-cc", "1d5422e5": "dd-g",
+    "a72371d2": "l", "981267c6": "c", "f90fe755": "c", "310c7683": "c", "712720da": "c", "9ed9bcf8": "c", "6924d5e4": "c", "8096671a": "c",
+}

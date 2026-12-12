@@ -3,6 +3,7 @@
 //   npx esbuild supabase/functions/insight/index.ts --bundle --format=esm --platform=neutral --charset=utf8 --external:@supabase/supabase-js --outfile=/tmp/insight.js
 import { db, HttpError, must, sha256 } from "../api/shared.ts";
 import { insightChild, insightOps } from "../api/lessons.ts";
+import { reasonOps } from "../api/reasoning.ts";
 
 const headers = {
   "Access-Control-Allow-Origin": "*",
@@ -10,7 +11,8 @@ const headers = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "content-type": "application/json; charset=utf-8",
 };
-const ROUTES: Record<string, Record<string, (b: any) => Promise<unknown>>> = { parent: insightOps, worker: insightOps, child: insightChild };
+const PARENT = { ...insightOps, ...reasonOps }; // 사회·과학 사고 유형별(insight.reason)
+const ROUTES: Record<string, Record<string, (b: any) => Promise<unknown>>> = { parent: PARENT, worker: PARENT, child: insightChild };
 
 async function roleOf(key: string | null) {
   if (!key || key.length < 16 || key.length > 128) return null;

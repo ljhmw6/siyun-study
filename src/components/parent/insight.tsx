@@ -1,5 +1,6 @@
 "use client";
 import { MiniChart } from "../charts";
+import { Reasoning } from "./reasoning";
 import { useCallback, useEffect, useState } from "react";
 import { Btn, Card, H, Pill, Segmented, Loading } from "../ui";
 import { CAUSE_LABEL, LESSON_Q, STATUS_LABEL, SUBJECT_LABEL } from "@/lib/api";
@@ -39,7 +40,7 @@ function mergeLessons(x: Any, s: Any, c: Any, l: Any) {
 }
 const addD = (d: string, n: number) => { const t = new Date(d + "T00:00:00Z"); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
 
-export function Insight({ api }: P) {
+export function Insight({ api, say }: P) {
   const [sub, setSub] = useState("exec");
   const [s, setS] = useState<Any>(null), [c, setC] = useState<Any>(null), [r, setR] = useState<Any>(null), [ef, setEf] = useState<Any[]>([]), [pr, setPr] = useState<Any[]>([]);
   const [x, setX] = useState<Any>(null), [kp, setKp] = useState<Any>(null), [l, setL] = useState<Any>(null);
@@ -102,6 +103,7 @@ export function Insight({ api }: P) {
             ))}
           </Card>
         </>}
+        <Reasoning api={api} say={say} />
         {l && <Lessons l={l} />}
         <H>기초연산</H>
         <div className="mb-3 grid gap-3 md:grid-cols-2">
