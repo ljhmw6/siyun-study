@@ -466,10 +466,10 @@ function PhotoPicker({ photos, setPhotos }: Any) {
   );
 }
 
-function Assignment({ a, api, say, reloadA, onMathDone }: Any) {
-  const { assignment: as, questions, contents, results, material } = a;
+function Assignment({ a: a0, api, say, reloadA, onMathDone }: Any) {
+  const { assignment: as, questions, contents, results, material } = a0;
   const sc = useSelfCheck(api);
-  const submitted = a.attempts.length > 0;
+  const submitted = a0.attempts.length > 0;
   const [ans, setAns, clearAns] = useDraft<Record<string, Any>>(`asg:${as.id}`, {}); // 쓰던 답은 멈추거나 나가도 남는다
   const [photos, setPhotos] = useState<string[]>([]);
   const { busy, run } = useAsync();
@@ -479,7 +479,14 @@ function Assignment({ a, api, say, reloadA, onMathDone }: Any) {
   // 과학 개념 확인은 문제 먼저 → 제출 뒤 카드, 서술형은 카드를 먼저 보여 준다(12/8 지향 결정).
   // 12/12~ 매일 개념 확인 5 + 서술형 2가 따로 나오므로 '서술형만 든 과제'를 카드 먼저로 본다(서버가 개념 확인을 낸 뒤에만 카드를 줌)
   const sciCardFirst = sci && questions.length > 0 && questions.every((q: Any) => q.data?.role === "essay");
-  const sciWaitCheck = sciCardFirst && !submitted && !(a.concepts ?? []).length && a.check_done === false;
+  // 서술형 카드는 sched 함수에서 받는다(api 재배포 전에도 같은 규칙: 같은 단원 개념 확인을 낸 뒤 열림)
+  const [sciCards, setSciCards] = useState<Any>(null);
+  useEffect(() => {
+    if (!sciCardFirst || submitted || (a0.concepts ?? []).length) return;
+    api("sched.cards", { assignment_id: as.id }).then(setSciCards).catch(() => setSciCards({ concepts: [], check_done: false }));
+  }, [sciCardFirst, submitted, as.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const a = sciCards?.concepts?.length && !(a0.concepts ?? []).length ? { ...a0, concepts: sciCards.concepts } : a0;
+  const sciWaitCheck = sciCardFirst && !submitted && !(a.concepts ?? []).length && sciCards?.check_done === false;
   const pendingPhotos = submitted && !results.length;
   if (photoMode && questions.length > 0) return <>{sciWaitCheck && <Card className="mb-3 bg-sky-50 text-lg">💡 오늘 개념 확인 문제를 먼저 내면 개념 카드가 열려. 그다음 서술형을 풀면 더 쉬워!</Card>}{(sciCardFirst || (sci && submitted)) && (a.concepts ?? []).length > 0 && <details className="mb-3" open={!submitted}><summary className="cursor-pointer text-lg font-semibold text-indigo-700">📘 개념 카드 {submitted ? "다시 보기" : "먼저 읽기"}</summary><div className="mt-2"><ConceptCards cards={a.concepts} /></div></details>}<MathSolve a={a} api={api} say={say} reloadA={reloadA} onDone={onMathDone} /></>;
   return (

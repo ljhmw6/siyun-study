@@ -16,8 +16,11 @@ export function clearKey(name: "p" | "c") { localStorage.removeItem(`siyun-key-$
 
 export async function call<T = any>(key: string, op: string, args: Record<string, unknown> = {}, opts: { keepalive?: boolean } = {}): Promise<T> {
   // 국어 어휘(kvocab.*)·사회(social.*)·관찰 보조(insight.*)는 작은 전용 함수로 간다(api 함수 재배포 부담을 줄이려고)
+  // 일정 만들기·진도 제안 적용은 작은 sched 함수로 보낸다(12/12 과학 매일 개념 확인 5 + 서술형 2를 api 재배포 없이 내보내려고)
+  const alias: Record<string, string> = { "schedule.generate": "sched.generate", "progress.decide": "sched.decide" };
+  op = alias[op] ?? op;
   const pre = op.split(".")[0];
-  const url = pre === "kvocab" || pre === "social" || pre === "insight" ? BASE.replace(/\/api$/, `/${pre}`) : BASE;
+  const url = pre === "kvocab" || pre === "social" || pre === "insight" || pre === "sched" ? BASE.replace(/\/api$/, `/${pre}`) : BASE;
   const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json", "x-access-key": key }, body: JSON.stringify({ op, args }), keepalive: opts.keepalive });
   const j = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(j.error ?? `오류 ${res.status}`);
