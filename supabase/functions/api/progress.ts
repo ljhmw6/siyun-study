@@ -141,21 +141,27 @@ async function buildSchedule(from: string, to: string) {
       }
       // 과학 KPSO(config.split_roles, 12/12~): 하루치를 '개념 확인'(+💭 질문 먼저)과 '서술형' 두 과제로 나눈다.
       // 개념 확인은 문제 먼저 → 제출 뒤 카드, 서술형은 카드 보고(사진 묶음도 따로 낼 수 있게)
-      const parts: { qs: any[]; label: string; minutes: number | null }[] = [];
+      const parts: { qs: any[]; label: string; minutes: number | null; detail?: string }[] = [];
       if (b.day != null && st.config?.split_roles) {
         const mins = st.config?.minutes_by_role ?? {};
         const dayName = b.day === 1 ? "첫날" : b.day === 2 ? "둘째 날" : `${b.day}일째`;
         const checks = b.questions.filter((q: any) => q.data?.role !== "essay");
         const essays = b.questions.filter((q: any) => q.data?.role === "essay");
-        if (checks.length) parts.push({ qs: checks, label: `${dayName} · 개념 확인 · `, minutes: mins.check ?? null });
-        if (essays.length) parts.push({ qs: essays, label: `${dayName} · 서술형 · `, minutes: mins.essay ?? null });
+        const nCheck = checks.filter((q: any) => q.data?.role !== "opener").length;
+        // 12/12 지향: 같은 화면이니 한 칸으로(학습 → 개념 확인 → 서술형). 서술형이 연습장 사진이면 내는 화면이 달라서 두 칸 그대로
+        if (st.config?.one_slot && checks.length && essays.length && !essays.some((q: any) => q.data?.answer_mode === "photo")) {
+          parts.push({ qs: [...checks, ...essays], label: "", detail: `${dayName} · 학습 → 개념 확인 ${nCheck} + 서술형 ${essays.length}`, minutes: (mins.check ?? 0) + (mins.essay ?? 0) || (st.minutes ?? null) });
+        } else {
+          if (checks.length) parts.push({ qs: checks, label: `${dayName} · 개념 확인 · `, minutes: mins.check ?? null });
+          if (essays.length) parts.push({ qs: essays, label: `${dayName} · 서술형 · `, minutes: mins.essay ?? null });
+        }
       } else {
         parts.push({ qs: b.questions, label: b.day == null ? "" : b.day === 1 ? "첫날 · 개념 확인 · " : "둘째 날 · 서술형 · ", minutes: st.minutes ?? null });
       }
       for (const part of parts) {
         // 교재 문제라도 문제 그림이 있으면 화면에 보여 주는 과제(online)로 만든다
         const paper = part.qs.every((q: any) => q.qtype === "paper" && !q.data?.image);
-        const detail = paper ? pageSummary(part.qs) : `${part.label}${part.qs.filter((q: any) => q.data?.role !== "opener").length}문제`;
+        const detail = paper ? pageSummary(part.qs) : part.detail ?? `${part.label}${part.qs.filter((q: any) => q.data?.role !== "opener").length}문제`;
         const a = must(await d().from("assignments").insert({ subject: s.code, unit_id: b.unit.id, title: `${s.name} · ${b.unit.title}`, mode: paper ? "paper" : "online", question_ids: part.qs.map((q: any) => q.id), material_id: part.qs[0].material_id ?? b.unit.material_id ?? null, pages: paper ? detail : null, due_date: date, auto: true }).select("id").single()) as any;
         for (const q of part.qs) used[s.code].add(q.id);
         rows.push({ date, kind: "study", subject: s.code, title: `${s.name} · ${b.unit.title}`, detail, minutes: part.minutes ?? st.minutes ?? null, unit_id: b.unit.id, assignment_id: a.id, seq: seq++, source: "rule" });
