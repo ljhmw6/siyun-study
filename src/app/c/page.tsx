@@ -486,8 +486,7 @@ function Assignment({ a: a0, api, say, reloadA, onMathDone }: Any) {
     if (!sciCardFirst || submitted || (a0.concepts ?? []).length) return;
     api("sched.cards", { assignment_id: as.id }).then(setSciCards).catch(() => setSciCards({ concepts: [], check_done: false }));
   }, [sciCardFirst, submitted, as.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const a = sciCards?.concepts?.length && !(a0.concepts ?? []).length ? { ...a0, concepts: sciCards.concepts } : a0;
-  const sciWaitCheck = sciCardFirst && !submitted && !(a.concepts ?? []).length && sciCards?.check_done === false;
+  const aCards = sciCards?.concepts?.length && !(a0.concepts ?? []).length ? { ...a0, concepts: sciCards.concepts } : a0;
   // 과학 학습 자료(12/14~): 개념 확인 칸은 학습을 먼저 읽고 문제로, 서술형 칸은 학습을 접어서 위에 둔다
   const [sl, setSl] = useState<Any>(undefined);
   const [readNow, setReadNow] = useState(false);
@@ -496,6 +495,9 @@ function Assignment({ a: a0, api, say, reloadA, onMathDone }: Any) {
     api("sched.lesson", { assignment_id: as.id }).then(setSl).catch(() => setSl({ lesson: null }));
   }, [sci, as.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const lesson = sl?.lesson ?? null;
+  // 학습 자료가 있는 날은 학습으로 개념을 먼저 익히므로 개념 카드를 쓰지 않는다(12/12 지향, 사회 60회차와 같게)
+  const a = lesson ? { ...aCards, concepts: [] } : aCards;
+  const sciWaitCheck = !lesson && sciCardFirst && !submitted && !(a.concepts ?? []).length && sciCards?.check_done === false;
   const pendingPhotos = submitted && !results.length;
   if (sci && sl === undefined) return <Card className="text-center text-slate-500">불러오는 중…</Card>;
   if (lesson && sl.role === "check" && !submitted && !sl.read && !readNow) {
