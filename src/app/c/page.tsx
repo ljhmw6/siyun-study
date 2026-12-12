@@ -1,4 +1,5 @@
 "use client";
+import { SciLesson, SciLessonFold } from "@/components/science/lesson";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { enablePush, pushState, refreshPush, type PushState } from "@/lib/push";
 import { call, CAUSE_PICK, CHILD_CAUSE, coinText, LESSON_Q, loadKey, NEXT_ACTIONS, POLISH_REASONS, shrinkPhoto, STATUS_LABEL, SUBJECT_ICON, SUBJECT_LABEL, SUBJECT_TONE, WHY_DIFF } from "@/lib/api";
@@ -487,21 +488,36 @@ function Assignment({ a: a0, api, say, reloadA, onMathDone }: Any) {
   }, [sciCardFirst, submitted, as.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const a = sciCards?.concepts?.length && !(a0.concepts ?? []).length ? { ...a0, concepts: sciCards.concepts } : a0;
   const sciWaitCheck = sciCardFirst && !submitted && !(a.concepts ?? []).length && sciCards?.check_done === false;
+  // 과학 학습 자료(12/14~): 개념 확인 칸은 학습을 먼저 읽고 문제로, 서술형 칸은 학습을 접어서 위에 둔다
+  const [sl, setSl] = useState<Any>(undefined);
+  const [readNow, setReadNow] = useState(false);
+  useEffect(() => {
+    if (!sci) return;
+    api("sched.lesson", { assignment_id: as.id }).then(setSl).catch(() => setSl({ lesson: null }));
+  }, [sci, as.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const lesson = sl?.lesson ?? null;
   const pendingPhotos = submitted && !results.length;
-  if (photoMode && questions.length > 0) return <>{sciWaitCheck && <Card className="mb-3 bg-sky-50 text-lg">💡 오늘 개념 확인 문제를 먼저 내면 개념 카드가 열려. 그다음 서술형을 풀면 더 쉬워!</Card>}{(sciCardFirst || (sci && submitted)) && (a.concepts ?? []).length > 0 && <details className="mb-3" open={!submitted}><summary className="cursor-pointer text-lg font-semibold text-indigo-700">📘 개념 카드 {submitted ? "다시 보기" : "먼저 읽기"}</summary><div className="mt-2"><ConceptCards cards={a.concepts} /></div></details>}<MathSolve a={a} api={api} say={say} reloadA={reloadA} onDone={onMathDone} /></>;
+  if (sci && sl === undefined) return <Card className="text-center text-slate-500">불러오는 중…</Card>;
+  if (lesson && sl.role === "check" && !submitted && !sl.read && !readNow) {
+    const nQ = questions.filter((q: Any) => q.data?.role !== "opener").length;
+    return <SciLesson l={lesson} nQ={nQ} onDone={async (seconds) => { await api("sched.lesson_read", { assignment_id: as.id, lesson_id: lesson.id, seconds }).catch(() => {}); setReadNow(true); window.scrollTo({ top: 0 }); }} />;
+  }
+  const lessonFold = lesson ? <SciLessonFold l={lesson} open={sl.role === "essay" && !sl.read && !submitted} /> : null;
+  if (photoMode && questions.length > 0) return <>{lessonFold}{sciWaitCheck && <Card className="mb-3 bg-sky-50 text-lg">💡 오늘 개념 확인 문제를 먼저 내면 개념 카드가 열려. 그다음 서술형을 풀면 더 쉬워!</Card>}{(sciCardFirst || (sci && submitted)) && (a.concepts ?? []).length > 0 && <details className="mb-3" open={!submitted}><summary className="cursor-pointer text-lg font-semibold text-indigo-700">📘 개념 카드 {submitted ? "다시 보기" : "먼저 읽기"}</summary><div className="mt-2"><ConceptCards cards={a.concepts} /></div></details>}<MathSolve a={a} api={api} say={say} reloadA={reloadA} onDone={onMathDone} /></>;
   return (
     <div>
       {sc.ui}
+      {lessonFold}
       {photoMode && !submitted && questions.length > 0 && <Card className="mb-3 bg-indigo-50 text-lg">✏️ 노트에 문제 번호를 쓰고, <b>식과 풀이 과정</b>을 모두 적어. 다 풀면 맨 아래에서 사진을 찍어서 내자.</Card>}
       {as.mode === "paper" && as.pages ? <PaperList material={material} pages={as.pages} /> : material && <p className="mb-2 text-slate-600">교재: {material.title} {as.pages && `· ${as.pages}`}</p>}
       {as.instructions && <Card className="mb-3 whitespace-pre-wrap">{as.instructions}</Card>}
       {a.opener && <Card className="mb-3 bg-violet-50 ring-violet-200"><p className="font-semibold text-violet-800">💭 첫날 질문: {a.opener.prompt}</p><p className="mt-1 whitespace-pre-wrap text-lg">내 생각: {String(a.opener.answer)}</p><p className="mt-1 text-slate-600">오늘 문제를 풀고 나서 지금은 어떻게 생각하는지 떠올려 봐.</p></Card>}
       {sciCardFirst && !submitted && (a.concepts ?? []).length > 0 && <ConceptCards cards={a.concepts} lead="개념 확인 때 본 카드야. 다시 떠올리고 서술형을 풀자." />}
       {sciWaitCheck && <Card className="mb-3 bg-sky-50 text-lg">💡 오늘 개념 확인 문제를 먼저 내면 개념 카드가 열려. 그다음 서술형을 풀면 더 쉬워!</Card>}
-      {sci && !sciCardFirst && !submitted && <Card className="mb-3 bg-sky-50 text-lg">💪 먼저 아는 만큼 풀어 보자. 다 내면 개념 카드가 열려.</Card>}
+      {sci && !sciCardFirst && !submitted && <Card className="mb-3 bg-sky-50 text-lg">{lesson ? "💪 방금 읽은 학습을 떠올리며 풀어 보자. 헷갈리면 위 '오늘 학습 다시 보기'를 열어 봐." : "💪 먼저 아는 만큼 풀어 보자. 다 내면 개념 카드가 열려."}</Card>}
       {submitted && (a.concepts ?? []).length > 0 && (!sci || !sciCardFirst) && <ConceptCards cards={a.concepts} lead="다 풀었으니 이제 개념 카드를 읽어 봐. 틀린 문제는 읽고 나서 오답 탭에서 다시 풀자." />}
       {submitted && sciCardFirst && (a.concepts ?? []).length > 0 && <details className="mb-3"><summary className="cursor-pointer text-lg font-semibold text-indigo-700">📘 개념 카드 다시 보기</summary><div className="mt-2"><ConceptCards cards={a.concepts} /></div></details>}
-      {submitted && sci && <Card className="mb-3 bg-sky-50 text-lg">📘 {results.some((x: Any) => x.pending) || !results.length ? "부모님이 채점하면 " : ""}틀린 문제는 개념 카드와 KJSO 학습지에서 그 부분을 찾아 읽고 오답 탭에서 다시 풀자.</Card>}
+      {submitted && sci && <Card className="mb-3 bg-sky-50 text-lg">📘 {results.some((x: Any) => x.pending) || !results.length ? "부모님이 채점하면 " : ""}틀린 문제는 {lesson ? "오늘 학습과 개념 카드" : "개념 카드와 KJSO 학습지"}에서 그 부분을 찾아 읽고 오답 탭에서 다시 풀자.</Card>}
       {contents.map((c: Any) => <Card key={c.id} className="mb-3"><h3 className="mb-1 text-lg font-bold">{c.title}</h3><div className="whitespace-pre-wrap text-lg leading-relaxed">{c.body}</div>{c.source_ref && <p className="mt-1 text-sm text-slate-500">{c.source_ref}</p>}</Card>)}
       {as.mode === "online" && <div className="mb-3 grid items-start gap-3 lg:grid-cols-2">{questions.map((q: Any, idx0: number) => {
         const r = results.find((x: Any) => x.question_id === q.id);

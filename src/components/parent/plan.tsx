@@ -5,6 +5,7 @@ import { Crud, DaysChips } from "../crud";
 import { ITEM_STATUS, SUBJECT_ICON, SUBJECT_LABEL } from "@/lib/api";
 import { KVocabAdmin } from "./kvocab";
 import { SocialAdmin } from "./social";
+import { ScienceAdmin } from "./science";
 import { GrammarAdmin, GrammarPlan } from "./grammar";
 
 type Any = any;
@@ -122,6 +123,7 @@ function Progress({ api, say }: P) {
         <span className="ml-auto" />{!OWN_ADMIN.includes(sub) && <Btn kind="soft" onClick={() => setMake(true)}>＋ 새 계획</Btn>}</div>
       {sub === "kvocab" && <KVocabAdmin api={api} say={say} />}
       {sub === "society" && <SocialAdmin api={api} say={say} />}
+      {sub === "science" && <div className="mb-6"><ScienceAdmin api={api} say={say} /><h3 className="mt-6 text-lg font-bold text-slate-700">진도 계획</h3></div>}
       {!OWN_ADMIN.includes(sub) && !plans.length && <Empty icon="🗺️">이 과목은 진도 계획이 없어요.</Empty>}
       {sub === "grammar" && <GrammarAdmin api={api} say={say} top={plans.map((p: Any) => <GrammarPlan key={p.id} api={api} plan={p} set={set} today={today} />)} />}
       {!OWN_ADMIN.includes(sub) && plans.map((p: Any) => {
