@@ -35,7 +35,8 @@ function Units({ api }: { api: P["api"] }) {
 
 export function Content({ api, say }: P) {
   const [sub, setSub] = useState("q");
-  const tabs: [string, string][] = [["q", "문제 검토·추가"], ["k", "개념 카드"], ["a", "과제 만들기"], ["u", "단원"], ["c", "설명 콘텐츠"], ["m", "교재"], ["an", "학습지 분석"]];
+  // 12/12 지향: 개념 카드·과제 만들기·설명 콘텐츠·학습지 분석은 쓰지 않아 숨김(과학·사회·영어는 학습 자료로, 과제는 일정 만들기가 자동으로). 코드는 남겨 둠
+  const tabs: [string, string][] = [["q", "문제 검토·추가"], ["u", "단원"], ["m", "교재"]];
   return (
     <>
       <Segmented items={tabs as [string, string][]} active={sub} onChange={setSub} />
