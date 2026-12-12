@@ -143,3 +143,92 @@ export function ReportV2({ out, api }: { out: Any; api: Api }) {
     </div>
   );
 }
+
+// ── v3 (12/12 지향 분석 원칙): 신뢰도 3단계 + 영역 A~G + 결론마다 6요소(문제·강점, 근거, 원인, 추가 확인, 다음 적용, 관찰 기준)
+const LV3: Record<string, [string, string]> = {
+  사실: ["확인된 사실", "bg-slate-200 text-slate-800"],
+  해석: ["가능성 높은 해석", "bg-indigo-100 text-indigo-800"],
+  관찰필요: ["추가 관찰 필요", "bg-amber-100 text-amber-800"],
+};
+const AREA3: Record<string, string> = { A: "능력과 수행", B: "사고 과정", C: "실행기능", D: "학습 방식", E: "오답·개선", F: "메타인지", G: "종합 변화" };
+const SRC: Record<string, string> = { 기록: "기록", 자기평가: "시윤이 자기평가", 부모관찰: "부모 관찰" };
+const PARTS: [string, string][] = [["cause", "가능한 원인"], ["check", "추가로 확인할 것"], ["apply", "다음에 적용할 방법"], ["measure", "좋아졌는지 볼 기준"]];
+
+function C3({ f, api }: { f: Any; api: Api }) {
+  if (typeof f === "string") return <li className="mb-2">{f}</li>;
+  const refs = arr(f?.refs);
+  const lv = LV3[f?.level] ?? LV3["관찰필요"];
+  const parts = PARTS.filter(([k]) => f?.[k]);
+  return (
+    <li className="mb-3 list-none">
+      <div className="flex flex-wrap items-center gap-1 text-xs">
+        {f?.level && <span className={`rounded px-1.5 py-0.5 font-bold ${lv[1]}`}>{lv[0]}</span>}
+        {f?.area && AREA3[f.area] && <span className="rounded bg-emerald-50 px-1.5 py-0.5 font-semibold text-emerald-800 ring-1 ring-emerald-200">{f.area} {AREA3[f.area]}</span>}
+        {f?.src && f.src !== "기록" && <span className="rounded bg-rose-50 px-1.5 py-0.5 font-semibold text-rose-700 ring-1 ring-rose-200">{SRC[f.src] ?? f.src}</span>}
+      </div>
+      <p className="mt-0.5">{f?.text}</p>
+      {(f?.basis || refs.length > 0) && <p className="text-sm text-slate-600"><span className="font-semibold">근거</span> {f?.basis ?? ""}{refs.length > 0 && <Evidence refs={refs} api={api} />}</p>}
+      {parts.length > 0 && <dl className="mt-1 space-y-0.5 rounded-lg bg-slate-50 p-2 text-sm">
+        {parts.map(([k, t]) => <div key={k} className="sm:flex sm:gap-2"><dt className="shrink-0 font-semibold text-slate-700 sm:w-32">{t}</dt><dd className="text-slate-800">{String(f[k])}</dd></div>)}
+      </dl>}
+    </li>
+  );
+}
+
+function L3({ title, xs, api }: { title?: string; xs: Any; api: Api }) {
+  const list = arr(xs);
+  if (!list.length) return null;
+  return <div className="mt-2">{title && <p className="mb-1 font-bold text-indigo-900">{title}</p>}<ul>{list.map((f, i) => <C3 key={i} f={f} api={api} />)}</ul></div>;
+}
+const has = (...xs: Any[]) => xs.some((x) => arr(x).length > 0);
+
+export function ReportV3({ out, api }: { out: Any; api: Api }) {
+  const p = out.period ?? {};
+  const monthly = out.overall != null || out.subjects != null || out.solving != null;
+  return (
+    <div className="text-[15px] leading-relaxed">
+      <p className="text-sm text-slate-500">분석 기간 {p.from ?? "-"} ~ {p.to ?? "-"}{p.days != null ? ` · 공부한 날 ${p.days}일` : ""}{p.note_days != null ? ` · 부모 기록 ${p.note_days}일` : ""}{p.note ? ` · ${p.note}` : ""}</p>
+      <p className="mt-1 flex flex-wrap items-center gap-1 text-xs">{Object.values(LV3).map(([t, c]) => <span key={t} className={`rounded px-1.5 py-0.5 font-bold ${c}`}>{t}</span>)}<span className="text-slate-500">근거 보기를 누르면 원본 기록이 열려요</span></p>
+      {!monthly && <>
+        {(out.summary || has(out.key)) && <Sec title="1. 이번 주 종합 해석">{out.summary && <p className="whitespace-pre-wrap">{out.summary}</p>}<L3 xs={out.key} api={api} /></Sec>}
+        {has(out.patterns) && <Sec title="2. 주요 관찰 패턴"><L3 xs={out.patterns} api={api} /></Sec>}
+        {has(out.strengths) && <Sec title="3. 강점 및 긍정적인 변화"><L3 xs={out.strengths} api={api} /></Sec>}
+        {has(out.difficulties) && <Sec title="4. 어려움 및 원인 분석"><L3 xs={out.difficulties} api={api} /></Sec>}
+        {has(out.errors) && <Sec title="5. 오답 및 사고 과정 분석"><L3 xs={out.errors} api={api} /></Sec>}
+        {out.exec && (has(out.exec.items) || out.exec.types) && <Sec title="6. 실행기능 분석">
+          {out.exec.types && <p className="text-sm text-slate-600">끝낸 과제: A 스스로 시작해 끝까지 {out.exec.types.A ?? 0} · B 늦게 시작했지만 혼자 {out.exec.types.B ?? 0} · C 말해서 시작 {out.exec.types.C ?? 0} · D 부모 도움 {out.exec.types.D ?? 0}</p>}
+          <L3 xs={out.exec.items} api={api} />
+        </Sec>}
+        {out.next && has(out.next.keep, out.next.change, out.next.check) && <Sec title="7. 다음 주 제안">
+          <L3 title="유지할 방법" xs={out.next.keep} api={api} />
+          <L3 title="바꿀 방법" xs={out.next.change} api={api} />
+          <L3 title="추가로 확인할 것" xs={out.next.check} api={api} />
+        </Sec>}
+      </>}
+      {monthly && <>
+        {out.overall && <Sec title="1. 월간 종합 평가"><p className="whitespace-pre-wrap">{out.overall}</p></Sec>}
+        {arr(out.subjects).length > 0 && <Sec title="2. 과목별 학습 특성">{arr(out.subjects).map((s: Any, i: number) => <div key={i} className="mt-2 border-t border-slate-100 pt-2 first:border-0 first:pt-0">
+          <p className="font-extrabold text-slate-900">{SUBJECT_LABEL[s.subject] ?? s.subject}</p>
+          <L3 title="강점" xs={s.strengths} api={api} /><L3 title="취약점" xs={s.weak} api={api} /><L3 title="개념 적용" xs={s.apply} api={api} />
+        </div>)}</Sec>}
+        {has(out.solving) && <Sec title="3. 사고력 및 문제 해결"><L3 xs={out.solving} api={api} /></Sec>}
+        {has(out.exec) && <Sec title="4. 실행기능 변화"><L3 xs={out.exec} api={api} /></Sec>}
+        {has(out.error_fix) && <Sec title="5. 오답 개선 능력"><L3 xs={out.error_fix} api={api} /></Sec>}
+        {has(out.meta) && <Sec title="6. 메타인지 변화"><L3 xs={out.meta} api={api} /></Sec>}
+        {out.vs_last && <Sec title="7. 이전 달과의 비교">
+          <L3 title="개선된 영역" xs={out.vs_last.improved} api={api} />
+          <L3 title="유지되는 영역" xs={out.vs_last.kept} api={api} />
+          <L3 title="정체된 영역" xs={out.vs_last.stalled} api={api} />
+          <L3 title="악화된 영역" xs={out.vs_last.worse} api={api} />
+          {out.vs_last.note && <p className="mt-1 text-sm text-slate-600">{out.vs_last.note}</p>}
+        </Sec>}
+        {out.methods && has(out.methods.effective, out.methods.adjust) && <Sec title="8. 학습 방식의 효과"><L3 title="효과가 확인된 방법" xs={out.methods.effective} api={api} /><L3 title="조정이 필요한 방법" xs={out.methods.adjust} api={api} /></Sec>}
+        {out.next && has(out.next.priorities, out.next.strategies, out.next.watch) && <Sec title="9. 다음 달 학습 방향">
+          <L3 title="우선순위" xs={out.next.priorities} api={api} />
+          <L3 title="구체적인 개선 전략" xs={out.next.strategies} api={api} />
+          <L3 title="관찰 항목" xs={out.next.watch} api={api} />
+        </Sec>}
+      </>}
+    </div>
+  );
+}
