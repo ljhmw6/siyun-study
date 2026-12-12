@@ -255,7 +255,11 @@ function AiView({ out }: { out: Any }) {
       {Array.isArray(out.trend) && out.trend.length > 0 && <div className="mt-2 overflow-x-auto"><b>주별 추세</b>
         <table className="mt-1 w-full text-sm"><thead><tr className="text-left text-slate-500"><th className="pr-2">주</th><th className="pr-2">스스로 시작</th><th className="pr-2">개입 없이 끝냄</th><th className="pr-2">정답률</th><th>메모</th></tr></thead>
           <tbody>{out.trend.map((t: Any, i: number) => <tr key={i} className="border-t border-slate-100"><td className="pr-2">{t.week}</td><td className="pr-2">{t.self_start ?? "-"}</td><td className="pr-2">{t.independent ?? "-"}</td><td className="pr-2">{t.accuracy ?? "-"}</td><td>{t.note ?? ""}</td></tr>)}</tbody></table></div>}
-      {out.thinking && Object.entries(out.thinking as Record<string, Any>).map(([k, t]) => t && <div key={k} className="mt-2 rounded bg-white p-2 ring-1 ring-indigo-100"><b>{SUBJECT_LABEL[k] ?? k} 풀이 분석</b>
+      {out.thinking?.essay && <div className="mt-2 rounded bg-white p-2 ring-1 ring-indigo-100"><b>서술형을 쓰는 방식</b>
+        {([["approach", "접근 순서"], ["structure", "구조"], ["evidence_use", "근거 활용"], ["terms", "개념 용어"], ["coverage", "묻는 것에 맞춤"], ["own_words", "자기 말로 쓰기"], ["revision", "다시 쓰기"]] as [string, string][]).map(([f, l]) => out.thinking.essay[f] && <p key={f} className="text-sm"><b>{l}</b> {String(out.thinking.essay[f])}</p>)}
+        {list("계속 낮은 항목", out.thinking.essay.weak_items)}
+        {out.thinking.essay.note && <p className="text-sm">{out.thinking.essay.note}</p>}</div>}
+      {out.thinking && Object.entries(out.thinking as Record<string, Any>).filter(([k]) => k !== "essay").map(([k, t]) => t && <div key={k} className="mt-2 rounded bg-white p-2 ring-1 ring-indigo-100"><b>{SUBJECT_LABEL[k] ?? k} 풀이 분석</b>
         <p className="text-sm">정답률 {t.accuracy ?? "-"} · 사고 과정 타당 {t.reasoning_ok ?? "-"}</p>
         {list("맞았지만 사고가 부족했던 문제", t.lucky_correct)}
         {list("틀렸지만 사고는 맞았던 문제", t.sound_wrong)}
