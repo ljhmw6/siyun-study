@@ -287,6 +287,9 @@ export const worker: Record<string, H> = {
   // 12/9부터 보고서 v:2 형식(docs/AI_처리지침.md 2장). 결론 F = {text, level:"사실"|"패턴"|"가설"|"유보", basis, refs:[{t,date|id,label}]}
   //   weekly v2: {v:2, period, summary, learning, exec, emotion, observations, strengths[], improvements[], next_watch[], thinking, coach}
   //   monthly v2: {v:2, period, profile, areas, gap[], thinking_style, exec_traits[], emotion_traits[], vs_last_month, next_month}
+  // 12/12부터 보고서 v:3(지향 분석 원칙, docs/AI_처리지침.md 2장). 결론 C = {text, level:"사실"|"해석"|"관찰필요", area:"A".."G", src, basis, refs, cause, check, apply, measure}
+  //   weekly v3: {v:3, period, summary, key[], patterns[], strengths[], difficulties[], errors[], exec:{types, items[]}, next:{keep[], change[], check[]}, thinking, coach}
+  //   monthly v3: {v:3, period, overall, subjects[{subject, strengths[], weak[], apply[]}], solving[], exec[], error_fix[], meta[], vs_last:{improved[], kept[], stalled[], worse[], note}, methods:{effective[], adjust[]}, next:{priorities[], strategies[], watch[]}, thinking}
   // (예전) monthly_report: weekly_report와 같은 칸(coach 제외) + trend[{week, self_start, independent, accuracy, note}] (주별 추세, 숫자는 자료에서 계산), next_month[] (다음 달 집중할 것)
   async submit(b) {
     const r = must(await d().from("ai_requests").select("*").eq("id", req(b.request_id, "request_id")).single()) as any;
