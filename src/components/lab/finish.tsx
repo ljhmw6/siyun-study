@@ -193,7 +193,6 @@ export function ReflectStage({ api, d, reload, say }: { api: Api; d: Any; reload
 export function Story({ d, parent }: { d: Any; parent?: boolean }) {
   const p = d.project, pr = submitted(d), r = d.reflection, plan = d.plans[0];
   const ms = plan?.milestones ?? [];
-  const photos = d.activities.flatMap((a: Any) => (a.files ?? []).filter((f: Any) => f.url && String(f.mime ?? "").startsWith("image/"))).slice(0, 6);
   return (
     <article className="mt-4 space-y-4 print:mt-0 print:space-y-3">
       <div className="flex flex-wrap items-center gap-2 print:hidden">
@@ -227,13 +226,19 @@ export function Story({ d, parent }: { d: Any; parent?: boolean }) {
             {d.plans.length > 1 && <li className="text-sm text-slate-600">계획을 {d.plans.length - 1}번 바꿨어{d.plans[0].change_reason ? `: ${d.plans[0].change_reason}` : ""}</li>}
             {d.checkpoints.length > 0 && <li className="text-sm text-slate-600">중간 점검 {d.checkpoints.length}번</li>}
           </ol>
-          {photos.length > 0 && <div className="mt-3 grid grid-cols-3 gap-2">{photos.map((f: Any) => <img key={f.id} src={f.url} alt="" className="aspect-square w-full rounded-xl object-cover" />)}</div>}
         </section>
         <section className="break-inside-avoid rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
           <h2 className="mb-3 text-lg font-bold">처음 예상 vs 실제</h2>
           <Compare d={d} r={r} />
         </section>
       </div>
+
+      {d.activities.length > 0 && (
+        <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+          <h2 className="mb-3 text-lg font-bold">실험·활동 기록 <span className="font-normal text-slate-400">{d.activities.length}</span></h2>
+          <ol className="space-y-4">{[...d.activities].reverse().map((a: Any) => <ActivityLog key={a.id} a={a} goal={d.plans.flatMap((x: Any) => x.milestones ?? []).find((m: Any) => m.id === a.milestone_id)?.goal} />)}</ol>
+        </section>
+      )}
 
       {r && (
         <section className="break-inside-avoid rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
@@ -246,6 +251,27 @@ export function Story({ d, parent }: { d: Any; parent?: boolean }) {
         </section>
       )}
     </article>
+  );
+}
+
+// 포트폴리오·인쇄용 활동 기록 한 칸: 한 것, 측정값 표, 관찰·배운 것, 사진
+const ACT_FIELDS: [string, string][] = [["observed", "관찰한 것"], ["learned", "알게 된 것"], ["surprise", "놀라웠던 것"], ["changed_condition", "바꾼 조건"], ["difficulty", "어려웠던 점"], ["next_action", "다음에 할 것"]];
+function ActivityLog({ a, goal }: { a: Any; goal?: string }) {
+  const data = (Array.isArray(a.data) ? a.data : []).filter((x: Any) => x && (x.label || x.value));
+  const imgs = (a.files ?? []).filter((f: Any) => f.url && String(f.mime ?? "").startsWith("image/"));
+  return (
+    <li className="break-inside-avoid border-l-4 border-teal-200 pl-4">
+      <p className="text-sm font-semibold text-slate-500">{fmtDay(a.activity_date)}{a.minutes ? ` · ${a.minutes}분` : ""}{goal ? ` · ${goal}` : ""}</p>
+      {a.today_goal && <p className="text-sm text-slate-600">오늘 목표: {a.today_goal}</p>}
+      <p className="mt-0.5 whitespace-pre-wrap font-semibold text-slate-900">{a.did}</p>
+      {data.length > 0 && (
+        <table className="mt-2 w-full border-collapse text-sm">
+          <tbody>{data.map((x: Any, i: number) => <tr key={i} className="border-t border-slate-200"><th className="w-2/5 bg-slate-50 px-2 py-1 text-left font-semibold text-slate-600">{x.label}</th><td className="px-2 py-1 text-slate-900">{x.value}</td></tr>)}</tbody>
+        </table>
+      )}
+      {ACT_FIELDS.filter(([k]) => a[k]).map(([k, l]) => <p key={k} className="mt-1 text-sm"><span className="font-semibold text-slate-500">{l} </span><span className="whitespace-pre-wrap text-slate-800">{a[k]}</span></p>)}
+      {imgs.length > 0 && <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4">{imgs.map((f: Any) => <img key={f.id} src={f.url} alt={f.caption ?? ""} className="aspect-square w-full rounded-lg object-cover" />)}</div>}
+    </li>
   );
 }
 
