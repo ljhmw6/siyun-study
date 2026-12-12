@@ -420,6 +420,20 @@ const child: Record<string, (tx: Tx, a: Any) => Promise<unknown>> = {
     if (v.link && !/^https?:\/\//i.test(v.link)) throw new HttpError(400, "링크는 http로 시작해야 해");
     return (await tx`insert into lab.results ${tx({ ...v, project_id: pid } as Any)} returning id`)[0];
   },
+  // 부모가 되돌려 보낸 뒤 결과물 단계에서만 고칠 수 있다(DB 트리거도 막음)
+  async "result.update"(tx, a) {
+    const id = uuid(a.id);
+    const r0 = (await tx`select r.project_id, p.status from lab.results r join lab.projects p on p.id = r.project_id where r.id = ${id}`)[0];
+    if (!r0) throw new HttpError(404, "결과물을 찾을 수 없어");
+    if (r0.status !== "finalization") throw new HttpError(400, "결과물은 결과물 단계에서만 고칠 수 있어");
+    const f = a.fields ?? {};
+    const v = { kind: oneOf(f.kind, RESULT_KINDS, "결과물 종류"), title: str(f.title, 100), description: str(f.description), link: str(f.link, 500), conclusion: str(f.conclusion), criteria_met: f.criteria_met ? oneOf(f.criteria_met, ["yes", "partly", "no"] as const, "완성 기준") : null };
+    if (!v.title) throw new HttpError(400, "결과물 이름을 적어 줘");
+    if (!v.description) throw new HttpError(400, "결과물이 뭔지 한두 줄로 설명해 줘");
+    if (v.link && !/^https?:\/\//i.test(v.link)) throw new HttpError(400, "링크는 http로 시작해야 해");
+    await tx`update lab.results set ${tx(v as Any)} where id = ${id}`;
+    return { id };
+  },
   async "project.toReflect"(tx, a) {
     const id = uuid(a.id);
     if (!(await tx`select 1 from lab.results where project_id = ${id} limit 1`).length) throw new HttpError(400, "결과물을 하나는 올려야 회고로 넘어갈 수 있어");
@@ -500,6 +514,22 @@ const parent: Record<string, (tx: Tx, a: Any) => Promise<unknown>> = {
     await tx`insert into lab.approvals (project_id, proposal_id, decision, checks, comment) values (${pid}, ${last.id}, ${decision}, ${tx.json(checks)}, ${comment})`;
     const to = { approved: "planning", revise: "proposal", rejected: "rejected", hold: "on_hold" }[decision];
     if (to !== p.status) { await tx`select set_config('lab.note', ${comment ?? ""}, true)`; await tx`update lab.projects set status = ${to} where id = ${pid}`; }
+    return { ok: true, status: to };
+  },
+  // 되돌려 보내기: 결과물·회고·완료 단계에서 이유를 적어 실행(실험·기록 다시) 또는 결과물 단계(결과물·결론 고치기)로
+  async "project.sendBack"(tx, a) {
+    const pid = uuid(a.project_id, "project_id");
+    const to = oneOf(a.to, ["execution", "finalization"] as const, "돌려보낼 단계");
+    const reason = str(a.reason, 1000);
+    if (!reason) throw new HttpError(400, "되돌려 보내는 이유를 적어 주세요");
+    const p = (await tx`select status from lab.projects where id = ${pid}`)[0];
+    if (!p) throw new HttpError(404, "프로젝트를 찾을 수 없어요");
+    const from = to === "execution" ? ["finalization", "reflection", "done"] : ["reflection", "done"];
+    if (!from.includes(p.status)) throw new HttpError(400, "지금 단계에서는 그쪽으로 되돌릴 수 없어요");
+    const c = (await tx`select status from public.coupons where source = 'lab' and ref = ${pid}`)[0];
+    if (c) throw new HttpError(400, "이미 이용권을 발급한 프로젝트라 되돌릴 수 없어요");
+    await tx`select set_config('lab.note', ${reason}, true)`;
+    await tx`update lab.projects set status = ${to} where id = ${pid}`;
     return { ok: true, status: to };
   },
   async activities(tx) {

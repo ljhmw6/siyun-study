@@ -140,6 +140,7 @@ function ProjectDetail({ api, id, back, say, parentKey }: { api: Api; id: string
       </div>
       {p.status === "stopped" && <p className="mt-4 rounded-xl bg-zinc-100 px-4 py-3">중단 이유(아이): {p.stopped_reason}</p>}
       {p.status === "done" && <CouponIssue parentKey={parentKey} projectId={p.id} say={say} />}
+      {["finalization", "reflection", "done"].includes(p.status) && <SendBack api={api} parentKey={parentKey} p={p} done={() => { say("되돌려 보냈어요. 시윤이 화면에 이유가 보여요"); setTab(null); load(); }} say={say} />}
       {t === "story" && (d.results.length || d.reflection ? <Story d={d} parent /> : <p className="mt-4 rounded-xl bg-violet-50 px-4 py-3 text-violet-900">시윤이가 결과물을 정리하는 중이에요. 올라오면 여기서 볼 수 있어요.</p>)}
       {t === "proposal" && (
         <>
@@ -345,8 +346,32 @@ function CouponIssue({ parentKey, projectId, say }: { parentKey: string; project
   return (
     <div className="mt-4 rounded-2xl border border-violet-200 bg-violet-50 p-4 print:hidden">
       <b className="text-violet-900">🎟️ 완료 보상: {c.name}</b>
-      <p className="text-sm text-slate-600">발급하면 시윤이 공부방 보상 탭에 이용권이 생겨요. 코인과 상관없어요.</p>
+      <p className="text-sm text-slate-600">결과물·회고를 확인한 뒤 발급하세요. 발급하면 시윤이 공부방 보상 탭에 이용권이 생겨요(코인과 상관없음). 고칠 게 있으면 아래 ‘되돌려 보내기’를 쓰세요.</p>
       <div className="mt-2 flex flex-wrap gap-2"><input className={`${inputCls} min-w-0 flex-1 py-2 text-base`} value={note} onChange={(e) => setNote(e.target.value)} placeholder="시윤이에게 한마디 (선택)" /><Btn onClick={async () => { try { await call(parentKey, "coupon.issue", { project_id: projectId, note: note || null }); say("이용권을 발급했어요"); load(); } catch (e) { say((e as Error).message); } }}>이용권 발급</Btn></div>
+    </div>
+  );
+}
+
+// 되돌려 보내기(반려): 결과물·회고·완료 단계에서 이유를 적어 실행(실험 다시) 또는 결과물 단계(결과·결론 고치기)로. 이용권을 이미 줬으면 못 한다.
+function SendBack({ api, parentKey, p, done, say }: { api: Api; parentKey: string; p: Any; done: () => void; say: (m: string | null) => void }) {
+  const [c] = useCoupons(parentKey);
+  const [open, setOpen] = useState(false);
+  const [to, setTo] = useState<"execution" | "finalization">(p.status === "finalization" ? "execution" : "finalization");
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  if (p.status === "done" && (!c || (c.coupons ?? []).some((x: Any) => x.source === "lab" && x.ref === p.id))) return null;
+  const opts: [typeof to, string, string][] = [["execution", "실행 단계로", "실험·기록을 다시 하게"], ...(p.status === "finalization" ? [] : [["finalization", "결과물 단계로", "결과·결론을 고치고 회고 다시"]] as [typeof to, string, string][])];
+  if (!open) return <div className="mt-3 print:hidden"><Btn kind="sub" onClick={() => setOpen(true)}>↩️ 되돌려 보내기 (다시 하게 하기)</Btn></div>;
+  return (
+    <div className="mt-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 print:hidden">
+      <b className="text-rose-900">↩️ 되돌려 보내기</b>
+      <p className="text-sm text-slate-600">이유가 시윤이 화면 맨 위에 보여요. 지금까지 쓴 기록은 그대로 남고, 시윤이가 고쳐서 다시 끝내면 완료 보상을 다시 확인할 수 있어요.</p>
+      <div className="mt-2 grid gap-2 sm:grid-cols-2">{opts.map(([k, l, h]) => <button key={k} onClick={() => setTo(k)} className={`rounded-xl px-3 py-2 text-left ${to === k ? "bg-rose-600 text-white" : "bg-white ring-1 ring-rose-200"}`}><b>{l}</b><span className={`block text-sm ${to === k ? "text-rose-100" : "text-slate-500"}`}>{h}</span></button>)}</div>
+      <textarea rows={3} className={`${inputCls} mt-2 text-base`} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="예: 실험 결과가 비어 있어. 몇 번 해서 어떻게 나왔는지 적고, 결론이 결과와 맞는지 다시 봐 줘." />
+      <div className="mt-2 flex gap-2">
+        <Btn disabled={busy || !reason.trim()} onClick={async () => { setBusy(true); try { await api("project.sendBack", { project_id: p.id, to, reason }); setOpen(false); setReason(""); done(); } catch (e) { say((e as Error).message); } finally { setBusy(false); } }}>되돌려 보내기</Btn>
+        <Btn kind="sub" onClick={() => setOpen(false)}>닫기</Btn>
+      </div>
     </div>
   );
 }

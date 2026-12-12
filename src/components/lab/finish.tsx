@@ -43,6 +43,7 @@ function ResultCard({ r }: { r: Any }) {
 // ---------- 결과물 단계(아이) ----------
 export function FinalizeStage({ api, d, reload, say }: { api: Api; d: Any; reload: () => void; say: Say }) {
   const [adding, setAdding] = useState(d.results.length === 0);
+  const [editing, setEditing] = useState<string | null>(null);
   const [photoFor, setPhotoFor] = useState<string | null>(null);
   const crit = doneCriteria(d);
   const go = async (op: string, msg: string) => { try { await api(op, { id: d.project.id }); say(msg); reload(); } catch (e) { say((e as Error).message); } };
@@ -54,7 +55,8 @@ export function FinalizeStage({ api, d, reload, say }: { api: Api; d: Any; reloa
         {d.results.length === 0 && !adding && <Panel><p className="text-slate-600">아직 올린 결과물이 없어.</p></Panel>}
         <div className="grid gap-3">{d.results.map((r: Any) => (
           <div key={r.id}>
-            <ResultCard r={r} />
+            {editing === r.id ? <ResultForm api={api} d={d} say={say} init={r} close={() => setEditing(null)} done={() => { setEditing(null); reload(); }} /> : <ResultCard r={r} />}
+            {editing !== r.id && <button onClick={() => setEditing(r.id)} className="mr-4 mt-1 text-sm font-semibold text-slate-600">✏️ 고치기</button>}
             {photoFor === r.id ? (
               <label className="mt-2 flex min-h-12 cursor-pointer items-center justify-center rounded-2xl border-2 border-dashed border-violet-400 bg-violet-50 font-semibold text-violet-800">
                 결과물 사진 고르기
@@ -71,7 +73,7 @@ export function FinalizeStage({ api, d, reload, say }: { api: Api; d: Any; reloa
         </Panel>
         <Panel>
           <p className="font-bold">다 만들었으면</p>
-          <p className="mb-3 text-sm text-slate-500">회고로 넘어가면 결과물은 더 올릴 수 없어.</p>
+          <p className="mb-3 text-sm text-slate-500">회고로 넘어가면 결과물은 더 올리거나 고칠 수 없어.</p>
           <Btn className="w-full" disabled={!d.results.length} onClick={() => go("project.toReflect", "회고로 넘어왔어. 돌아보기 시작!")}>회고로 넘어가기 →</Btn>
           <button onClick={() => go("project.resume", "다시 실행 단계로 돌아갔어")} className="mt-3 w-full text-sm text-slate-500 underline">아직 더 해 볼 게 있어 (실행으로 돌아가기)</button>
         </Panel>
@@ -80,13 +82,13 @@ export function FinalizeStage({ api, d, reload, say }: { api: Api; d: Any; reloa
   );
 }
 
-function ResultForm({ api, d, say, close, done }: { api: Api; d: Any; say: Say; close: () => void; done: (id: string) => void }) {
-  const [f, setF] = useState<Any>({ kind: "" });
+function ResultForm({ api, d, say, close, done, init }: { api: Api; d: Any; say: Say; close: () => void; done: (id: string) => void; init?: Any }) {
+  const [f, setF] = useState<Any>(init ? { kind: init.kind, title: init.title, description: init.description, conclusion: init.conclusion, link: init.link, criteria_met: init.criteria_met } : { kind: "" });
   const [busy, setBusy] = useState(false);
   const set = (k: string, v: unknown) => setF({ ...f, [k]: v });
   return (
     <Panel className="mb-4 ring-2 ring-violet-400">
-      <h3 className="mb-3 text-xl font-extrabold">결과물 올리기</h3>
+      <h3 className="mb-3 text-xl font-extrabold">{init ? "결과물 고치기" : "결과물 올리기"}</h3>
       <Field label="어떤 결과물이야? *">
         <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4 lg:grid-cols-6">{RESULT_KINDS.map(([k, l, i]) => (
           <button key={k} onClick={() => set("kind", k)} className={`flex min-h-14 flex-col items-center justify-center rounded-xl text-sm font-semibold ${f.kind === k ? "bg-violet-600 text-white" : "bg-slate-100 text-slate-700"}`}><span className="text-xl">{i}</span>{l}</button>
@@ -99,12 +101,15 @@ function ResultForm({ api, d, say, close, done }: { api: Api; d: Any; say: Say; 
       <Field label={`완성 기준을 채웠어?${doneCriteria(d) ? ` (기준: ${doneCriteria(d)})` : ""}`}>
         <div className="flex gap-1.5">{CRITERIA.map(([k, l]) => <button key={k} onClick={() => set("criteria_met", k)} className={`min-h-11 flex-1 rounded-xl font-semibold ${f.criteria_met === k ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-700"}`}>{l}</button>)}</div>
       </Field>
-      <p className="mb-3 text-sm text-slate-500">올린 결과물은 고칠 수 없어. 사진은 저장한 뒤에 붙일 수 있어.</p>
+      <p className="mb-3 text-sm text-slate-500">{init ? "실험에서 실제로 나온 결과랑 결론이 맞는지 한 번 더 봐 줘." : "회고로 넘어가기 전까지는 고칠 수 있어. 사진은 저장한 뒤에 붙일 수 있어."}</p>
       <div className="flex gap-2">
         <Btn disabled={busy || !f.kind || !String(f.title ?? "").trim() || !String(f.description ?? "").trim()} onClick={async () => {
           setBusy(true);
-          try { const r = await api("result.add", { project_id: d.project.id, fields: f }); say("결과물을 올렸어!"); done(r.id); } catch (e) { say((e as Error).message); } finally { setBusy(false); }
-        }}>올리기</Btn>
+          try {
+            if (init) { await api("result.update", { id: init.id, fields: f }); say("결과물을 고쳤어!"); done(init.id); }
+            else { const r = await api("result.add", { project_id: d.project.id, fields: f }); say("결과물을 올렸어!"); done(r.id); }
+          } catch (e) { say((e as Error).message); } finally { setBusy(false); }
+        }}>{init ? "저장" : "올리기"}</Btn>
         <Btn kind="sub" onClick={close}>닫기</Btn>
       </div>
     </Panel>
