@@ -145,7 +145,7 @@ export function ReflectStage({ api, d, reload, say }: { api: Api; d: Any; reload
   const save = async () => { await api("reflection.save", { project_id: d.project.id, fields: f }); };
   const run = async (finish: boolean) => {
     setBusy(true);
-    try { await save(); if (finish) { await api("project.complete", { id: d.project.id }); say("끝까지 해냈어! 포트폴리오에 담겼어"); } else say("저장했어"); reload(); } catch (e) { say((e as Error).message); } finally { setBusy(false); }
+    try { await save(); if (finish) { await api("project.complete", { id: d.project.id }); say("끝까지 해냈어! 포트폴리오에 담겼어. 부모님이 확인하면 게임·애니 1시간 이용권이 나와 🎟️"); } else say("저장했어"); reload(); } catch (e) { say((e as Error).message); } finally { setBusy(false); }
   };
   const ready = REFLECT_QS.every(([k, , , req]) => !req || String(f[k] ?? "").trim()) && String(f.next_behavior ?? "").trim() && f.post_difficulty && f.self_completeness && f.criteria_met;
   return (
