@@ -262,9 +262,16 @@ export const child: Record<string, H> = {
     // 개념 카드는 문제를 제출한 뒤에만 보여 준다(먼저 풀고 → 카드 → 틀린 문제 다시)
     // 과학(KPSO 대비)도 첫날 개념 확인은 문제 먼저 → 제출 뒤 카드(12/8 지향 결정).
     // 둘째 날 서술형은 첫날 카드를 이미 봤으니 처음부터 보여 준다.
+    // 12/12~ 과학은 매일 '개념 확인'과 '서술형'이 따로 나온다: 서술형만 든 과제는 그 단원 개념 확인을 한 번이라도 낸 뒤 카드를 보여 준다
+    // (예전 둘째 날 서술형 과제도 같은 규칙: 첫날 개념 확인을 이미 냈으니 그대로 열림)
     const submittedOnce = attempts.some((t) => t.status !== "in_progress");
-    const sciDay2 = a.subject === "science" && questions.length > 0 && !questions.some((q: any) => q.data?.day === 1);
-    const concepts = (submittedOnce || sciDay2) && a.unit_id ? await conceptCards([a.unit_id]) : [];
+    const sciEssayOnly = a.subject === "science" && questions.length > 0 && questions.every((q: any) => q.data?.role === "essay");
+    let checkDone = false;
+    if (sciEssayOnly && !submittedOnce && a.unit_id) {
+      const others = must(await d().from("assignments").select("id").eq("unit_id", a.unit_id).neq("id", a.id)) as any[];
+      if (others.length) checkDone = (must(await d().from("attempts").select("id").in("assignment_id", others.map((o) => o.id)).eq("kind", "first").neq("status", "in_progress").limit(1)) as any[]).length > 0;
+    }
+    const concepts = (submittedOnce || checkDone) && a.unit_id ? await conceptCards([a.unit_id]) : [];
     // 과학 둘째 날: 첫날 '질문 먼저'에 쓴 내 생각을 다시 보여 준다
     let opener: any = null;
     if (a.subject === "science" && a.unit_id && !questions.some((q: any) => q.data?.role === "opener")) {
@@ -274,7 +281,7 @@ export const child: Record<string, H> = {
         if (oa.length && oa[0].answer) opener = { prompt: oq[0].prompt, answer: oa[0].answer };
       }
     }
-    return { assignment: { ...a, question_ids: undefined }, material, questions, contents, concepts, attempts, results, photos, opener };
+    return { assignment: { ...a, question_ids: undefined }, material, questions, contents, concepts, attempts, results, photos, opener, sci_essay_only: sciEssayOnly, check_done: checkDone || submittedOnce };
   },
 
   async "assignment.submit_online"(b) {

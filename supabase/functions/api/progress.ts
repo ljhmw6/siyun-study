@@ -139,13 +139,27 @@ async function buildSchedule(from: string, to: string) {
         rows.push({ date, kind: "study", subject: s.code, title: `${s.name} 공부`, detail: `${b.unit.title} · 문제 준비 중${b.unit.page_from ? ` (p.${b.unit.page_from}~${b.unit.page_to ?? ""})` : ""}`, minutes: st.minutes ?? null, unit_id: b.unit.id, seq: seq++, source: "rule" });
         continue;
       }
-      // 교재 문제라도 문제 그림이 있으면 화면에 보여 주는 과제(online)로 만든다
-      const paper = b.questions.every((q: any) => q.qtype === "paper" && !q.data?.image);
-      const dayLabel = b.day == null ? "" : b.day === 1 ? "첫날 · 개념 확인 · " : "둘째 날 · 서술형 · ";
-      const detail = paper ? pageSummary(b.questions) : `${dayLabel}${b.questions.filter((q: any) => q.data?.role !== "opener").length}문제`;
-      const a = must(await d().from("assignments").insert({ subject: s.code, unit_id: b.unit.id, title: `${s.name} · ${b.unit.title}`, mode: paper ? "paper" : "online", question_ids: b.questions.map((q: any) => q.id), material_id: b.questions[0].material_id ?? b.unit.material_id ?? null, pages: paper ? detail : null, due_date: date, auto: true }).select("id").single()) as any;
-      for (const q of b.questions) used[s.code].add(q.id);
-      rows.push({ date, kind: "study", subject: s.code, title: `${s.name} · ${b.unit.title}`, detail, minutes: st.minutes ?? null, unit_id: b.unit.id, assignment_id: a.id, seq: seq++, source: "rule" });
+      // 과학 KPSO(config.split_roles, 12/12~): 하루치를 '개념 확인'(+💭 질문 먼저)과 '서술형' 두 과제로 나눈다.
+      // 개념 확인은 문제 먼저 → 제출 뒤 카드, 서술형은 카드 보고(사진 묶음도 따로 낼 수 있게)
+      const parts: { qs: any[]; label: string; minutes: number | null }[] = [];
+      if (b.day != null && st.config?.split_roles) {
+        const mins = st.config?.minutes_by_role ?? {};
+        const dayName = b.day === 1 ? "첫날" : b.day === 2 ? "둘째 날" : `${b.day}일째`;
+        const checks = b.questions.filter((q: any) => q.data?.role !== "essay");
+        const essays = b.questions.filter((q: any) => q.data?.role === "essay");
+        if (checks.length) parts.push({ qs: checks, label: `${dayName} · 개념 확인 · `, minutes: mins.check ?? null });
+        if (essays.length) parts.push({ qs: essays, label: `${dayName} · 서술형 · `, minutes: mins.essay ?? null });
+      } else {
+        parts.push({ qs: b.questions, label: b.day == null ? "" : b.day === 1 ? "첫날 · 개념 확인 · " : "둘째 날 · 서술형 · ", minutes: st.minutes ?? null });
+      }
+      for (const part of parts) {
+        // 교재 문제라도 문제 그림이 있으면 화면에 보여 주는 과제(online)로 만든다
+        const paper = part.qs.every((q: any) => q.qtype === "paper" && !q.data?.image);
+        const detail = paper ? pageSummary(part.qs) : `${part.label}${part.qs.filter((q: any) => q.data?.role !== "opener").length}문제`;
+        const a = must(await d().from("assignments").insert({ subject: s.code, unit_id: b.unit.id, title: `${s.name} · ${b.unit.title}`, mode: paper ? "paper" : "online", question_ids: part.qs.map((q: any) => q.id), material_id: part.qs[0].material_id ?? b.unit.material_id ?? null, pages: paper ? detail : null, due_date: date, auto: true }).select("id").single()) as any;
+        for (const q of part.qs) used[s.code].add(q.id);
+        rows.push({ date, kind: "study", subject: s.code, title: `${s.name} · ${b.unit.title}`, detail, minutes: part.minutes ?? st.minutes ?? null, unit_id: b.unit.id, assignment_id: a.id, seq: seq++, source: "rule" });
+      }
     }
     for (const a of eng) {
       if (!a.days.includes(wd) || keep.some((k) => k.english_activity_id === a.id)) continue;
