@@ -63,7 +63,10 @@ export const child: Record<string, H> = {
     const picked = picks.find((p) => items0.some((i) => i.id === p.schedule_item_id && i.status !== "done"))?.schedule_item_id ?? null;
     const arith = must(await d().from("arith_sessions").select("id,level,total,correct,completed").eq("date", today).order("created_at", { ascending: false }).limit(1)) as any[];
     const reviewDue = must(await d().from("wrong_items").select("id").eq("status", "resolved").lte("next_review_date", today)) as any[];
-    const wrongOpen = must(await d().from("wrong_items").select("id,status").in("status", ["wrong_confirmed", "retry_waiting", "remedial_needed", "reviewing"])) as any[];
+    const wrongOpen0 = must(await d().from("wrong_items").select("id,status").in("status", ["wrong_confirmed", "retry_waiting", "remedial_needed", "reviewing"])) as any[];
+    const revIds = wrongOpen0.filter((w) => w.status === "reviewing").map((w) => w.id);
+    const revPend = revIds.length ? must(await d().from("attempts").select("wrong_item_id").in("wrong_item_id", revIds).eq("status", "submitted")) as any[] : [];
+    const wrongOpen = wrongOpen0.filter((w) => !revPend.some((p) => p.wrong_item_id === w.id));
     const mood = must(await d().from("mood_logs").select("moment,mood,energy").eq("date", today)) as any[];
     const weekStart = mondayOf(today);
     const weekly = must(await d().from("reflections").select("id").eq("period", "weekly").eq("period_start", weekStart).maybeSingle());
@@ -385,10 +388,13 @@ export const child: Record<string, H> = {
     const fids = items.map((w: any) => w.first_answer_id).filter(Boolean);
     const firsts = fids.length ? must(await d().from("attempt_answers").select("id,question_id,answer").in("id", fids)) as any[] : [];
     const cards = await conceptCards([...new Set(qs.map((q: any) => q.unit_id).filter(Boolean))] as string[]);
+    // 누적 복습은 내도 상태가 'reviewing' 그대로라서, 부모 채점을 기다리는 답이 있으면 따로 알려 준다(다시 내지 않게)
+    const pend = ids.length ? must(await d().from("attempts").select("wrong_item_id").in("wrong_item_id", ids).eq("status", "submitted")) as any[] : [];
     return items
       .filter((w) => w.status !== "resolved" || (w.next_review_date && w.next_review_date <= today))
       .map((w) => ({
         ...w,
+        review_pending: w.status === "reviewing" && pend.some((p) => p.wrong_item_id === w.id),
         reviewDue: w.status === "resolved" && w.next_review_date && w.next_review_date <= today,
         question: qs.find((q) => q.id === w.question_id) ?? null,
         retry_question: w.retry_question_id ? qs.find((q) => q.id === w.retry_question_id) ?? null : null,
@@ -444,6 +450,9 @@ export const child: Record<string, H> = {
     const today = seoulToday();
     const reviewDue = w.status === "resolved" && w.next_review_date && w.next_review_date <= today;
     if (!["wrong_confirmed", "retry_waiting", "remedial_needed", "reviewing"].includes(w.status) && !reviewDue) throw new HttpError(409, "지금은 다시 풀 수 없어");
+    // 이미 낸 답이 부모 채점을 기다리면 또 만들지 않는다(두 번 누르기·복습 화면에 남아 다시 내기 방지)
+    const waiting = must(await d().from("attempts").select("id").eq("wrong_item_id", w.id).eq("status", "submitted").limit(1)) as any[];
+    if (waiting.length) return { pending: true, duplicate: true };
     if (reviewDue) await setWrongStatus(w.id, "reviewing", "child", "누적 복습 시작");
     const kind = reviewDue || w.status === "reviewing" ? "review" : w.status === "remedial_needed" ? "remedial" : "retry";
     const qid = b.question_id && w.status === "remedial_needed" ? b.question_id : (w.retry_question_id ?? w.question_id);
