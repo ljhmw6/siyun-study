@@ -6,6 +6,7 @@ import { Btn, Card, Loading, inputCls } from "@/components/ui";
 import { QInput } from "@/components/qinput";
 import { useDraft } from "@/lib/draft";
 import { Rich } from "@/components/grammar/blocks";
+import { QTable } from "@/components/qtable";
 import { SocialSection } from "@/components/social/blocks";
 
 type Any = any;
@@ -144,6 +145,7 @@ function Quiz({ g, setG, api, say, onWriting, onBack, review }: Any) {
         <p className="mb-1 text-sm font-bold text-slate-400">{i + 1} / {quiz.length}{q.data?.level ? ` · ${LEVEL[q.data.level] ?? q.data.level}` : ""}</p>
         <p className="mb-3 whitespace-pre-wrap text-xl font-semibold leading-relaxed"><Rich text={q.prompt} /></p>
         {q.data?.text && <p className="mb-3 whitespace-pre-wrap rounded-xl bg-slate-50 p-3 text-xl">{q.data.text}</p>}
+        <QTable rows={q.data?.table} size="text-xl" />
         {!st.done && <QInput q={q} v={v} set={setV} locked={busy} />}
         {triedWrong && <div className="mt-3 rounded-2xl bg-amber-50 p-3 text-lg ring-1 ring-amber-200">🤔 아쉬워! 내 답: <b>{fmtAns(q, st.tries[st.tries.length - 1].answer)}</b>{st.concept && <><br />👉 <b>{st.concept}</b> 부분을 다시 떠올리고 한 번 더 해 봐.</>}<div className="mt-2"><Btn kind="soft" size="sm" onClick={onBack}>📘 설명 다시 보기</Btn></div></div>}
         {st.done && <Result q={q} st={st} />}
@@ -198,6 +200,7 @@ function Essay({ g, api, say, reload, confirm }: Any) {
             <p className="mb-1 text-sm font-bold text-amber-700">서술형 {idx + 1}</p>
             <p className="mb-2 whitespace-pre-wrap text-xl font-semibold leading-relaxed"><Rich text={q.prompt} /></p>
             {q.data?.text && <p className="mb-2 whitespace-pre-wrap rounded-xl bg-slate-50 p-3 text-lg leading-relaxed"><Rich text={q.data.text} /></p>}
+            <QTable rows={q.data?.table} />
             {q.data?.hint && <p className="mb-2 text-base text-slate-500">💡 {q.data.hint}</p>}
             <textarea disabled={submitted} rows={5} className={inputCls + " text-lg leading-relaxed"} value={v} onChange={(e) => setAns({ ...ans, [q.id]: e.target.value })} placeholder="내 생각은 … 왜냐하면 … 그래서 …" />
             {!submitted && <p className="mt-1 text-right text-sm text-slate-400">{v.trim().length}자{v.trim().length > 0 && v.trim().length < 40 ? " · 조금 더 자세히 써 볼까?" : ""}</p>}
