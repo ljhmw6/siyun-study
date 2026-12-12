@@ -909,7 +909,8 @@ function SuggestBox({ api, say, reload, list }: Any) {
 function Rewards({ api, say }: Any) {
   const [d, setD] = useState<Any>(null);
   const [x, setX] = useState<Any>(null);
-  const load = useCallback(async () => { setD(await api("rewards")); setX(await api("xp")); }, [api]);
+  const [cp, setCp] = useState<Any[]>([]);
+  const load = useCallback(async () => { setD(await api("rewards")); setX(await api("xp")); setCp(await api("coupon.list").catch(() => [])); }, [api]);
   useEffect(() => { load(); }, [load]);
   if (!d || !x) return <Loading />;
   const label = (c: string) => x.rules.find((r: Any) => r.code === c)?.label ?? c;
@@ -917,6 +918,7 @@ function Rewards({ api, say }: Any) {
     <>
       <div className="rounded-3xl bg-gradient-to-br from-amber-400 to-orange-500 p-6 text-center text-white shadow-lg shadow-amber-200"><p className="text-amber-50">쓸 수 있는 코인</p><p className="mt-1 text-6xl font-extrabold">🪙 {d.xp.balance}</p><p className="mt-2 text-amber-50">보상을 받으면 줄어. 아래 누적 코인은 안 줄어.</p></div>
       <Card className="mt-3"><GoalBar xp={d.xp} /></Card>
+      {cp.length > 0 && <Coupons list={cp} api={api} say={say} reload={load} />}
       <H>받을 수 있는 보상</H>
       <div className="grid lg:grid-cols-2 lg:gap-x-4">{d.rewards.map((r: Any) => <Card key={r.id} className="mb-3 flex items-center gap-4 p-4"><span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-50 text-2xl">🎁</span><div className="flex-1"><b className="text-lg">{r.name}</b><div className="mt-1 flex items-center gap-2"><div className="w-32"><Progress value={Math.min(d.xp.balance, r.cost)} max={r.cost} /></div><span className="text-sm text-slate-500">{r.cost} 코인</span></div></div><Btn disabled={d.xp.balance < r.cost} onClick={async () => { await api("reward.claim", { reward_id: r.id }); say("부모님께 알렸어"); load(); }}>받기</Btn></Card>)}</div>
       <H>보상 제안하기</H>
@@ -924,6 +926,34 @@ function Rewards({ api, say }: Any) {
       <H>받은 코인</H>
       <CoinLog x={x} label={label} />
       {d.claims.length > 0 && <><H>신청 기록</H><ClaimLog claims={d.claims} rewards={d.rewards} /></>}
+    </>
+  );
+}
+
+// 이용권: 코인과 상관없이 받는 상(시윤랩 프로젝트를 끝내고 부모님이 승인하면 나옴). 코인이 줄지 않는다
+function Coupons({ list, api, say, reload }: { list: Any[]; api: Any; say: (m: string) => void; reload: () => void }) {
+  const [more, setMore] = useState(false);
+  const live = list.filter((c) => c.status !== "used");
+  const used = list.filter((c) => c.status === "used");
+  const day = (iso: string) => { const k = new Date(new Date(iso).getTime() + 9 * 3600000).toISOString().slice(0, 10); return `${md(k)} (${wdOf(k)})`; };
+  return (
+    <>
+      <H>내 이용권 <span className="text-base font-medium text-slate-400">코인 안 줄어</span></H>
+      {live.length === 0 && <Card className="mb-3 p-4 text-slate-500">지금 쓸 수 있는 이용권은 없어. 시윤랩 프로젝트를 끝내면 또 받을 수 있어!</Card>}
+      <div className="grid lg:grid-cols-2 lg:gap-x-4">{live.map((c) => (
+        <Card key={c.id} className="mb-3 flex items-center gap-4 border-2 border-dashed border-violet-300 bg-violet-50/60 p-4">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-violet-100 text-2xl">🎟️</span>
+          <div className="min-w-0 flex-1">
+            <b className="text-lg">{c.name}</b>
+            {c.ref_title && <p className="text-sm text-violet-700">🧪 「{c.ref_title}」 끝낸 상 · {day(c.issued_at)}</p>}
+            {c.note && <p className="mt-1 text-sm text-slate-600">💬 {c.note}</p>}
+          </div>
+          {c.status === "issued"
+            ? <Btn onClick={async () => { try { await api("coupon.use", { id: c.id }); say("부모님께 쓴다고 알렸어"); reload(); } catch (e) { say((e as Error).message); } }}>쓸래</Btn>
+            : <span className="shrink-0 rounded-xl bg-amber-100 px-3 py-2 text-sm font-semibold text-amber-800">⏳ 부모님이 보는 중</span>}
+        </Card>))}</div>
+      {used.length > 0 && <div className="mb-2"><button onClick={() => setMore(!more)} className="text-sm font-semibold text-slate-500">{more ? "접기" : `다 쓴 이용권 ${used.length}개 보기`}</button>
+        {more && <ul className="mt-2 grid gap-1 text-sm text-slate-500">{used.map((c) => <li key={c.id}>✅ {c.name}{c.ref_title ? ` · 「${c.ref_title}」` : ""} · {day(c.used_at ?? c.issued_at)} 씀</li>)}</ul>}</div>}
     </>
   );
 }

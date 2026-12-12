@@ -11,7 +11,7 @@ type P = { api: (op: string, a?: Any) => Promise<Any>; say: (m: string) => void 
 export function Dashboard({ api, say, go }: P & { go: (t: string) => void }) {
   const [d, setD] = useState<Any>(null);
   // 실제 걸린 시간(멈춤·자동 멈춤·화면 떠난 시간 뺀 것)은 insight 함수에서 따로 받는다
-  const load = useCallback(() => Promise.all([api("dashboard"), api("insight.times", { from: undefined, to: undefined }).catch(() => null)]).then(([x, tm]) => setD({ ...x, times: Object.fromEntries((tm?.items ?? []).map((r: Any) => [r.id, r])) })).catch((e) => say(e.message)), [api, say]);
+  const load = useCallback(() => Promise.all([api("dashboard"), api("insight.times", { from: undefined, to: undefined }).catch(() => null), api("coupon.list").catch(() => null)]).then(([x, tm, cp]) => setD({ ...x, times: Object.fromEntries((tm?.items ?? []).map((r: Any) => [r.id, r])), coupon: cp })).catch((e) => say(e.message)), [api, say]);
   useEffect(() => { load(); }, [load]);
   // 보상 신청에 어떤 보상인지 이름을 붙이기 위한 목록(지난 보상 포함)
   const [rewards, setRewards] = useState<Any[]>([]);
@@ -27,7 +27,7 @@ export function Dashboard({ api, say, go }: P & { go: (t: string) => void }) {
         <Stat icon="✏️" label="채점 대기" value={d.gradingQueue} onClick={() => go("grade")} />
         <Stat icon="🔁" tone="rose" label="열린 오답" value={(d.wrongByStatus.wrong_confirmed ?? 0) + (d.wrongByStatus.retry_waiting ?? 0) + (d.wrongByStatus.retry_submitted ?? 0) + (d.wrongByStatus.remedial_needed ?? 0)} onClick={() => go("wrong")} />
         <Stat icon="✨" tone="sky" label="AI 요청 대기" value={d.aiRequests.length} onClick={() => go("ai")} />
-        <Stat icon="🎁" tone="amber" label="보상 신청" value={d.rewardClaims.length} />
+        <Stat icon="🎁" tone="amber" label="보상 신청" value={d.rewardClaims.length + (d.coupon?.coupons ?? []).filter((c: Any) => c.status === "requested").length + (d.coupon?.waiting?.length ?? 0)} />
       </div>
       <H>진도 조정 제안 <span className="text-base font-medium text-slate-400">승인해야 반영돼요</span></H>
       {!d.proposals.length && <Empty icon="👌">지금은 제안이 없어요.</Empty>}
@@ -35,6 +35,7 @@ export function Dashboard({ api, say, go }: P & { go: (t: string) => void }) {
       <div className="mt-3 flex flex-wrap gap-2"><Btn kind="sub" onClick={async () => { const r = await api("progress.evaluate"); say(`제안 ${r.created}개 만들었어요`); load(); }}>진도 점검하기</Btn><Btn kind="sub" onClick={async () => { const r = await api("schedule.generate", {}); say(`이번 주 일정 ${r.created}개를 만들었어요`); load(); }}>이번 주 일정 만들기</Btn></div>
       {d.coins?.goal?.target && <><H>누적 코인 <span className="text-base font-medium text-slate-400">{d.coins.goal.until.slice(5).replace("-", "/")}까지 {d.coins.goal.target.toLocaleString()}{d.coins.goal.label ? ` · ${d.coins.goal.label}` : ""}</span></H><Card className="mb-3"><p className="mb-2 text-2xl font-extrabold">🏆 {d.coins.earned.toLocaleString()} <span className="text-base font-medium text-slate-500">/ {d.coins.goal.target.toLocaleString()}</span></p><GoalPace earned={d.coins.earned} target={d.coins.goal.target} until={d.coins.goal.until} today={d.today} /></Card></>}
       {d.rewardSuggestions?.length > 0 && <><H>시윤이의 보상 제안 <span className="text-base font-medium text-slate-400">승인하면 보상 목록에 들어가요</span></H>{d.rewardSuggestions.map((g: Any) => <Suggestion key={g.id} g={g} api={api} say={say} reload={load} />)}</>}
+      {d.coupon && <CouponBox c={d.coupon} api={api} say={say} reload={load} />}
       {d.rewardClaims.length > 0 && <><H>보상 신청</H>{d.rewardClaims.map((c: Any) => <Card key={c.id} className="mb-2 flex flex-wrap items-center gap-2"><span className="min-w-0 flex-1"><b>🎁 {rewardName(c.reward_id)}</b><span className="ml-2 text-sm text-slate-500">{c.cost} 코인 · {fmtDate(c.created_at.slice(0, 10))}</span></span><Btn onClick={async () => { await api("reward.decide", { id: c.id, status: "approved" }); load(); }}>승인</Btn><Btn kind="sub" onClick={async () => { await api("reward.decide", { id: c.id, status: "rejected" }); load(); }}>보류</Btn></Card>)}</>}
       {d.flagged.length > 0 && <><H>시윤이가 이상하다고 표시한 문제 <span className="text-base font-medium text-slate-400">답장을 보내면 시윤이 오늘 화면에 보여요</span></H>{d.flagged.map((f: Any) => <FlagCard key={f.id} f={f} api={api} say={say} reload={load} />)}</>}
       <H>오늘 일정 진행</H>
@@ -191,6 +192,24 @@ export function DayCheck({ api, say }: P) {
           <div className="flex gap-2"><Btn onClick={async () => { await api("ef.save", { row: ef }); say("기록했어요"); setEf(null); load(); }}>저장</Btn><Btn kind="sub" onClick={() => setEf(null)}>닫기</Btn></div>
         </div></div>
       )}
+    </>
+  );
+}
+
+// 시윤랩 완료 보상 이용권: 부모가 최종 승인해야 발급, 아이가 쓰겠다고 하면 승인해야 사용 완료(코인과 무관)
+function CouponBox({ c, api, say, reload }: { c: Any; api: P["api"]; say: P["say"]; reload: () => void }) {
+  const [note, setNote] = useState<Record<string, string>>({});
+  const req = (c.coupons ?? []).filter((x: Any) => x.status === "requested");
+  if (!c.waiting?.length && !req.length) return null;
+  const run = async (f: () => Promise<Any>, m: string) => { try { await f(); say(m); reload(); } catch (e) { say((e as Error).message); } };
+  return (
+    <>
+      {c.waiting?.length > 0 && <><H>시윤랩 완료 보상 <span className="text-base font-medium text-slate-400">발급해야 시윤이에게 이용권이 생겨요 · 코인과 상관없어요</span></H>
+        {c.waiting.map((p: Any) => <Card key={p.id} className="mb-2 bg-violet-50 ring-violet-200">
+          <div className="flex flex-wrap items-center gap-2"><span className="min-w-0 flex-1"><b>🧪 「{p.title}」 완료</b>{p.completed_at && <span className="ml-2 text-sm text-slate-500">{fmtDate(String(p.completed_at).slice(0, 10))}</span>}<span className="block text-sm text-slate-600">🎟️ {c.name}</span></span></div>
+          <div className="mt-2 flex flex-wrap gap-2"><input className={`${inputCls} min-w-0 flex-1 py-2 text-base`} value={note[p.id] ?? ""} onChange={(e) => setNote({ ...note, [p.id]: e.target.value })} placeholder="시윤이에게 한마디 (선택)" /><Btn onClick={() => run(() => api("coupon.issue", { project_id: p.id, note: note[p.id] || null }), "이용권을 발급했어요")}>이용권 발급</Btn></div>
+        </Card>)}</>}
+      {req.length > 0 && <><H>이용권 사용 신청</H>{req.map((x: Any) => <Card key={x.id} className="mb-2 flex flex-wrap items-center gap-2"><span className="min-w-0 flex-1"><b>🎟️ {x.name}</b><span className="ml-2 text-sm text-slate-500">{x.ref_title ? `「${x.ref_title}」 · ` : ""}{fmtDate(String(x.requested_at).slice(0, 10))} 신청</span></span><Btn onClick={() => run(() => api("coupon.decide", { id: x.id, action: "approve" }), "사용 승인했어요")}>승인</Btn><Btn kind="sub" onClick={() => run(() => api("coupon.decide", { id: x.id, action: "later" }), "다음에 쓰도록 돌려놨어요")}>다음에</Btn></Card>)}</>}
     </>
   );
 }

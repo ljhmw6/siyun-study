@@ -8,6 +8,7 @@ import { Growth } from "@/components/lab/growth";
 import { PortfolioList, Story } from "@/components/lab/finish";
 import { ActivityItem, LogStats, ProjectSummary, ProjectCard, ProjectFilter, StageBoard, Timeline, toneOf, useProjectDetails, WeekStrip } from "@/components/lab/views";
 import { Btn, inputCls } from "@/components/ui";
+import { call } from "@/lib/api";
 import { CHECKS, DECISION_LABEL, IDEA_STATUS, INTERVENTIONS, labCall, LAB_NAME, NEEDS, PROPOSAL_FIELDS, STATUS_LABEL, STATUS_TONE } from "@/lib/lab";
 
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -31,9 +32,9 @@ export function LabAdmin({ parentKey, say }: { parentKey: string; say: (m: strin
           {MENU.map(([k, l]) => <button key={k} onClick={() => go(k)} className={`min-h-10 shrink-0 rounded-lg px-3 text-sm font-semibold ${menu === k ? "bg-teal-400 text-slate-900" : "text-slate-300 hover:bg-white/10"}`}>{l}</button>)}
         </nav>
       </div>
-      {open ? <ProjectDetail api={api} id={open} back={() => setOpen(null)} say={say} /> : (
+      {open ? <ProjectDetail api={api} id={open} back={() => setOpen(null)} say={say} parentKey={parentKey} /> : (
         <>
-          {menu === "overview" && <Overview api={api} go={go} open={setOpen} />}
+          {menu === "overview" && <><CouponWaiting parentKey={parentKey} open={setOpen} /><Overview api={api} go={go} open={setOpen} /></>}
           {menu === "approval" && <List api={api} statuses={["approval", "on_hold"]} open={setOpen} empty="승인 기다리는 제안서가 없어요." />}
           {menu === "active" && <List api={api} statuses={["proposal", "planning", "execution", "checkpoint", "finalization", "reflection"]} open={setOpen} empty="진행 중인 프로젝트가 없어요." />}
           {menu === "guide" && <LabGuide />}
@@ -110,7 +111,7 @@ function List({ api, statuses, open, empty }: { api: Api; statuses: string[]; op
   );
 }
 
-function ProjectDetail({ api, id, back, say }: { api: Api; id: string; back: () => void; say: (m: string | null) => void }) {
+function ProjectDetail({ api, id, back, say, parentKey }: { api: Api; id: string; back: () => void; say: (m: string | null) => void; parentKey: string }) {
   const [d, setD] = useState<Any>(null);
   const [ver, setVer] = useState(0);
   const [note, setNote] = useState("");
@@ -138,6 +139,7 @@ function ProjectDetail({ api, id, back, say }: { api: Api; id: string; back: () 
         {tabs.map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={`min-h-11 shrink-0 rounded-xl px-4 font-semibold ${t === k ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"}`}>{l}</button>)}
       </div>
       {p.status === "stopped" && <p className="mt-4 rounded-xl bg-zinc-100 px-4 py-3">중단 이유(아이): {p.stopped_reason}</p>}
+      {p.status === "done" && <CouponIssue parentKey={parentKey} projectId={p.id} say={say} />}
       {t === "story" && (d.results.length || d.reflection ? <Story d={d} parent /> : <p className="mt-4 rounded-xl bg-violet-50 px-4 py-3 text-violet-900">시윤이가 결과물을 정리하는 중이에요. 올라오면 여기서 볼 수 있어요.</p>)}
       {t === "proposal" && (
         <>
@@ -312,6 +314,39 @@ function ParentLog({ api, say, open }: { api: Api; say: (m: string | null) => vo
         <ProjectFilter acts={list} value={filter} onChange={setFilter} />
         <Timeline acts={shown} render={(a) => <ActivityItem a={a} showProject parent extra={<InterveneBox a={a} api={api} done={load} say={say} />} actions={<Btn size="sm" kind="sub" onClick={() => open(a.project_id)}>프로젝트 보기 →</Btn>} />} />
       </div>
+    </div>
+  );
+}
+
+// 완료 보상 이용권(코인과 무관): 부모가 최종 승인해야 발급된다. 아이는 공부방 보상 탭에서 보고 쓴다
+function useCoupons(parentKey: string) {
+  const [c, setC] = useState<Any>(null);
+  const load = useCallback(() => call<Any>(parentKey, "coupon.list").then(setC).catch(() => setC(null)), [parentKey]);
+  useEffect(() => { load(); }, [load]);
+  return [c, load] as const;
+}
+function CouponWaiting({ parentKey, open }: { parentKey: string; open: (id: string) => void }) {
+  const [c] = useCoupons(parentKey);
+  if (!c?.waiting?.length) return null;
+  return (
+    <div className="mb-4 rounded-2xl border border-violet-200 bg-violet-50 px-4 py-3">
+      <b className="text-violet-900">🎟️ 완료 보상 발급을 기다리는 프로젝트 {c.waiting.length}개</b>
+      <div className="mt-2 flex flex-wrap gap-2">{c.waiting.map((p: Any) => <button key={p.id} onClick={() => open(p.id)} className="rounded-lg bg-white px-3 py-1.5 text-sm font-semibold ring-1 ring-violet-200">{p.title} →</button>)}</div>
+    </div>
+  );
+}
+function CouponIssue({ parentKey, projectId, say }: { parentKey: string; projectId: string; say: (m: string | null) => void }) {
+  const [c, load] = useCoupons(parentKey);
+  const [note, setNote] = useState("");
+  if (!c) return null;
+  const mine = (c.coupons ?? []).find((x: Any) => x.source === "lab" && x.ref === projectId);
+  const ST: Record<string, string> = { issued: "발급함 · 시윤이가 아직 안 씀", requested: "시윤이가 쓰겠다고 신청함 · 루틴 '오늘' 탭에서 승인", used: "사용 완료" };
+  if (mine) return <p className="mt-4 rounded-xl bg-violet-50 px-4 py-3 text-violet-900">🎟️ {mine.name} · {ST[mine.status]}</p>;
+  return (
+    <div className="mt-4 rounded-2xl border border-violet-200 bg-violet-50 p-4 print:hidden">
+      <b className="text-violet-900">🎟️ 완료 보상: {c.name}</b>
+      <p className="text-sm text-slate-600">발급하면 시윤이 공부방 보상 탭에 이용권이 생겨요. 코인과 상관없어요.</p>
+      <div className="mt-2 flex flex-wrap gap-2"><input className={`${inputCls} min-w-0 flex-1 py-2 text-base`} value={note} onChange={(e) => setNote(e.target.value)} placeholder="시윤이에게 한마디 (선택)" /><Btn onClick={async () => { try { await call(parentKey, "coupon.issue", { project_id: projectId, note: note || null }); say("이용권을 발급했어요"); load(); } catch (e) { say((e as Error).message); } }}>이용권 발급</Btn></div>
     </div>
   );
 }
