@@ -96,8 +96,19 @@ const parentOps: Record<string, (b: any) => Promise<unknown>> = {
     if (!["approved", "draft", "rejected"].includes(status)) throw new HttpError(400, "상태가 올바르지 않아요");
     const l = must(await d().from("science_lessons").update({ review_status: status, updated_at: new Date().toISOString() }).eq("id", req(b.id, "id")).select("id,unit_id,day").single()) as any;
     if (status !== "approved") return { ok: true };
-    const drafts = (must(await d().from("questions").select("id,seq,data").eq("unit_id", l.unit_id).eq("review_status", "draft").eq("data->>added", "lesson8").order("seq")) as any[]).filter((q) => Number(q.data?.day) === l.day);
+    const drafts = (must(await d().from("questions").select("id,seq,data").eq("unit_id", l.unit_id).eq("review_status", "draft").in("data->>added", ["lesson8", "review"]).order("seq")) as any[]).filter((q) => Number(q.data?.day) === l.day);
     if (drafts.length) must(await d().from("questions").update({ review_status: "approved" }).in("id", drafts.map((q) => q.id)));
+    // 보충 회차(data.added='review', 12/12~): 아직 과제가 없으면 내일부터 이미 만든 일정 끝까지 다시 만들어 그 자리에 끼운다(뒤 단원은 하루씩 밀림)
+    if (drafts.some((q) => q.data?.added === "review")) {
+      const has = must(await d().from("assignments").select("id").eq("subject", "science").eq("unit_id", l.unit_id).limit(1)) as any[];
+      if (!has.length) {
+        const from = addDays(seoulToday(), 1);
+        const last = must(await d().from("schedule_items").select("date").eq("source", "rule").order("date", { ascending: false }).limit(1)) as any[];
+        const to = last[0]?.date > from ? last[0].date : addDays(from, 13);
+        await generateSchedule(from, to);
+        return { ok: true, questions_approved: drafts.length, regenerated: { from, to } };
+      }
+    }
     let updated = 0;
     const asg = must(await d().from("assignments").select("id,question_ids").eq("subject", "science").eq("unit_id", l.unit_id)) as any[];
     for (const a of asg) {
