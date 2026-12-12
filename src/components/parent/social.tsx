@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Btn, Card, H, inputCls, Loading, Pill, Progress, Segmented } from "../ui";
 import { Rich } from "../grammar/blocks";
 import { SocialSection } from "../social/blocks";
+import { QTable, RTYPE } from "@/components/qtable";
 
 type Any = any;
 type P = { api: (op: string, a?: Any) => Promise<Any>; say: (m: string) => void };
@@ -127,8 +128,9 @@ function LessonDetail({ l, api, say, onClose, reload }: Any) {
             <H>문제 · 정답 · 해설</H>
             {full.questions.map((q: Any, i: number) => (
               <Card key={q.id} className="mb-2 p-4 text-base">
-                <p className="font-semibold">{q.qtype === "essay" ? `서술형 ${q.seq - 100}.` : `${i + 1}. [${LEVEL[q.data?.level] ?? "-"}]`} <Rich text={q.prompt} /></p>
+                <p className="font-semibold">{q.qtype === "essay" ? `서술형 ${q.seq - 100}.` : `${i + 1}. [${LEVEL[q.data?.level] ?? "-"}${q.data?.rtype ? ` · ${RTYPE[q.data.rtype] ?? q.data.rtype}` : ""}]`} <Rich text={q.prompt} /></p>
                 {q.data?.text && <p className="whitespace-pre-wrap text-slate-600">{q.data.text}</p>}
+                <QTable rows={q.data?.table} size="text-sm" />
                 {(q.choices ?? []).length > 0 && <p className="text-slate-600">{q.choices.map((c: string, k: number) => `${k + 1}) ${c}`).join("   ")}</p>}
                 {q.data?.tiles && <p className="text-slate-600">조각: {q.data.tiles.join(" / ")}</p>}
                 <p className="mt-1 text-emerald-700">정답: {JSON.stringify(q.question_keys?.answer?.correct !== undefined ? (q.choices ?? [])[q.question_keys.answer.correct] : q.question_keys?.answer?.accept ?? q.question_keys?.answer)}</p>
