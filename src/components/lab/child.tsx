@@ -287,6 +287,20 @@ function ProjectView({ id, api, back, say }: { id: string; api: Api; back: () =>
       {last && last.decision !== "approved" && (p.status === "proposal" || p.status === "on_hold" || p.status === "rejected") && (
         <div className="mt-4 rounded-2xl bg-amber-50 p-4 text-amber-900 ring-1 ring-amber-200"><b>부모님 의견 ({DECISION_LABEL[last.decision]})</b><p className="mt-1 whitespace-pre-wrap">{last.comment}</p></div>
       )}
+      {(() => {
+        // 부모님이 되돌려 보낸 프로젝트: 다시 끝낼 때까지 이유를 위에 보여 준다
+        const h = d.history as Any[];
+        const i = h.map((x) => x.actor === "parent" && ["finalization", "reflection", "done"].includes(x.from_status) && ["execution", "finalization"].includes(x.to_status)).lastIndexOf(true);
+        if (i < 0 || h.slice(i + 1).some((x) => x.to_status === "done") || ["done", "stopped"].includes(p.status)) return null;
+        const sb = h[i];
+        return (
+          <div className="mt-4 rounded-2xl bg-rose-50 p-4 text-rose-900 ring-1 ring-rose-200 print:hidden">
+            <b>↩️ 부모님이 다시 해 보라고 돌려보냈어 ({sb.to_status === "execution" ? "실행 단계로" : "결과물 단계로"})</b>
+            <p className="mt-1 whitespace-pre-wrap">{sb.note}</p>
+            <p className="mt-2 text-sm text-rose-700">{sb.to_status === "execution" ? "실험을 다시 하고 활동 기록에 실제로 나온 결과를 적어 줘. 그다음 마무리 → 결과물 → 회고 순서로 다시 끝내면 돼." : "아래 결과물에서 ✏️ 고치기를 눌러 결과와 결론을 고친 다음, 회고도 다시 보고 끝내면 돼."}</p>
+          </div>
+        );
+      })()}
       {p.status === "proposal" && <ProposalEditor api={api} projectId={p.id} draft={d.proposals[0]} reload={load} say={say} />}
       {p.status === "approval" && <Panel className="mt-4"><p className="text-slate-700">부모님이 확인하고 있어. 그동안 다른 아이디어를 보관함에 넣어 둬도 좋아.</p></Panel>}
       {p.status === "planning" && <PlanStage key={d.plans.length} api={api} d={d} reload={load} say={say} />}
