@@ -486,8 +486,7 @@ function Assignment({ a: a0, api, say, reloadA, onMathDone }: Any) {
     if (!sciCardFirst || submitted || (a0.concepts ?? []).length) return;
     api("sched.cards", { assignment_id: as.id }).then(setSciCards).catch(() => setSciCards({ concepts: [], check_done: false }));
   }, [sciCardFirst, submitted, as.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const a = sciCards?.concepts?.length && !(a0.concepts ?? []).length ? { ...a0, concepts: sciCards.concepts } : a0;
-  const sciWaitCheck = sciCardFirst && !submitted && !(a.concepts ?? []).length && sciCards?.check_done === false;
+  const aCards = sciCards?.concepts?.length && !(a0.concepts ?? []).length ? { ...a0, concepts: sciCards.concepts } : a0;
   // 과학 학습 자료(12/14~): 개념 확인 칸은 학습을 먼저 읽고 문제로, 서술형 칸은 학습을 접어서 위에 둔다
   const [sl, setSl] = useState<Any>(undefined);
   const [readNow, setReadNow] = useState(false);
@@ -496,6 +495,9 @@ function Assignment({ a: a0, api, say, reloadA, onMathDone }: Any) {
     api("sched.lesson", { assignment_id: as.id }).then(setSl).catch(() => setSl({ lesson: null }));
   }, [sci, as.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const lesson = sl?.lesson ?? null;
+  // 학습 자료가 있는 날은 학습으로 개념을 먼저 익히므로 개념 카드를 쓰지 않는다(12/12 지향, 사회 60회차와 같게)
+  const a = lesson ? { ...aCards, concepts: [] } : aCards;
+  const sciWaitCheck = !lesson && sciCardFirst && !submitted && !(a.concepts ?? []).length && sciCards?.check_done === false;
   const pendingPhotos = submitted && !results.length;
   if (sci && sl === undefined) return <Card className="text-center text-slate-500">불러오는 중…</Card>;
   if (lesson && sl.role === "check" && !submitted && !sl.read && !readNow) {
@@ -799,6 +801,13 @@ function WrongCard({ w, api, say, reload }: Any) {
   const [photos, setPhotos] = useState<string[]>([]);
   const { busy, run } = useAsync();
   const photoQ = q?.qtype === "paper" || (q?.subject ?? w.subject) === "math" || q?.data?.answer_mode === "photo";
+  // 과학 오답: 개념 카드 대신 그 단원·날의 학습 자료(있으면)를 다시 보게 한다
+  const sciW = w.subject === "science" && !!w.question?.id;
+  const [wl, setWl] = useState<Any>(sciW ? undefined : null);
+  useEffect(() => {
+    if (!sciW) return;
+    api("sched.lesson", { question_id: w.question.id }).then(setWl).catch(() => setWl(null));
+  }, [sciW, w.question?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   async function retry(extra: Any = {}) {
     const r: Any = await run<Any>(() => api("wrong.retry", { wrong_id: w.id, answer: ans, photos: photos.length ? photos : undefined, ...extra }));
     if (!r) return;
@@ -820,7 +829,8 @@ function WrongCard({ w, api, say, reload }: Any) {
         <div className="flex flex-wrap gap-2">{CAUSE_PICK.map((k) => [k, CHILD_CAUSE[k]]).map(([k, l]) => <button key={k} onClick={() => setCause(k)} className={`min-h-11 rounded-full px-3 ${cause === k ? "bg-indigo-600 text-white" : "bg-slate-100"}`}>{l}</button>)}</div>
         {cause && cause !== w.my_cause?.cause && <div className="mt-2 flex gap-2"><input className={inputCls} placeholder="한마디 (안 써도 돼)" value={memo} onChange={(e) => setMemo(e.target.value)} /><Btn kind="sub" onClick={async () => { const r = await api("wrong.cause", { wrong_id: w.id, cause, memo: memo || null }); say(coinText(r?.coins) ?? "기록했어"); reload(); }}>저장</Btn></div>}
       </div>
-      {(w.concepts ?? []).length > 0 && <details className="mt-3"><summary className="cursor-pointer text-lg font-semibold text-indigo-700">📘 개념 카드 다시 보기</summary><div className="mt-2"><ConceptCards cards={w.concepts} /></div></details>}
+      {wl?.lesson ? <div className="mt-3"><SciLessonFold l={wl.lesson} /></div>
+        : wl !== undefined && !wl?.lesson && (w.concepts ?? []).length > 0 && <details className="mt-3"><summary className="cursor-pointer text-lg font-semibold text-indigo-700">📘 개념 카드 다시 보기</summary><div className="mt-2"><ConceptCards cards={w.concepts} /></div></details>}
       <div className="mt-3">{!sol ? <Btn kind="sub" onClick={async () => setSol(await api("wrong.solution", { wrong_id: w.id }))}>📖 어디를 찾아볼까?</Btn> : <>
         <LookUp g={sol.lookup} />
         {sol.explain ? <div className="mt-2 rounded-xl bg-emerald-50 p-3 ring-1 ring-emerald-200"><p className="font-bold text-emerald-800">💡 다시 풀어도 어려웠으니 풀이를 같이 보자</p>{sol.explain.answer && <p className="mt-1 text-lg">정답: <b>{sol.explain.answer}</b></p>}{sol.explain.explanation && <p className="mt-1 whitespace-pre-wrap">{sol.explain.explanation}</p>}<p className="mt-2 text-slate-600">읽고 나서 어디서 달라졌는지 찾아보고, 노트에 다시 풀어 봐.</p></div>

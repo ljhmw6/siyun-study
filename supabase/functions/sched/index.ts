@@ -135,6 +135,13 @@ const childOps: Record<string, (b: any) => Promise<unknown>> = {
   },
   // 과학 학습 자료: 이 과제의 단원·날에 맞는 승인된 학습(없으면 null)과 읽었는지
   async "sched.lesson"(b) {
+    // 오답 화면: 문제 하나로 그 단원·날의 학습을 찾는다
+    if (b.question_id) {
+      const q = must(await d().from("questions").select("unit_id,subject,data").eq("id", b.question_id).single()) as any;
+      if (q.subject !== "science" || !q.unit_id || q.data?.day == null) return { lesson: null };
+      const lq = must(await d().from("science_lessons").select("id,day,title,minutes,source_ref,sections,summary").eq("unit_id", q.unit_id).eq("day", Number(q.data.day)).eq("review_status", "approved").limit(1)) as any[];
+      return { lesson: lq[0] ?? null, role: "wrong", day: Number(q.data.day), read: true };
+    }
     const slot = await sciSlot(req(b.assignment_id, "assignment_id"));
     if (!slot) return { lesson: null };
     const ls = must(await d().from("science_lessons").select("id,day,title,minutes,source_ref,sections,summary").eq("unit_id", slot.a.unit_id).eq("day", slot.day).eq("review_status", "approved").limit(1)) as any[];
