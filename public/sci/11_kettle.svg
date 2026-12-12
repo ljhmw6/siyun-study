@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="sans-serif" viewBox="0 0 520 220" style="background:#f8fafc;border-radius:14px">
+ <rect x="20" y="120" width="130" height="80" rx="20" fill="#cbd5e1"/><path d="M145 140 L215 112" stroke="#94a3b8" stroke-width="16" stroke-linecap="round"/>
+ <rect x="226" y="98" width="40" height="22" fill="none" stroke="#38bdf8" stroke-dasharray="4 4"/><text x="214" y="146" font-size="14" fill="#0369a1">투명 = 수증기</text>
+ <g fill="#fff" stroke="#94a3b8"><circle cx="300" cy="100" r="14"/><circle cx="326" cy="86" r="17"/><circle cx="354" cy="96" r="15"/><circle cx="336" cy="112" r="13"/></g>
+ <text x="380" y="92" font-size="14" fill="#334155">하얀 김</text><text x="380" y="112" font-size="13" fill="#64748b">= 작은 물방울</text><text x="380" y="130" font-size="13" fill="#64748b">(식어서 액화)</text>
+ <text x="50" y="165" font-size="15" fill="#334155">주전자</text></svg>

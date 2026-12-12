@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="sans-serif" viewBox="0 0 460 230" style="background:#f8fafc;border-radius:14px">
+ <line x1="50" y1="200" x2="440" y2="200" stroke="#334155"/><line x1="50" y1="20" x2="50" y2="200" stroke="#334155"/>
+ <text x="20" y="54" font-size="13">100</text><line x1="50" y1="50" x2="440" y2="50" stroke="#cbd5e1" stroke-dasharray="4 4"/>
+ <polyline points="55,170 140,50 300,50" fill="none" stroke="#f59e0b" stroke-width="5"/><polyline points="55,170 290,50 430,50" fill="none" stroke="#6366f1" stroke-width="5"/>
+ <text x="95" y="40" font-size="13" fill="#b45309">물 적게</text><text x="300" y="40" font-size="13" fill="#4338ca">물 많이</text><text x="360" y="222" font-size="13">시간 →</text></svg>
