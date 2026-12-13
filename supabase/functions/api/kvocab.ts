@@ -1,7 +1,12 @@
 // 국어×영어 어휘 학습(주 2회 화·금, 회당 8단어 = 어휘집 파트 1개)
-// 흐름: 워밍업 복습(복습할 단어가 있을 때) → 카드 1~4 → 미니 체크(뜻 고르기) → 카드 5~8 → 미니 체크(짝 맞추기) → 마무리 퀴즈 8문제
-// 문제는 회차를 열 때 만들어 vocab_sessions에 저장한다. 아이에게는 답하기 전까지 정답을 보내지 않는다.
-// 단어 상태(vocab_word_progress)는 워밍업과 마무리 퀴즈 결과로만 바뀐다(미니 체크는 연습).
+// 12/13 지향 승인 새 방식(12/15 첫 회차부터): 단어 하나를 5가지 각도로
+// 흐름: 워밍업 복습 → 카드 1~4(뜻·원래 예문 → 비슷한 말·반대말·같이 쓰는 말 → 영어) → 미니 체크(뜻)
+//       → 카드 5~8 → 짝 맞추기(비슷한 말) → 핵심 단어 파고들기(핵심 3단어 × C·F·E, 틀리면 카드 보고 한 번 더)
+//       → 마무리 퀴즈 8(A3: 영어2+뜻1 · B2 · D1 · E1 · F1) → 문장 만들기 2(부모 채점 + AI 의견, 영작과 같은 길)
+// 콘텐츠: vocab_words.extra (content/kvocab/deep_*.py). extra가 없는 파트는 예전 방식(카드·뜻·영어 퀴즈)으로 나간다.
+// 문제는 회차를 열 때 만들어 vocab_sessions에 저장한다. 아이에게는 답하기 전까지 정답·원인·풀이를 보내지 않는다.
+// 단어 상태(vocab_word_progress)는 워밍업과 마무리 퀴즈 결과로만 바뀐다(미니 체크·파고들기는 연습).
+// 문제마다 rtype(A~F, 사회·과학과 같은 사고 유형)과 틀린 보기별 원인(why)을 담아 부모 '사고 유형별' 통계에 쌓는다.
 import { db, HttpError, must, req, seoulToday } from "./shared.ts";
 import { awardXp, coinNote, kstDate } from "./domain.ts";
 
@@ -9,11 +14,11 @@ type H = (b: any) => Promise<unknown>;
 const d = () => db();
 const now = () => new Date().toISOString();
 const USER = "siyun";
-const STAGES = ["warmup", "check1", "check2", "final"] as const;
+const STAGES = ["warmup", "check1", "check2", "deep", "final"] as const;
 type Stage = typeof STAGES[number];
-const STEPS = ["warmup", "cards1", "check1", "cards2", "check2", "final", "done"];
-const W_COLS = "id,part_number,seq,korean_word,english_word,meaning_ko,example_sentence,example_blank,active";
-const WARMUP_MAX = 8; // 3분 안팎
+const STEPS = ["warmup", "cards1", "check1", "cards2", "check2", "deep", "final", "write", "done"];
+const W_COLS = "id,part_number,seq,korean_word,english_word,meaning_ko,example_sentence,example_blank,active,extra";
+const WARMUP_MAX = 6; // 3분 안팎
 // 연속으로 맞힌 횟수 → 다음 복습까지 날짜(주 2회라 3·7·14일). 3번 연속이면 '익힘'(한 달 뒤 한 번 더)
 const INTERVAL_DAYS = [0, 3, 7, 14];
 const MASTER_STREAK = 3;
@@ -26,6 +31,13 @@ function shuffle<T>(a: T[]): T[] {
 }
 const uid = () => crypto.randomUUID().slice(0, 8);
 const plusDays = (n: number) => new Date(Date.now() + n * 86400_000).toISOString();
+const answered = (q: any) => q.picked !== undefined && q.picked !== null;
+
+// 아이 화면에 보낼 단어: 문제(deep·final)는 빼고 카드에 쓸 것만
+function cardWord(w: any) {
+  const x = w.extra ?? {};
+  return { ...w, extra: x.dict || x.syn ? { dict: x.dict ?? null, colloc: x.colloc ?? [], syn: x.syn ?? [], ant: x.ant ?? [], pair: x.pair ?? [], core: !!x.core } : null };
+}
 
 // 보기 3개를 다른 단어에서 고른다(같은 글자·빈 값 제외)
 function choices(right: string, pool: string[]): { options: string[]; answer: number } {
@@ -39,17 +51,37 @@ function blanked(w: any): string | null {
   return w.example_sentence.split(w.example_blank).join("( 　　 )");
 }
 
-// 한 단어로 4지선다 한 문제. type: ko_en(국어→영어) | en_ko(영어→국어 뜻) | blank(예문 빈칸) | meaning(국어→뜻)
+// 한 단어로 4지선다 한 문제(A 기본 개념). type: ko_en(국어→영어) | en_ko(영어→국어 뜻) | blank(예문 빈칸) | meaning(국어→뜻)
 function makeQ(w: any, type: string, pool: any[]): any {
   const others = pool.filter((p) => p.id !== w.id && p.korean_word !== w.korean_word);
-  if (type === "ko_en" && w.english_word) return { id: uid(), word_id: w.id, type, prompt: w.korean_word, ask: "알맞은 영어 단어는?", ...choices(w.english_word, others.map((o) => o.english_word)) };
-  if (type === "en_ko" && w.english_word) return { id: uid(), word_id: w.id, type, prompt: w.english_word, ask: "이 영어 단어의 우리말 뜻은?", ...choices(w.meaning_ko, others.map((o) => o.meaning_ko)) };
-  if (type === "blank" && blanked(w)) return { id: uid(), word_id: w.id, type, prompt: blanked(w), ask: "빈칸에 들어갈 낱말은?", ...choices(w.example_blank === w.korean_word ? w.korean_word : w.example_blank, others.map((o) => o.korean_word)) };
-  return { id: uid(), word_id: w.id, type: "meaning", prompt: w.korean_word, ask: "이 낱말의 뜻은?", ...choices(w.meaning_ko, others.map((o) => o.meaning_ko)) };
+  const base = { id: uid(), word_id: w.id, rtype: "A" };
+  if (type === "ko_en" && w.english_word) return { ...base, type, prompt: w.korean_word, ask: "알맞은 영어 단어는?", ...choices(w.english_word, others.map((o) => o.english_word)) };
+  if (type === "en_ko" && w.english_word) return { ...base, type, prompt: w.english_word, ask: "이 영어 단어의 우리말 뜻은?", ...choices(w.meaning_ko, others.map((o) => o.meaning_ko)) };
+  if (type === "blank" && blanked(w)) return { ...base, type, prompt: blanked(w), ask: "빈칸에 들어갈 낱말은?", ...choices(w.example_blank === w.korean_word ? w.korean_word : w.example_blank, others.map((o) => o.korean_word)) };
+  return { ...base, type: "meaning", prompt: w.korean_word, ask: "이 낱말의 뜻은?", ...choices(w.meaning_ko, others.map((o) => o.meaning_ko)) };
 }
 
-// 마무리 퀴즈: 세 가지 유형을 고르게 섞는다(영어 칸이 없거나 빈칸을 못 만드는 단어는 다른 유형으로)
+// 미리 만든 문항(콘텐츠: options[0]이 정답) → 보기를 섞고 정답·원인 자리를 맞춘다
+function itemQ(w: any, it: any, type: "deep" | "item"): any {
+  const order = shuffle(it.options.map((_: string, i: number) => i));
+  return {
+    id: uid(), word_id: w.id, type, rtype: it.rtype, ask: it.ask, text: it.text ?? null, prompt: w.korean_word,
+    options: order.map((i: number) => it.options[i]), answer: order.indexOf(0), why: order.map((i: number) => it.why[i] ?? null), explain: it.explain ?? null,
+  };
+}
+
+// 마무리 퀴즈: 콘텐츠가 있으면 단어마다 정해 둔 문항(B·D·E·F), 나머지 단어는 A(영어 2 + 뜻 1).
+// 콘텐츠가 없는 파트는 예전처럼 영어 3·영어→뜻 3·빈칸 2
 function finalQuiz(words: any[], pool: any[]) {
+  if (words.some((w) => w.extra?.final)) {
+    let a = 0;
+    const qs = words.map((w) => {
+      if (w.extra?.final) return itemQ(w, w.extra.final, "item");
+      const t = ["ko_en", "en_ko", "meaning"][a++ % 3];
+      return makeQ(w, w.english_word ? t : "meaning", pool);
+    });
+    return shuffle(qs);
+  }
   const types = shuffle(["ko_en", "ko_en", "ko_en", "en_ko", "en_ko", "en_ko", "blank", "blank"]);
   const qs = words.map((w, i) => {
     let t = types[i % types.length];
@@ -60,10 +92,11 @@ function finalQuiz(words: any[], pool: any[]) {
   return shuffle(qs);
 }
 
-// 짝 맞추기: 왼쪽 국어 단어, 오른쪽 영어 단어(영어가 없으면 뜻)
+// 짝 맞추기: 왼쪽 국어 단어, 오른쪽 비슷한 말(콘텐츠가 있을 때, B 정보 연결) 또는 영어 단어(없으면 뜻)
 function matchQ(words: any[]) {
-  const rights = shuffle(words.map((w) => ({ word_id: w.id, text: w.english_word || w.meaning_ko })));
-  return [{ id: uid(), type: "match", ask: "국어 단어와 영어 단어를 짝지어 봐", left: words.map((w) => ({ word_id: w.id, text: w.korean_word })), right: rights.map((r) => r.text), answer: words.map((w) => rights.findIndex((r) => r.word_id === w.id)) }];
+  const bySyn = words.every((w) => w.extra?.syn?.[0]?.w);
+  const rights = shuffle(words.map((w) => ({ word_id: w.id, text: bySyn ? w.extra.syn[0].w : (w.english_word || w.meaning_ko) })));
+  return [{ id: uid(), type: "match", rtype: bySyn ? "B" : "A", by: bySyn ? "syn" : "en", ask: bySyn ? "단어와 뜻이 비슷한 말을 짝지어 봐" : "국어 단어와 영어 단어를 짝지어 봐", left: words.map((w) => ({ word_id: w.id, text: w.korean_word })), right: rights.map((r) => r.text), answer: words.map((w) => rights.findIndex((r) => r.word_id === w.id)) }];
 }
 
 async function partWords(part: number) {
@@ -103,21 +136,36 @@ async function applyResult(w: any, correct: boolean) {
   must(await d().from("vocab_word_progress").upsert(next, { onConflict: "user_id,word_id" }));
 }
 
-// 아이에게 보낼 모양: 답하지 않은 문제는 정답을 뺀다
+// 아이에게 보낼 모양: 답이 끝나지 않은 문제는 정답·원인·풀이를 뺀다
 function publicQs(qs: any[]) {
-  return qs.map((q) => (q.picked === undefined || q.picked === null ? { ...q, answer: undefined } : q));
+  return qs.map((q) => (answered(q) ? q : { ...q, answer: undefined, why: undefined, explain: undefined }));
+}
+
+async function sentenceQs(ids: string[]) {
+  if (!ids?.length) return [];
+  const qs = must(await d().from("questions").select("id,prompt,data").in("id", ids)) as any[];
+  return ids.map((id) => qs.find((q) => q.id === id)).filter(Boolean).map((q) => ({ id: q.id, prompt: q.prompt, word: q.data?.word ?? null, word_id: null }));
+}
+
+// 문장 만들기 낸 답·채점·선생님(부모) 한마디
+async function sentenceResults(attemptId: string | null) {
+  if (!attemptId) return [];
+  const rows = must(await d().from("attempt_answers").select("id,question_id,answer,final_correct,needs_review,needs_more").eq("attempt_id", attemptId)) as any[];
+  const fb = rows.length ? must(await d().from("feedbacks").select("attempt_answer_id,body").in("attempt_answer_id", rows.map((r) => r.id))) as any[] : [];
+  return rows.map((r) => ({ question_id: r.question_id, answer: r.answer, correct: r.final_correct, pending: r.final_correct === null, more: !!r.needs_more, feedback: fb.filter((f) => f.attempt_answer_id === r.id).map((f) => f.body) }));
 }
 
 async function view(s: any) {
   const words = s.word_ids.length ? must(await d().from("vocab_words").select(W_COLS).in("id", s.word_ids)) as any[] : [];
-  const ordered = s.word_ids.map((id: string) => words.find((w) => w.id === id)).filter(Boolean);
+  const ordered = s.word_ids.map((id: string) => words.find((w) => w.id === id)).filter(Boolean).map(cardWord);
   // 워밍업 문제의 단어 카드(답한 뒤 보여 줄 것)
   const wIds = [...new Set((s.warmup as any[]).map((q) => q.word_id))];
-  const wWords = wIds.length ? must(await d().from("vocab_words").select(W_COLS).in("id", wIds)) as any[] : [];
+  const wWords = wIds.length ? (must(await d().from("vocab_words").select(W_COLS).in("id", wIds)) as any[]).map(cardWord) : [];
   return {
-    session: { id: s.id, part_number: s.part_number, step: s.step, status: s.status, final_correct: s.final_correct, final_total: s.final_total, warmup_correct: s.warmup_correct, warmup_total: s.warmup_total },
+    session: { id: s.id, part_number: s.part_number, step: s.step, status: s.status, final_correct: s.final_correct, final_total: s.final_total, warmup_correct: s.warmup_correct, warmup_total: s.warmup_total, deep_correct: s.deep_correct, deep_total: s.deep_total },
     words: ordered, warmup_words: wWords,
-    warmup: publicQs(s.warmup), check1: publicQs(s.check1), check2: publicQs(s.check2), final: publicQs(s.final),
+    warmup: publicQs(s.warmup), check1: publicQs(s.check1), check2: publicQs(s.check2), deep: publicQs(s.deep ?? []), final: publicQs(s.final),
+    write: await sentenceQs(s.sentence_qids ?? []), write_results: await sentenceResults(s.attempt_id ?? null),
   };
 }
 
@@ -144,14 +192,18 @@ async function createSession(part: number, itemId: string | null) {
   const pool = await poolNear(part);
   const due = await dueWords(part);
   const duePool = [...pool, ...due];
-  const warmup = due.map((w, i) => makeQ(w, ["meaning", "ko_en", "blank", "en_ko"][i % 4], duePool));
+  // 워밍업: 정해 둔 문항이 있는 단어는 번갈아 그 문항(비슷한 말·문맥·상황)으로, 나머지는 뜻·영어·빈칸
+  const warmup = due.map((w, i) => (w.extra?.final && i % 2 === 1 ? itemQ(w, w.extra.final, "item") : makeQ(w, ["meaning", "ko_en", "blank", "en_ko"][i % 4], duePool)));
   const g1 = words.slice(0, 4), g2 = words.slice(4, 8);
   const check1 = g1.map((w) => makeQ(w, "meaning", pool));
   const check2 = g2.length >= 2 ? matchQ(g2) : g2.map((w) => makeQ(w, "meaning", pool));
+  const core = words.filter((w) => w.extra?.core && Array.isArray(w.extra?.deep));
+  const deep = core.flatMap((w) => w.extra.deep.map((it: any) => ({ ...itemQ(w, it, "deep"), tries: [] })));
   const final = finalQuiz(words, pool);
+  const sentenceIds = words.map((w) => w.extra?.sentence_qid).filter(Boolean);
   // 새로 보는 단어를 'new'로 등록(이미 있으면 그대로)
   for (const w of words) await d().from("vocab_word_progress").insert({ user_id: USER, word_id: w.id, part_number: w.part_number }).then(() => {}, () => {});
-  const ins = await d().from("vocab_sessions").insert({ user_id: USER, part_number: part, schedule_item_id: itemId, word_ids: words.map((w) => w.id), step: warmup.length ? "warmup" : "cards1", warmup, check1, check2, final, warmup_total: warmup.length || null }).select("*").single();
+  const ins = await d().from("vocab_sessions").insert({ user_id: USER, part_number: part, schedule_item_id: itemId, word_ids: words.map((w) => w.id), step: warmup.length ? "warmup" : "cards1", warmup, check1, check2, deep, final, sentence_qids: sentenceIds, warmup_total: warmup.length || null, deep_total: deep.length || null }).select("*").single();
   if (ins.error) {
     // 거의 동시에 두 번 열린 경우(연타·새로고침): 열린 회차는 하나뿐(vocab_sessions_one_open) → 먼저 만든 것을 쓴다
     const open = must(await d().from("vocab_sessions").select("*").eq("user_id", USER).eq("status", "learning").limit(1)) as any[];
@@ -161,16 +213,26 @@ async function createSession(part: number, itemId: string | null) {
   return ins.data as any;
 }
 
-async function finish(s: any) {
-  const correct = (s.final as any[]).filter((q) => q.correct).length;
-  must(await d().from("vocab_sessions").update({ status: "done", step: "done", final_correct: correct, final_total: s.final.length, completed_at: now(), updated_at: now() }).eq("id", s.id));
-  // 같은 파트를 붙였다가 끝내지 못한 다른 칸은 '이어서 함'으로 정리
+// 같은 파트를 붙였다가 끝내지 못한 다른 칸은 '이어서 함'으로 정리
+async function closeOtherItems(s: any) {
   const olds = must(await d().from("schedule_items").select("id").eq("subject", "kvocab").eq("title", `국어 어휘 · 파트 ${s.part_number}`).in("status", ["planned", "in_progress"]).neq("id", s.schedule_item_id ?? "00000000-0000-0000-0000-000000000000")) as any[];
   for (const o of olds) must(await d().from("schedule_items").update({ status: "skipped", detail: "다른 날 이어서 끝냄" }).eq("id", o.id));
+}
+
+// 마무리 퀴즈를 다 풀면: 문장 만들기가 있으면 그 단계로, 없으면(예전 방식 파트) 회차 끝
+async function finishFinal(s: any) {
+  const correct = (s.final as any[]).filter((q) => q.correct).length;
+  const hasWrite = (s.sentence_qids ?? []).length > 0;
+  must(await d().from("vocab_sessions").update(hasWrite
+    ? { step: "write", final_correct: correct, final_total: s.final.length, updated_at: now() }
+    : { status: "done", step: "done", final_correct: correct, final_total: s.final.length, completed_at: now(), updated_at: now() }).eq("id", s.id));
   const got: [string, number][] = [];
   if (correct) got.push(["correct_first", await awardXp("correct_first", `kvocab:${s.id}`, seoulToday(), correct * 2)]);
-  got.push(["assignment_submit", await awardXp("assignment_submit", `kvocab:${s.id}`)]);
-  return await coinNote(got);
+  if (!hasWrite) {
+    await closeOtherItems(s);
+    got.push(["assignment_submit", await awardXp("assignment_submit", `kvocab:${s.id}`)]);
+  }
+  return { coins: await coinNote(got), write: hasWrite };
 }
 
 export const kvocabChild: Record<string, H> = {
@@ -181,7 +243,7 @@ export const kvocabChild: Record<string, H> = {
     const mine = must(await d().from("vocab_sessions").select("*").eq("schedule_item_id", it.id).order("started_at", { ascending: false }).limit(1)) as any[];
     if (mine.length) return await view(mine[0]);
     const open = must(await d().from("vocab_sessions").select("*").eq("user_id", USER).eq("status", "learning").order("started_at").limit(1)) as any[];
-    const label = (p: number) => ({ title: `국어 어휘 · 파트 ${p}`, detail: "워밍업 복습 · 8단어 카드 · 마무리 퀴즈" });
+    const label = (p: number) => ({ title: `국어 어휘 · 파트 ${p}`, detail: "워밍업 · 8단어 카드 · 핵심 단어 파고들기 · 마무리 퀴즈 · 문장 만들기" });
     if (open.length) {
       must(await d().from("vocab_sessions").update({ schedule_item_id: it.id, updated_at: now() }).eq("id", open[0].id));
       must(await d().from("schedule_items").update(label(open[0].part_number)).eq("id", it.id));
@@ -203,30 +265,42 @@ export const kvocabChild: Record<string, H> = {
     const s = await loadSession(b.session_id);
     const step = String(req(b.step, "step"));
     if (!STEPS.includes(step) || step === "done") throw new HttpError(400, "단계가 이상해");
-    const need: Record<string, Stage | null> = { warmup: null, cards1: "warmup", check1: null, cards2: "check1", check2: null, final: "check2" };
+    const deepN = (s.deep ?? []).length;
+    const need: Record<string, Stage | null> = { warmup: null, cards1: "warmup", check1: null, cards2: "check1", check2: null, deep: "check2", final: deepN ? "deep" : "check2", write: "final" };
     const st = need[step];
-    if (st && (s[st] as any[]).some((q) => q.picked === undefined || q.picked === null)) throw new HttpError(400, "앞 문제를 먼저 다 풀자");
-    if (s.status !== "done") must(await d().from("vocab_sessions").update({ step, updated_at: now() }).eq("id", s.id));
+    if (st && ((s[st] ?? []) as any[]).some((q) => !answered(q))) throw new HttpError(400, "앞 문제를 먼저 다 풀자");
+    if (step === "deep" && !deepN) throw new HttpError(400, "이 파트는 파고들기가 없어");
+    if (step === "write" && !(s.sentence_qids ?? []).length) throw new HttpError(400, "이 파트는 문장 만들기가 없어");
+    // 이미 더 뒤 단계(예: 문장 만들기)에 와 있으면 앞 단계로 되돌려 저장하지 않는다
+    if (s.status !== "done" && STEPS.indexOf(step) > STEPS.indexOf(s.step)) must(await d().from("vocab_sessions").update({ step, updated_at: now() }).eq("id", s.id));
     return { ok: true };
   },
 
   // 한 문제 답하기 → 바로 채점. 짝 맞추기는 picked = 왼쪽 순서대로 고른 오른쪽 번호 배열
+  // 파고들기(deep)는 틀리면 한 번 더(카드 다시 보기). 두 번째도 틀리면 정답·풀이. 정답 여부는 첫 시도 기준
   async "kvocab.answer"(b) {
     const s = await loadSession(b.session_id);
     const stage = String(req(b.stage, "stage")) as Stage;
     if (!STAGES.includes(stage)) throw new HttpError(400, "단계가 이상해");
-    const qs = [...(s[stage] as any[])];
+    const qs = [...((s[stage] ?? []) as any[])];
     const i = qs.findIndex((q) => q.id === b.qid);
     if (i < 0) throw new HttpError(400, "문제를 찾지 못했어");
     const q = { ...qs[i] };
-    if (q.picked !== undefined && q.picked !== null) return { q, already: true };
+    if (answered(q)) return { q, already: true };
     if (b.picked === undefined || b.picked === null) throw new HttpError(400, "답을 골라 줘");
+    let retry = false;
     if (q.type === "match") {
       const picked = (b.picked as any[]).map((x) => Number(x));
       if (picked.length !== q.answer.length) throw new HttpError(400, "짝을 다 맞춰 줘");
       q.picked = picked;
       q.right_each = q.answer.map((a: number, k: number) => a === picked[k]);
       q.correct = q.right_each.every(Boolean);
+    } else if (stage === "deep") {
+      const p = Number(b.picked);
+      const tries = [...(q.tries ?? []), { picked: p, correct: p === q.answer, at: now() }];
+      q.tries = tries;
+      if (p === q.answer || tries.length >= 2) { q.picked = p; q.correct = tries[0].correct; q.first_pick = tries[0].picked; }
+      else retry = true;
     } else {
       q.picked = Number(b.picked);
       q.correct = q.picked === q.answer;
@@ -234,19 +308,48 @@ export const kvocabChild: Record<string, H> = {
     q.at = now();
     qs[i] = q;
     const patch: any = { [stage]: qs, updated_at: now() };
-    if (stage === "warmup" && qs.every((x) => x.picked !== undefined && x.picked !== null)) patch.warmup_correct = qs.filter((x) => x.correct).length;
+    if (stage === "warmup" && qs.every(answered)) patch.warmup_correct = qs.filter((x) => x.correct).length;
+    if (stage === "deep" && qs.every(answered)) patch.deep_correct = qs.filter((x) => x.correct).length;
     must(await d().from("vocab_sessions").update(patch).eq("id", s.id));
+    if (retry) return { q: { ...q, answer: undefined, why: undefined, explain: undefined }, retry: true };
     if ((stage === "warmup" || stage === "final") && s.status !== "done") {
       const w = must(await d().from("vocab_words").select(W_COLS).eq("id", q.word_id).single()) as any;
       await applyResult(w, !!q.correct);
     }
     let coins: unknown[] = [];
-    let finished = false;
-    if (stage === "final" && s.status !== "done" && qs.every((x) => x.picked !== undefined && x.picked !== null)) {
+    let finished = false, write = false;
+    if (stage === "final" && s.status !== "done" && s.step !== "write" && qs.every(answered)) {
       finished = true;
-      coins = await finish({ ...s, final: qs });
+      const r = await finishFinal({ ...s, final: qs });
+      coins = r.coins; write = r.write;
     }
-    return { q, finished, coins };
+    return { q, finished, write, coins };
+  },
+
+  // 문장 만들기 제출: 영작과 같은 길(attempts → 부모 채점 화면 + 'AI 의견 요청'). 내면 회차 끝
+  async "kvocab.submit_write"(b) {
+    const s = await loadSession(b.session_id);
+    if (s.status === "done" || s.attempt_id) throw new HttpError(409, "문장은 이미 냈어");
+    if ((s.final as any[]).some((q) => !answered(q))) throw new HttpError(400, "마무리 퀴즈를 먼저 다 풀자");
+    const ids: string[] = s.sentence_qids ?? [];
+    if (!ids.length) throw new HttpError(400, "이 파트는 문장 만들기가 없어");
+    const answers: { question_id: string; answer: string }[] = req(b.answers, "answers");
+    for (const id of ids) {
+      const a = answers.find((x) => x.question_id === id);
+      if (!a || String(a.answer ?? "").trim().length < 4) throw new HttpError(400, "문장을 다 써 줘");
+    }
+    const it = s.schedule_item_id ? must(await d().from("schedule_items").select("date").eq("id", s.schedule_item_id).maybeSingle()) as any : null;
+    const asg = must(await d().from("assignments").insert({ subject: "kvocab", title: `국어 어휘 · 파트 ${s.part_number} 문장 만들기`, mode: "online", question_ids: ids, due_date: it?.date ?? seoulToday(), auto: false }).select("id").single()) as any;
+    const att = must(await d().from("attempts").insert({ assignment_id: asg.id, kind: "first", mode: "online", status: "in_progress" }).select("id").single()) as any;
+    for (const id of ids) {
+      const a = answers.find((x) => x.question_id === id)!;
+      must(await d().from("attempt_answers").insert({ attempt_id: att.id, question_id: id, answer: String(a.answer).trim().slice(0, 400), auto_correct: null, needs_review: true, final_correct: null }));
+    }
+    must(await d().from("attempts").update({ status: "submitted", submitted_at: now() }).eq("id", att.id));
+    must(await d().from("vocab_sessions").update({ attempt_id: att.id, status: "done", step: "done", completed_at: now(), updated_at: now() }).eq("id", s.id));
+    await closeOtherItems(s);
+    const coins = await coinNote([["assignment_submit", await awardXp("assignment_submit", `kvocab:${s.id}`)]]);
+    return { ok: true, coins };
   },
 
   // 끝낸 파트 목록(다시 보기용: 카드만 본다, 기록은 안 바뀜)
@@ -255,7 +358,7 @@ export const kvocabChild: Record<string, H> = {
     return rows;
   },
   async "kvocab.cards"(b) {
-    return await partWords(Number(req(b.part_number, "part_number")));
+    return (await partWords(Number(req(b.part_number, "part_number")))).map(cardWord);
   },
 };
 
@@ -263,7 +366,7 @@ export const kvocabChild: Record<string, H> = {
 export const kvocabParent: Record<string, H> = {
   // 진행 현황: 회차 기록·상태별 단어 수·자주 틀리는 단어
   async "kvocab.overview"() {
-    const sessions = must(await d().from("vocab_sessions").select("id,part_number,status,step,schedule_item_id,warmup_correct,warmup_total,final_correct,final_total,started_at,completed_at").eq("user_id", USER).order("started_at")) as any[];
+    const sessions = must(await d().from("vocab_sessions").select("id,part_number,status,step,schedule_item_id,warmup_correct,warmup_total,final_correct,final_total,deep_correct,deep_total,warmup,check2,deep,final,attempt_id,started_at,completed_at").eq("user_id", USER).order("started_at")) as any[];
     const items = sessions.length ? must(await d().from("schedule_items").select("id,date").in("id", sessions.map((s) => s.schedule_item_id).filter(Boolean).concat(["00000000-0000-0000-0000-000000000000"]))) as any[] : [];
     const prog = must(await d().from("vocab_word_progress").select("word_id,part_number,status,wrong_count,correct_count,streak,next_review_at,last_reviewed_at").eq("user_id", USER)) as any[];
     const parts = must(await d().from("vocab_words").select("part_number")) as any[];
@@ -274,22 +377,50 @@ export const kvocabParent: Record<string, H> = {
     for (const p of prog) counts[p.status] = (counts[p.status] ?? 0) + 1;
     const due = prog.filter((p) => p.next_review_at && p.next_review_at <= now()).length;
     const doneParts = new Set(sessions.filter((s) => s.status === "done").map((s) => s.part_number));
+    // 문장 만들기 채점 상태
+    const attIds = sessions.map((s) => s.attempt_id).filter(Boolean);
+    const aas = attIds.length ? must(await d().from("attempt_answers").select("attempt_id,final_correct").in("attempt_id", attIds)) as any[] : [];
+    const writeOf = (aid: string | null) => { if (!aid) return null; const r = aas.filter((x) => x.attempt_id === aid); return { n: r.length, graded: r.filter((x) => x.final_correct !== null).length, ok: r.filter((x) => x.final_correct).length }; };
     return {
       loaded_parts: loaded.length, max_part: loaded[loaded.length - 1] ?? 0,
       current_part: loaded.find((p) => !doneParts.has(p)) ?? null,
       done_parts: doneParts.size, counts, due,
-      sessions: sessions.map((s) => ({ ...s, date: items.find((i) => i.id === s.schedule_item_id)?.date ?? null })),
+      sessions: sessions.map(({ warmup: _w, check2: _c, deep: _d, final: _f, ...s }) => ({ ...s, write: writeOf(s.attempt_id), date: items.find((i) => i.id === s.schedule_item_id)?.date ?? null })),
+      types: typeStats(sessions),
       weak: weakIds.map((p) => ({ ...p, ...(ws.find((w) => w.id === p.word_id) ?? {}) })),
     };
   },
 
-  // 파트 하나: 단어·단어별 상태·그 회차 문제 기록
+  // 파트 하나: 단어(카드 뒷면·파고들기·마무리 문항 포함)·단어별 상태·그 회차 문제 기록·문장 만들기 답과 채점
   async "kvocab.part"(b) {
     const part = Number(req(b.part_number, "part_number"));
     const words = must(await d().from("vocab_words").select(W_COLS).eq("part_number", part).order("seq")) as any[];
     const prog = words.length ? must(await d().from("vocab_word_progress").select("*").eq("user_id", USER).in("word_id", words.map((w) => w.id))) as any[] : [];
-    const ss = must(await d().from("vocab_sessions").select("id,status,step,warmup,check1,check2,final,final_correct,final_total,warmup_correct,warmup_total,started_at,completed_at").eq("user_id", USER).eq("part_number", part).order("started_at")) as any[];
-    return { words: words.map((w) => ({ ...w, progress: prog.find((p) => p.word_id === w.id) ?? null })), sessions: ss };
+    const ss = must(await d().from("vocab_sessions").select("id,status,step,warmup,check1,check2,deep,final,sentence_qids,attempt_id,final_correct,final_total,warmup_correct,warmup_total,deep_correct,deep_total,started_at,completed_at").eq("user_id", USER).eq("part_number", part).order("started_at")) as any[];
+    const qids = [...new Set([...words.map((w) => w.extra?.sentence_qid).filter(Boolean), ...ss.flatMap((x) => x.sentence_qids ?? [])])];
+    const sq = qids.length ? must(await d().from("questions").select("id,prompt,data,question_keys(answer,rubric)").in("id", qids)) as any[] : [];
+    const attIds = ss.map((x) => x.attempt_id).filter(Boolean);
+    const aas = attIds.length ? must(await d().from("attempt_answers").select("id,attempt_id,question_id,answer,final_correct,needs_more,graded_at").in("attempt_id", attIds)) as any[] : [];
+    const fb = aas.length ? must(await d().from("feedbacks").select("attempt_answer_id,body").in("attempt_answer_id", aas.map((a) => a.id))) as any[] : [];
+    const aiOut = aas.length ? must(await d().from("ai_outputs").select("output,status,created_at").eq("feature", "essay_assist").order("created_at", { ascending: false }).limit(200)) as any[] : [];
+    const aiOf = (aaId: string) => { for (const o of aiOut) { const it = (o.output?.items ?? []).find((x: any) => x.attempt_answer_id === aaId); if (it) return { suggest_correct: it.suggest_correct, reason: it.reason, vocab: it.analysis?.vocab ?? null }; } return null; };
+    return {
+      words: words.map((w) => ({ ...w, progress: prog.find((p) => p.word_id === w.id) ?? null })),
+      sentences: sq.map((q) => ({ id: q.id, prompt: q.prompt, word: q.data?.word, example: q.question_keys?.answer?.example ?? (Array.isArray(q.question_keys) ? q.question_keys[0]?.answer?.example : null) })),
+      sessions: ss.map((x) => ({ ...x, write: aas.filter((a) => a.attempt_id === x.attempt_id).map((a) => ({ ...a, feedback: fb.filter((f) => f.attempt_answer_id === a.id).map((f) => f.body), ai: aiOf(a.id) })) })),
+    };
+  },
+
+  // 새 방식 콘텐츠 넣기(content/kvocab/deep_*.py → scripts/push_kvocab_deep.py). 파트·순번으로 찾아 extra만 바꾼다
+  async "kvocab.set_extra"(b) {
+    const rows: any[] = req(b.rows, "rows");
+    let n = 0;
+    for (const r of rows) {
+      const hit = must(await d().from("vocab_words").update({ extra: r.extra ?? null, updated_at: now() }).eq("part_number", Number(r.part_number)).eq("seq", Number(r.seq)).eq("korean_word", String(r.korean_word)).select("id")) as any[];
+      if (hit.length !== 1) throw new HttpError(400, `단어를 찾지 못했어요: 파트 ${r.part_number}-${r.seq} ${r.korean_word}`);
+      n++;
+    }
+    return { ok: true, n };
   },
 
   // 초등에 안 맞는 단어 빼기/되살리기(이미 만든 회차 문제는 그대로)
@@ -298,3 +429,19 @@ export const kvocabParent: Record<string, H> = {
     return { ok: true };
   },
 };
+
+// 사고 유형(A~F)별 첫 시도 정답률과 틀린 보기로 본 원인(파고들기·마무리 퀴즈·워밍업). 짝 맞추기는 B로 한 덩어리
+export function typeStats(sessions: any[]) {
+  const by: Record<string, { n: number; ok: number; why: Record<string, number> }> = {};
+  for (const t of ["A", "B", "C", "D", "E", "F"]) by[t] = { n: 0, ok: 0, why: {} };
+  for (const s of sessions) for (const stage of ["deep", "final", "warmup", "check2"]) for (const q of (s[stage] ?? []) as any[]) {
+    if (!answered(q) || !q.rtype || !by[q.rtype]) continue;
+    if (stage === "check2" && q.type !== "match") continue;
+    const g = by[q.rtype];
+    g.n++; if (q.correct) g.ok++;
+    const first = q.type === "deep" ? q.first_pick ?? q.picked : q.picked;
+    const w = !q.correct && Array.isArray(q.why) && typeof first === "number" ? q.why[first] : null;
+    if (w) g.why[w] = (g.why[w] ?? 0) + 1;
+  }
+  return by;
+}
