@@ -2,7 +2,6 @@
 // 부모 화면 안의 시윤랩 관리. 루틴 탭과 구분되게 어두운 머리띠와 자체 하위 메뉴를 쓴다.
 // 부모는 승인·메모·개입 기록만 쓰고, 아이의 제안서·계획·활동 기록은 읽기만 한다.
 import { useCallback, useEffect, useState } from "react";
-import { LabGuide } from "@/components/lab/guide";
 import { CoachReview } from "@/components/lab/coach";
 import { Growth } from "@/components/lab/growth";
 import { InventLab } from "@/components/lab/invent";
@@ -15,7 +14,7 @@ import { CHECKS, DECISION_LABEL, IDEA_STATUS, INTERVENTIONS, labCall, LAB_NAME, 
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 type Api = (op: string, args?: Any) => Promise<Any>;
 
-const MENU: [string, string][] = [["overview", "프로젝트 현황"], ["approval", "승인 대기"], ["active", "진행 중"], ["log", "활동 기록"], ["done", "완료"], ["stopped", "중단·반려"], ["coach", "AI 코치"], ["growth", "성장 관찰"], ["invent", "💡 발명 연구소"], ["portfolio", "포트폴리오"], ["guide", "아이 가이드"]];
+const MENU: [string, string][] = [["overview", "프로젝트 현황"], ["approval", "승인 대기"], ["active", "진행 중"], ["log", "활동 기록"], ["done", "완료"], ["stopped", "중단·반려"], ["coach", "AI 코치"], ["growth", "성장 관찰"], ["invent", "💡 발명 연구소"], ["portfolio", "포트폴리오"]];
 
 function Chip({ s }: { s: string }) { return <span className={`inline-flex whitespace-nowrap rounded-md px-2 py-0.5 text-sm font-semibold ${STATUS_TONE[s] ?? "bg-slate-100"}`}>{STATUS_LABEL[s] ?? s}</span>; }
 const day = (iso: string) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
@@ -38,7 +37,6 @@ export function LabAdmin({ parentKey, say }: { parentKey: string; say: (m: strin
           {menu === "overview" && <><CouponWaiting parentKey={parentKey} open={setOpen} /><Overview api={api} go={go} open={setOpen} /></>}
           {menu === "approval" && <List api={api} statuses={["approval", "on_hold"]} open={setOpen} empty="승인 기다리는 제안서가 없어요." />}
           {menu === "active" && <List api={api} statuses={["proposal", "planning", "execution", "checkpoint", "finalization", "reflection"]} open={setOpen} empty="진행 중인 프로젝트가 없어요." />}
-          {menu === "guide" && <LabGuide />}
           {menu === "coach" && <CoachReview api={api} say={say} />}
           {menu === "invent" && <InventLab api={api} say={say} ro />}
           {menu === "growth" && <Growth api={api} say={say} open={setOpen} />}
