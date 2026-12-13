@@ -245,6 +245,8 @@ function StudyTimes({ api, say }: Any) {
   );
 }
 
+// 일요일 '발명 노트': 시윤랩 발명 연구소에서 그 주 문제 노트를 쓰면 DB가 자동으로 끝낸다
+const isInvNote = (i: Any) => i.kind === "checkin" && i.title === "발명 노트";
 function Item({ i, api, reload, setOpen, setTab, say, picked, canPick }: Any) {
   const done = i.status === "done";
   async function start() {
@@ -252,6 +254,7 @@ function Item({ i, api, reload, setOpen, setTab, say, picked, canPick }: Any) {
     if (i.kind === "arith") return setOpen({ type: "arith", item: i });
     if (i.kind === "wrong_review") return setTab("wrong");
     if (i.kind === "reflection") return setTab("reflect");
+    if (isInvNote(i)) { window.location.href = "/lab?go=invent-problem"; return; } // 시윤랩 발명 연구소 문제 노트로(쓰면 자동으로 끝남)
     if (i.kind === "study") return setOpen({ type: i.status === "planned" ? "before" : "work", item: i }); // 이어서 할 때는 시작 전 체크를 다시 묻지 않음
     reload();
   }
@@ -260,7 +263,7 @@ function Item({ i, api, reload, setOpen, setTab, say, picked, canPick }: Any) {
     <Card className={`relative overflow-hidden p-4 pl-6 ${done ? "bg-emerald-50/70" : ""}`}>
       <span className={`absolute inset-y-0 left-0 w-1.5 ${done ? "bg-emerald-400" : tone.bar}`} />
       <div className="flex flex-wrap items-center gap-4">
-        <span className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-3xl ${tone.bg}`}>{SUBJECT_ICON[i.subject ?? i.kind] ?? "📌"}</span>
+        <span className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-3xl ${tone.bg}`}>{isInvNote(i) ? "💡" : SUBJECT_ICON[i.subject ?? i.kind] ?? "📌"}</span>
         <div className="min-w-0 flex-1">
           <p className={`text-lg font-bold ${done ? "text-slate-500" : ""}`}>{i.title}</p>
           {i.detail && <p className="text-slate-600">{i.detail}</p>}
@@ -270,7 +273,8 @@ function Item({ i, api, reload, setOpen, setTab, say, picked, canPick }: Any) {
         </div>
         {canPick && <Btn kind="ghost" onClick={async () => { const r = await api("item.pick_next", { id: i.id }); const c = coinText(r?.coins); say(c ? `다음엔 이거! · ${c}` : "다음엔 이거!"); reload(); }}>다음에 이거</Btn>}
         {done ? <span className="rounded-full bg-emerald-500 px-4 py-2 text-lg font-bold text-white">끝! ✓</span> : <Btn size="lg" onClick={start}>{i.status === "in_progress" ? "이어서 ▶" : "시작 ▶"}</Btn>}
-        {!done && i.kind !== "study" && i.kind !== "arith" && i.kind !== "wrong_review" && i.kind !== "reflection" && <Btn kind="sub" onClick={async () => { const r = await api("item.complete", { id: i.id }); const c = coinText(r?.coins); if (c) say(c); reload(); }}>했어</Btn>}
+        {!done && isInvNote(i) && <span className="text-sm text-slate-500">노트를 쓰면 저절로 끝나</span>}
+        {!done && i.kind !== "study" && i.kind !== "arith" && i.kind !== "wrong_review" && i.kind !== "reflection" && !isInvNote(i) && <Btn kind="sub" onClick={async () => { const r = await api("item.complete", { id: i.id }); const c = coinText(r?.coins); if (c) say(c); reload(); }}>했어</Btn>}
       </div>
     </Card>
   );
