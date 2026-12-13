@@ -50,12 +50,18 @@ export function Grading({ api, say }: P) {
   );
 }
 
+// 수학 채점 때 고르는 틀린 원인(error_causes 값, 학습·오답 통계의 원인 분포에 부모 판단으로 쌓임)
+const MATH_WRONG_CAUSE: [string, string][] = [["calculation", "계산 실수"], ["missed_condition", "조건 놓침·잘못 읽음"], ["concept", "개념·방법 몰라서"], ["strategy", "풀이 방법 못 찾음"]];
+
 function Attempt({ a, photos, api, say, reload }: P & { a: Any; photos: Any[]; reload: () => void }) {
   const isPaperFirst = a.mode === "paper" && a.kind === "first";
   const [wrong, setWrong] = useState<{ page: string; number: string; note: string }[]>([]);
   const [sum, setSum] = useState({ total: "", correct: "", memo: "" });
   const [picked, setPicked] = useState<string[]>([]);
   const [more, setMore] = useState<Record<string, string[]>>({});
+  // 수학 틀린 문제의 원인(부모 판단, 선택): 계산 실수·조건 놓침이 얼마나 되는지 통계로 본다(12/13)
+  const [cause, setCause] = useState<Record<string, string>>({});
+  const isMath = a.assignment?.subject === "math";
   // 문제마다 시윤이에게 보낼 말(AI 한마디로 미리 채움). 틀린 문제는 오답 카드, 맞은 문제는 '맞은 문제에 온 한마디'로 보냄
   const [qfb, setQfb] = useState<Record<string, string>>({});
   const aiPending = (a.ai ?? []).filter((o: Any) => o.status === "pending");
@@ -98,6 +104,8 @@ function Attempt({ a, photos, api, say, reload }: P & { a: Any; photos: Any[]; r
                       <button onClick={() => { setPicked(on ? picked.filter((x) => x !== qq.id) : [...picked, qq.id]); if (!on) { const m = { ...more }; delete m[qq.id]; setMore(m); } }} className={`flex-1 rounded-lg py-2 text-base font-bold ring-1 ${on ? "bg-rose-500 text-white ring-rose-500" : "bg-slate-50 text-slate-600 ring-slate-300"}`}>{on ? "❌ 틀림 (다시 누르면 취소)" : "틀렸으면 눌러요"}</button>
                       {!on && <button onClick={() => { const m = { ...more }; if (m[qq.id]) delete m[qq.id]; else m[qq.id] = []; setMore(m); }} className={`flex-1 rounded-lg py-2 text-base font-bold ring-1 ${more[qq.id] ? "bg-sky-500 text-white ring-sky-500" : "bg-slate-50 text-slate-600 ring-slate-300"}`}>{more[qq.id] ? "⭕ 맞았지만 보완 (취소)" : "맞았지만 보완"}</button>}
                     </div>
+                    {on && isMath && <div className="mt-2"><p className="text-sm font-semibold text-slate-600">왜 틀렸나요? <span className="font-normal text-slate-500">(선택, 통계에 쓰여요)</span></p>
+                      <div className="mt-1 flex flex-wrap gap-1.5">{MATH_WRONG_CAUSE.map(([k, l]) => <button key={k} onClick={() => setCause({ ...cause, [qq.id]: cause[qq.id] === k ? "" : k })} className={`rounded-full px-3 py-1.5 text-sm font-semibold ring-1 ${cause[qq.id] === k ? "bg-rose-500 text-white ring-rose-500" : "bg-white text-slate-600 ring-slate-300"}`}>{l}</button>)}</div></div>}
                     {more[qq.id] && <ReasonChips v={more[qq.id]} set={(v) => setMore({ ...more, [qq.id]: v })} />}
                     {<div className="mt-2"><p className="text-sm font-semibold text-slate-600">시윤이에게 보낼 말 <span className="font-normal text-slate-500">({on ? "오답 카드에" : more[qq.id] ? "보완 카드에" : "맞은 문제에 온 한마디로"} 보여요, 비우면 안 보내요)</span></p>
                       <textarea rows={3} className={inputCls + " mt-1"} value={qfb[qq.id] ?? (aiFor(qq.id)?.feedback ?? "")} onChange={(e) => setQfb({ ...qfb, [qq.id]: e.target.value })} placeholder="시윤이에게 한마디(선택)" />
@@ -120,6 +128,7 @@ function Attempt({ a, photos, api, say, reload }: P & { a: Any; photos: Any[]; r
             for (let i = 0; i < picked.length && i < (r.wrong_items?.length ?? 0); i++) {
               const t = (qfb[picked[i]] ?? aiFor(picked[i])?.feedback ?? "").trim();
               if (t) { await api("wrong.feedback", { wrong_id: r.wrong_items[i], body: t }).catch(() => {}); sent++; }
+              if (cause[picked[i]]) await api("wrong.cause", { wrong_id: r.wrong_items[i], cause: cause[picked[i]] }).catch(() => {});
             }
             sent += r.ok_feedback ?? 0;
             say(`채점 완료, 오답 ${r.wrong_items.length}개를 시윤이에게 보여요${sent ? ` (한마디 ${sent}개 함께)` : ""}`); reload(); }}>채점 완료</Btn></div>
