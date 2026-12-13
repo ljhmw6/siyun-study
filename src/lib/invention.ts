@@ -82,7 +82,30 @@ export const EVENT_LABEL: Record<string, string> = {
   created: "프로젝트를 만들었어", status: "단계를 바꿨어", problem_add: "문제 노트를 썼어", observe_add: "발명품을 관찰했어",
   problem_edit: "노트를 고쳤어", problem_link: "노트를 프로젝트에 연결했어", idea_add: "아이디어를 냈어", idea_version: "아이디어를 고쳤어",
   idea_drop: "아이디어를 접어 뒀어", idea_restore: "아이디어를 다시 꺼냈어", final_pick: "최종 아이디어를 골랐어", edit: "프로젝트 정보를 고쳤어",
+  research_add: "조사했어", research_edit: "조사를 고쳤어", design_add: "설계를 했어", design_version: "설계를 고쳤어(새 버전)",
+  safety_ok: "어른이 안전 확인을 했어", safety_hold: "어른이 안전 때문에 잠깐 멈춰 달래", build_add: "만들기 기록을 남겼어", build_edit: "만들기 기록을 고쳤어",
+  build_done: "다 만들었어", exp_add: "실험 계획을 세웠어", exp_edit: "실험 계획을 고쳤어", trial_add: "실험했어", exp_result: "실험 결과를 정리했어",
+  improve_add: "개선했어", improve_retest: "고친 걸로 다시 실험했어",
 };
+
+// ---------- Phase 2: 조사·설계·제작·실험·개선 ----------
+export const RESEARCH_KIND: [key: string, label: string, hint: string][] = [
+  ["product", "기존 제품", "비슷한 일을 하는 물건"], ["method", "지금 쓰는 방법", "사람들이 이미 하는 해결법"], ["principle", "과학 원리", "내 발명에 쓰일 원리"],
+];
+export const RESEARCH_KIND_LABEL: Record<string, string> = Object.fromEntries(RESEARCH_KIND.map(([k, l]) => [k, l]));
+export const SURE: [key: string, label: string, tone: string][] = [
+  ["checked", "확인했어(출처 있음)", "bg-emerald-100 text-emerald-800"], ["guess", "내 짐작(아직 확인 안 함)", "bg-amber-100 text-amber-800"],
+];
+export const SURE_LABEL: Record<string, string> = { checked: "확인함", guess: "짐작" };
+export const SURE_TONE: Record<string, string> = Object.fromEntries(SURE.map(([k, , t]) => [k, t]));
+// 어른과 함께 해야 하는 작업(지시서 8장): 이 표시가 있으면 부모 안전 확인 전엔 만들기·실험 기록을 못 남긴다
+export const HAZARDS: [key: string, label: string, icon: string][] = [
+  ["electric", "전기(건전지·전선·모터)", "⚡"], ["heat", "열(글루건·불·뜨거운 물)", "🔥"], ["sharp", "날카로운 도구(칼·송곳·톱)", "🔪"], ["other", "그 밖에 위험할 수 있는 것", "⚠️"],
+];
+export const HAZARD_LABEL: Record<string, string> = Object.fromEntries(HAZARDS.map(([k, l]) => [k, l]));
+export const HAZARD_ICON: Record<string, string> = Object.fromEntries(HAZARDS.map(([k, , i]) => [k, i]));
+export const DIFF: [key: string, label: string][] = [["easy", "쉬워"], ["normal", "보통"], ["hard", "어려워"]];
+export const DIFF_LABEL: Record<string, string> = Object.fromEntries(DIFF);
 
 // ---------- 규칙 코치: 시윤이가 쓴 내용을 보고 질문만 한다. 문제나 아이디어를 대신 만들지 않는다 ----------
 const len = (v: unknown) => String(v ?? "").trim().length;
@@ -124,6 +147,40 @@ export function coachProject(p: Any): Coach[] {
   if (!len(p.place)) out.push({ field: "place", q: "이 문제를 어디서, 어떤 상황에서 봤어?" });
   if (!len(p.why)) out.push({ field: "why", q: "이 문제를 꼭 해결하고 싶은 이유는 뭐야?" });
   if (p.field === "unknown") out.push({ field: "field", q: "해 보니 어떤 종류 발명에 가까운 것 같아? 아직 몰라도 돼." });
+  return out;
+}
+
+export function coachDesign(d: Any | null, hasFinal: boolean): Coach[] {
+  if (!d) return [{ q: hasFinal ? "고른 아이디어를 실제로 만들려면 어떤 부품이 필요할까?" : "아이디어를 먼저 골라 두면 설계가 쉬워. 어떤 아이디어로 만들 거야?", why: "부품마다 하는 일을 적으면 설계도가 돼." }];
+  const out: Coach[] = [];
+  const parts = (d.parts ?? []) as Any[];
+  if (parts.length) out.push({ q: `'${parts[0].name}'이(가) 없으면 네 발명품은 어떻게 작동할까?`, why: "꼭 필요한 부품인지 확인해 보는 거야." });
+  else out.push({ q: "어떤 부품이 들어가고, 부품마다 무슨 일을 해?", why: "부품의 역할을 알면 고장 난 곳도 찾기 쉬워." });
+  if (!len(d.expected_problems)) out.push({ q: "만들다가 생길 수 있는 문제는 뭘까?", why: "미리 생각해 두면 덜 당황해." });
+  if (!(d.steps ?? []).length) out.push({ q: "무엇부터 만들 거야? 순서를 적어 볼래?" });
+  if (!len(d.how)) out.push({ q: "이 설계는 어떤 원리로 문제를 해결해?" });
+  return out;
+}
+export function coachTest(exps: Any[], improvements: Any[]): Coach[] {
+  if (!exps.length) return [{ q: "네 발명품이 정말 문제를 해결하는지 어떻게 확인할 수 있을까?", why: "지금 쓰는 방법과 나란히 비교해 보면 확실해져." }];
+  const out: Coach[] = [];
+  const e = exps[exps.length - 1];
+  if (!len(e.compare)) out.push({ q: "무엇과 비교할 거야? 지금 쓰는 방법이랑 비교하면 어때?", why: "비교 대상이 있어야 좋아졌는지 알 수 있어." });
+  if (!len(e.measures)) out.push({ q: "무엇을 숫자로 잴 수 있을까? (시간, 길이, 무게, 개수…)", why: "숫자로 재면 느낌보다 정확해." });
+  const tr = (e.trials ?? []) as Any[];
+  if (tr.length === 1) out.push({ q: "한 번 더 해 봐도 같은 결과가 나올까?", why: "여러 번 해 봐야 우연인지 아닌지 알 수 있어." });
+  if (tr.some((t) => len(t.unexpected) && !len(t.cause_guess))) out.push({ q: "이번 실험에서 예상과 다른 결과가 나온 이유는 무엇일까?", why: "예상과 다른 결과는 실패가 아니라 중요한 단서야." });
+  if (tr.length >= 2 && !len(e.result)) out.push({ q: "회차별 결과를 모아 보면 무엇을 알 수 있어?" });
+  if (len(e.result) && !improvements.length) out.push({ q: "한 부분만 바꿀 수 있다면 무엇을 먼저 바꾸고 싶어?", why: "한 번에 하나씩 바꿔야 무엇 때문에 좋아졌는지 알아." });
+  return out;
+}
+export function coachResearch(rs: Any[]): Coach[] {
+  if (!rs.length) return [{ q: "네 아이디어와 비슷한 물건이 이미 있을까? 가게나 집에서 찾아봐.", why: "비슷한 게 있어도 괜찮아. 그 물건이 못 푸는 문제를 찾으면 돼." }];
+  const out: Coach[] = [];
+  if (rs.some((r) => !len(r.limits))) out.push({ q: "그 제품은 어떤 문제를 아직 못 풀고 있어?", why: "기존 제품의 한계가 네 발명이 들어갈 자리야." });
+  if (rs.some((r) => !len(r.difference))) out.push({ q: "네 아이디어는 그것과 뭐가 달라?" });
+  if (rs.every((r) => r.sure === "guess")) out.push({ q: "짐작한 내용을 어디서 확인할 수 있을까? (책, 가게, 어른께 묻기)", why: "확인한 것과 짐작을 나눠 두면 보고서가 믿음직해져." });
+  if (!rs.some((r) => r.kind === "principle")) out.push({ q: "네 발명에는 어떤 과학 원리가 쓰일까?" });
   return out;
 }
 

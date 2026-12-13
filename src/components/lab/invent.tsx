@@ -9,18 +9,19 @@ import {
   coachIdeas, coachProblem, coachProject, EVENT_LABEL, FIELD_LABEL, FREQ, FREQ_LABEL, INV_FIELDS, INV_MENU, INV_NAME, INV_STAGES,
   INV_STATUS_LABEL, INV_STATUS_TONE, LEVEL, LEVEL_LABEL, LEVEL_TONE, nextStage, PROBLEM_FIELDS, REVIEW,
 } from "@/lib/invention";
+import { MakeRoom, ParentChecks, ResearchPanel, TestRoom, WorkSummary } from "./invent2";
 
-type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
-type Api = (op: string, args?: Any) => Promise<Any>;
-type Say = (m: string | null) => void;
-type Go = (sub: string, id?: string | null) => void;
-type Ctx = { api: Api; say: Say; go: Go; ro?: boolean };
+export type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+export type Api = (op: string, args?: Any) => Promise<Any>;
+export type Say = (m: string | null) => void;
+export type Go = (sub: string, id?: string | null) => void;
+export type Ctx = { api: Api; say: Say; go: Go; ro?: boolean };
 
-const md = (iso: string) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()}`; };
-const mdt = (iso: string) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+export const md = (iso: string) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()}`; };
+export const mdt = (iso: string) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
 const err = (say: Say) => (e: unknown) => say((e as Error).message);
 
-function useLoad<T>(fn: () => Promise<T>, say: Say): [T | null, () => void] {
+export function useLoad<T>(fn: () => Promise<T>, say: Say): [T | null, () => void] {
   const [d, setD] = useState<T | null>(null);
   const load = useCallback(() => { fn().then(setD).catch(err(say)); }, [fn, say]);
   useEffect(() => { load(); }, [load]);
@@ -39,10 +40,10 @@ function InvStageBar({ status, hold }: { status: string; hold?: string | null })
     </ol>
   );
 }
-function Empty({ children, action }: { children: ReactNode; action?: ReactNode }) {
+export function Empty({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return <div className="rounded-2xl border-2 border-dashed border-slate-200 px-5 py-6 text-center text-slate-500">{children}{action && <div className="mt-3">{action}</div>}</div>;
 }
-function Thumbs({ files }: { files: Any[] }) {
+export function Thumbs({ files }: { files: Any[] }) {
   if (!files?.length) return null;
   return <div className="mt-2 flex flex-wrap gap-2">{files.map((f) => f.url && <a key={f.id} href={f.url} target="_blank" rel="noreferrer" className="relative block"><img src={f.url} alt={f.caption ?? "첨부"} className="h-20 w-20 rounded-xl border border-slate-200 object-cover" />{f.drawing && <span className="absolute bottom-1 left-1 rounded bg-white/90 px-1 text-[10px] font-bold text-slate-600">그림</span>}</a>)}</div>;
 }
@@ -81,7 +82,7 @@ function DrawPad({ onSave, close }: { onSave: (dataUrl: string) => void; close: 
 }
 
 // 사진·그림 모으기(저장 전에 미리 보기). items: {data_url, drawing}
-function Attach({ items, setItems, say }: { items: Any[]; setItems: (v: Any[]) => void; say: Say }) {
+export function Attach({ items, setItems, say }: { items: Any[]; setItems: (v: Any[]) => void; say: Say }) {
   const [draw, setDraw] = useState(false);
   return (
     <div>
@@ -96,8 +97,8 @@ function Attach({ items, setItems, say }: { items: Any[]; setItems: (v: Any[]) =
     </div>
   );
 }
-async function upload(api: Api, owner_kind: string, owner_id: string, items: Any[]) {
-  for (const it of items) await api("inv.file.add", { owner_kind, owner_id, data_url: it.data_url, drawing: it.drawing });
+export async function upload(api: Api, owner_kind: string, owner_id: string, items: Any[]) {
+  for (const it of items) await api("inv.file.add", { owner_kind, owner_id, data_url: it.data_url, drawing: it.drawing, caption: it.caption });
 }
 
 // ================= 전체 틀 =================
@@ -118,8 +119,8 @@ export function InventLab({ api, say, ro, start }: { api: Api; say: Say; ro?: bo
       {sub === "dash" && <Dash {...c} />}
       {sub === "problems" && <Problems {...c} startNew={newNote} />}
       {sub === "ideas" && <IdeasLab {...c} initial={openId} />}
-      {sub === "make" && <LaterStage {...c} title="설계 및 제작실" lines={["설계도(그림·사진), 재료 목록, 작동 원리, 부품마다 하는 일", "예상되는 문제, 만드는 순서, 어려운 정도", "만들기 기록: 날짜·재료·과정 사진·생긴 문제와 해결", "전기·열·날카로운 도구를 쓰는 작업은 '어른과 함께' 표시 → 부모님 안전 확인 뒤 시작"]} />}
-      {sub === "test" && <LaterStage {...c} title="실험 및 검증실" lines={["실험 목적, 확인할 가설, 방법, 비교 기준, 잴 것", "여러 번 실험: 회차마다 날짜·조건·관찰·측정값·사진", "예상과 다른 결과와 그 이유에 대한 내 생각", "개선: 바꾼 부분·이유·바꾸기 전후 사진·다시 실험한 결과(예전 기록은 그대로 남아)"]} />}
+      {sub === "make" && <MakeRoom {...c} initial={openId} />}
+      {sub === "test" && <TestRoom {...c} initial={openId} />}
       {sub === "projects" && (openId ? <ProjectDetail {...c} id={openId} back={() => setOpenId(null)} /> : <Projects {...c} />)}
       {sub === "contests" && <Contests ro={ro} />}
       {sub === "record" && <Record {...c} />}
@@ -140,6 +141,7 @@ function Dash({ api, say, go, ro }: Ctx) {
       <h1 className="text-2xl font-extrabold tracking-tight">{ro ? "발명 연구소 현황" : "오늘은 뭐가 불편했어?"}</h1>
       {nothing && !ro && <button onClick={() => go("problems")} className="mt-3 w-full rounded-2xl bg-amber-400 px-5 py-4 text-left text-amber-950"><b>첫 발명은 ‘불편함 찾기’부터!</b> 생활하다가 불편했던 것 하나를 문제 노트에 적어 봐 →</button>}
       {nothing && ro && <Empty>아직 시윤이가 쓴 발명 기록이 없어요.</Empty>}
+      {ro && <ParentChecks api={api} say={say} go={go} />}
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
         <div className="min-w-0">
           <Title right={!ro && <Btn size="sm" kind="sub" onClick={() => go("projects")}>프로젝트</Btn>}>진행 중인 발명 프로젝트</Title>
@@ -154,8 +156,8 @@ function Dash({ api, say, go, ro }: Ctx) {
             </button>))}</div> : <Empty>아직 노트가 없어.</Empty>}
           <Title right={!ro && <Btn size="sm" kind="sub" onClick={() => go("ideas")}>아이디어 연구실</Btn>}>아이디어 목록</Title>
           {d.ideas.length ? <div className="flex flex-wrap gap-2">{d.ideas.map((i: Any) => <span key={i.id} className={`rounded-xl px-3 py-2 text-sm font-semibold ${i.chosen ? "bg-amber-400 text-amber-950" : "bg-white ring-1 ring-slate-200"}`}>{i.chosen && "★ "}{i.title}<span className="ml-1 font-normal text-slate-500">· {i.of_title}</span></span>)}</div> : <Empty>아이디어가 아직 없어.</Empty>}
-          <Title>제작 진행 · 실험과 개선 기록</Title>
-          <Empty>설계·제작실과 실험·검증실이 열리면 여기에 만들기 진행과 실험 결과가 보여.</Empty>
+          <Title right={!ro && <Btn size="sm" kind="sub" onClick={() => go("make")}>설계·제작실</Btn>}>제작 진행 · 실험과 개선 기록</Title>
+          <WorkSummary projects={d.projects} go={go} />
           {done.length > 0 && <><Title>완료한 발명 프로젝트</Title><div className="grid gap-3">{done.map((p: Any) => <ProjectRow key={p.id} p={p} onClick={() => go("projects", p.id)} />)}</div></>}
         </div>
         <aside className="grid gap-4">
@@ -207,7 +209,7 @@ function RoadmapCard({ stages, compact }: { stages: Any[]; compact?: boolean }) 
               {s.goals.map((g: Any) => (
                 <li key={g.key} className="text-sm">
                   {g.metric === "fields" ? <span>{g.label}: <b>{(g.have ?? []).length ? (g.have as string[]).map((f) => FIELD_LABEL[f]).join(", ") : "아직 없음"}</b></span>
-                    : g.target ? <div><div className="flex justify-between"><span>{g.label}</span><b>{g.have ?? 0}/{g.target}{g.metric === "builds" && <span className="font-normal text-slate-400"> (제작실 열리면)</span>}</b></div><div className="mt-0.5 h-1.5 rounded-full bg-slate-200"><div className="h-1.5 rounded-full bg-amber-500" style={{ width: `${Math.min(100, ((g.have ?? 0) / g.target) * 100)}%` }} /></div></div>
+                    : g.target ? <div><div className="flex justify-between"><span>{g.label}</span><b>{g.have ?? 0}/{g.target}{g.metric === "builds" && <span className="font-normal text-slate-400"> (완성한 것)</span>}</b></div><div className="mt-0.5 h-1.5 rounded-full bg-slate-200"><div className="h-1.5 rounded-full bg-amber-500" style={{ width: `${Math.min(100, ((g.have ?? 0) / g.target) * 100)}%` }} /></div></div>
                     : <span className="text-slate-600">· {g.label}</span>}
                 </li>
               ))}
@@ -354,7 +356,7 @@ function Projects({ api, say, go, ro }: Ctx) {
   );
 }
 function ProjectDetail({ api, say, go, ro, id, back }: Ctx & { id: string; back: () => void }) {
-  const fn = useCallback(() => api("inv.project.get", { id }), [api, id]);
+  const fn = useCallback(async () => { const [x, w] = await Promise.all([api("inv.project.get", { id }), api("inv.work", { project_id: id })]); return { ...x, work: w }; }, [api, id]);
   const [d, load] = useLoad<Any>(fn, say);
   const [edit, setEdit] = useState<Any | null>(null);
   const [hold, setHold] = useState(false);
@@ -393,6 +395,15 @@ function ProjectDetail({ api, say, go, ro, id, back }: Ctx & { id: string; back:
             <div className="flex items-center"><b className="flex-1 text-slate-800">아이디어 {active.length}개</b><Btn size="sm" kind="soft" onClick={() => go("ideas", `p:${id}`)}>아이디어 연구실 →</Btn></div>
             {p.final_idea_id && <div className="mt-2 rounded-xl bg-amber-50 p-3 ring-1 ring-amber-200"><p className="text-sm font-semibold text-amber-700">★ 최종 아이디어</p><p className="font-bold">{p.final_title}</p>{p.final_reason && <p className="text-sm text-slate-600">고른 이유: {p.final_reason}</p>}</div>}
             {active.length > 0 ? <ul className="mt-2 grid gap-1">{active.map((i: Any) => <li key={i.id} className="truncate">· {i.current?.title} <span className="text-sm text-slate-400">v{i.current?.version}</span></li>)}</ul> : <p className="mt-2 text-slate-500">아직 아이디어가 없어.</p>}
+          </Panel>
+          <ResearchPanel api={api} say={say} ro={ro} project={p} rows={d.work.research} reload={load} />
+          <Panel>
+            <b className="text-slate-800">설계·제작·실험</b>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              <button onClick={() => go("make", id)} className="rounded-xl bg-orange-50 p-3 text-left"><b className="text-orange-900">⚒ 설계 및 제작실 →</b><p className="text-sm text-slate-600">설계 {p.designs}번째 · 만들기 기록 {p.builds}개{p.builds_done ? " · 완성" : ""}</p></button>
+              <button onClick={() => go("test", id)} className="rounded-xl bg-cyan-50 p-3 text-left"><b className="text-cyan-900">⚗ 실험 및 검증실 →</b><p className="text-sm text-slate-600">실험 {p.experiments}개 · {p.trials}회 · 개선 {p.improvements}번</p></button>
+            </div>
+            {p.safety_wait && <p className="mt-2 text-sm font-semibold text-amber-700">⏳ 어른 안전 확인을 기다리는 설계·실험이 있어</p>}
           </Panel>
           {d.problems.length > 0 && <Panel><b className="text-slate-800">연결된 문제 노트</b>{d.problems.map((q: Any) => <div key={q.id} className="mt-2 border-t border-slate-100 pt-2"><p className="font-semibold">{q.title}</p>{q.discomfort && <p className="text-slate-600">{q.discomfort}</p>}<Thumbs files={q.files} /></div>)}</Panel>}
         </div>
@@ -569,17 +580,6 @@ function IdeaForm({ api, say, init, target, close, saved }: { api: Api; say: Say
 }
 
 // ================= 다음 단계에서 열리는 곳 =================
-function LaterStage({ title, lines, ro }: Ctx & { title: string; lines: string[] }) {
-  return (
-    <>
-      <h1 className="text-2xl font-extrabold tracking-tight">{title}</h1>
-      <Panel className="mt-3">
-        <p className="font-semibold text-slate-700">{ro ? "다음 단계(Phase 2)에서 열려요. 들어갈 기능:" : "여기는 곧 열려! 먼저 문제를 찾고 아이디어를 골라 두면 바로 이어서 할 수 있어."}</p>
-        <ul className="mt-2 grid gap-1.5 text-slate-600">{lines.map((l) => <li key={l}>· {l}</li>)}</ul>
-      </Panel>
-    </>
-  );
-}
 function Contests({ ro }: { ro?: boolean }) {
   return (
     <>

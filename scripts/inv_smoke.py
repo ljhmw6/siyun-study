@@ -24,7 +24,7 @@ def png():  # 2x2 빨간 점 PNG
 C, P, R = keys["lab_child"], keys["parent"], keys["child"]
 s, r = call("x" * 20, "inv.home"); check("틀린 키 거부", s == 401, s)
 s, r = call(R, "inv.home"); check("루틴 아이 키로는 발명 연구소 못 들어옴", s == 401, s)
-for op in ["inv.home", "inv.project.list", "inv.problem.list", "inv.idea.list", "inv.events", "inv.roadmap"]:
+for op in ["inv.home", "inv.project.list", "inv.problem.list", "inv.idea.list", "inv.events", "inv.roadmap", "inv.safety.pending"]:
     s, r = call(C, op); check(f"아이 {op}", s == 200, r)
     s, r = call(P, op); check(f"부모 {op}", s == 200, r)
 s, r = call(C, "inv.roadmap"); check("2027 로드맵 5단계", len(r.get("data", [])) == 5, r)
@@ -34,6 +34,12 @@ for op, a in [("inv.problem.save", {"fields": {"title": "x", "discomfort": "y"}}
               ("inv.idea.add", {"project_id": Z, "fields": {"title": "x", "how": "y"}}), ("inv.idea.pick", {"project_id": Z, "idea_id": Z, "reason": "x"}),
               ("inv.project.status", {"id": Z, "status": "done"}), ("inv.file.add", {"owner_kind": "inv_problem", "owner_id": Z, "data_url": png()})]:
     s, r = call(P, op, a); check(f"부모는 {op} 불가(보기만)", s == 403, s)
+for op, a in [("inv.research.save", {"project_id": Z, "fields": {"name": "x"}}), ("inv.design.save", {"project_id": Z, "fields": {"title": "x"}}),
+              ("inv.build.save", {"project_id": Z, "fields": {"did": "x"}}), ("inv.exp.save", {"project_id": Z, "fields": {"title": "x", "purpose": "y"}}),
+              ("inv.trial.add", {"experiment_id": Z, "fields": {"observation": "x"}}), ("inv.improve.add", {"project_id": Z, "fields": {"changed": "x", "reason": "y"}})]:
+    s, r = call(P, op, a); check(f"부모는 {op} 불가(시윤이 몫)", s == 403, s)
+s, r = call(C, "inv.safety.check", {"design_id": Z, "decision": "ok"}); check("아이는 안전 확인 못 함", s == 403, s)
+s, r = call(P, "inv.safety.check", {"design_id": Z, "decision": "hold"}); check("보류는 이유가 있어야", s == 400, r)
 s, r = call(C, "inv.problem.save", {"fields": {"title": "  "}}); check("빈 제목 거부", s == 400, r)
 s, r = call(C, "inv.problem.save", {"fields": {"title": "x"}}); check("불편한 점 없으면 거부", s == 400, r)
 s, r = call(C, "inv.problem.save", {"fields": {"title": "x", "discomfort": "y", "frequency": "hourly"}}); check("잘못된 빈도 거부", s == 400, r)
@@ -83,6 +89,56 @@ if WRITE:
     check("대시보드에 프로젝트·다음 할 일", any(p["id"] == p1 and p.get("next") for p in h.get("projects", [])), h.get("projects"))
     check("로드맵 숫자가 실제 기록으로 늘어남", any(g.get("have", 0) >= 1 for g in h.get("roadmap", [{}])[0].get("goals", []) if g.get("metric") == "problems"), h.get("roadmap", [{}])[0].get("goals"))
     s, r = call(P, "inv.project.get", {"id": p1}); check("부모도 같은 프로젝트를 봄", s == 200 and r["data"]["project"]["id"] == p1, s)
+
+    # ---------- Phase 2: 조사·설계·안전 확인·제작·실험·개선 ----------
+    s, r = call(C, "inv.research.save", {"project_id": p1, "fields": {"name": T + "우산 빗물 제거기", "what": "우산을 넣으면 솔이 물을 닦음", "limits": "비싸고 커", "difference": "내 건 통 하나로 간단", "sure": "checked"}}); check("출처 없이 '확인함' 거부", s == 400, r)
+    s, r = call(C, "inv.research.save", {"project_id": p1, "fields": {"name": T + "우산 빗물 제거기", "what": "우산을 넣으면 솔이 물을 닦음", "limits": "비싸고 커", "difference": "내 건 통 하나로 간단", "sure": "checked", "source_url": "ftp://x"}}); check("http 아닌 출처 거부", s == 400, r)
+    s, r = call(C, "inv.research.save", {"project_id": p1, "fields": {"name": T + "우산 빗물 제거기", "what": "솔이 물을 닦음", "limits": "비싸고 커", "difference": "내 건 통 하나로 간단", "sure": "checked", "source_note": "마트 입구에서 봄"}}); check("기존 제품 조사(출처 있음)", s == 200, r); rs1 = r.get("data", {}).get("id")
+    s, r = call(C, "inv.research.save", {"project_id": p1, "fields": {"name": T + "흡수 소재", "kind": "principle", "what": "물을 빨아들이는 원리일 것 같아"}}); check("원리 조사(추측)", s == 200, r)
+    s, r = call(C, "inv.research.save", {"id": rs1, "fields": {"name": T + "우산 빗물 제거기", "what": "솔 두 개가 물을 닦음", "sure": "checked", "source_note": "마트 입구"}}); check("조사 고치기", s == 200, r)
+    s, r = call(C, "inv.file.add", {"owner_kind": "inv_research", "owner_id": rs1, "data_url": png()}); check("조사 사진", s == 200, r)
+    s, r = call(C, "inv.build.save", {"project_id": p1, "fields": {"did": "x"}}); check("설계 없이 제작 기록 거부", s == 400, r)
+    s, r = call(C, "inv.design.save", {"project_id": p1, "fields": {"title": T + "기울어진 우산꽂이", "how": "바닥이 기울어 물이 한쪽 통으로", "parts": [{"name": "통", "role": "물 모으기"}, {"name": "받침", "role": "기울기"}], "materials": [{"name": "우유팩", "qty": "2개"}], "steps": ["우유팩 자르기", "받침 붙이기"], "difficulty": "normal", "hazards": ["sharp"], "hazard_note": "칼로 우유팩 자르기"}})
+    check("설계 1(칼 사용 표시)", s == 200 and r["data"]["version"] == 1, r); d1 = r.get("data", {}).get("id")
+    s, r = call(C, "inv.file.add", {"owner_kind": "inv_design", "owner_id": d1, "data_url": png(), "drawing": True}); check("설계도 그림", s == 200, r)
+    s, r = call(C, "inv.design.save", {"project_id": p1, "fields": {"title": T + "x", "hazards": ["fire"]}}); check("모르는 위험 표시 거부", s == 400, r)
+    s, r = call(C, "inv.build.save", {"project_id": p1, "fields": {"did": "우유팩 자름"}}); check("안전 확인 전 제작 거부(DB 규칙)", s == 400 and "안전" in r.get("error", ""), r)
+    s, r = call(P, "inv.safety.pending"); check("부모 화면에 안전 확인 대기", any(x["id"] == d1 for x in r.get("data", [])), r)
+    s, r = call(C, "inv.project.get", {"id": p1}); check("다음 할 일 = 안전 확인 기다림", "안전" in r["data"]["project"]["next"], r["data"]["project"]["next"])
+    s, r = call(P, "inv.safety.check", {"design_id": d1, "decision": "hold", "note": "칼 대신 가위로 바꿔 줘"}); check("부모 안전 보류(이유)", s == 200, r)
+    s, r = call(C, "inv.build.save", {"project_id": p1, "fields": {"did": "우유팩 자름"}}); check("보류 중엔 제작 거부", s == 400, r)
+    s, r = call(P, "inv.safety.check", {"design_id": d1, "decision": "ok", "note": "어른과 함께 가위 사용"}); check("부모 안전 확인", s == 200, r)
+    s, r = call(C, "inv.build.save", {"project_id": p1, "fields": {"did": "우유팩을 반으로 잘랐어", "materials": "우유팩 2개, 테이프", "problem": "테이프가 물에 떨어짐", "solution": "방수 테이프로 바꿈"}}); check("제작 기록", s == 200, r); b1 = r.get("data", {}).get("id")
+    s, r = call(C, "inv.file.add", {"owner_kind": "inv_build", "owner_id": b1, "data_url": png()}); check("제작 사진", s == 200, r)
+    s, r = call(C, "inv.build.save", {"id": b1, "fields": {"did": "우유팩을 반으로 잘랐어", "materials": "우유팩 2개, 방수 테이프", "finished": True}}); check("제작 완료 체크", s == 200, r)
+    s, r = call(C, "inv.exp.save", {"project_id": p1, "fields": {"title": T + "x"}}); check("목적 없는 실험 거부", s == 400, r)
+    s, r = call(C, "inv.exp.save", {"project_id": p1, "fields": {"title": T + "물 모으기 실험", "purpose": "바닥이 덜 젖는지", "hypothesis": "기울이면 물이 통에 다 모여", "method": "젖은 우산을 10분 세워 둠", "compare": "그냥 세워 둘 때 vs 내 우산꽂이", "measures": "바닥 물 자국 크기(cm)"}}); check("실험 계획", s == 200, r); e1 = r.get("data", {}).get("id")
+    s, r = call(C, "inv.exp.result", {"id": e1, "result": "x"}); check("회차 없이 결과 정리 거부", s == 400, r)
+    s, r = call(C, "inv.trial.add", {"experiment_id": e1, "fields": {"conditions": "우산 1개, 10분", "observation": "통에 물이 조금 모였어", "measurements": [{"item": "물 자국", "mine": "3", "base": "12", "unit": "cm"}], "unexpected": "받침 옆으로 샜어", "cause_guess": "기울기가 너무 작아서"}}); check("1회차", s == 200 and r["data"]["round"] == 1, r); t1 = r.get("data", {}).get("id")
+    s, r = call(C, "inv.file.add", {"owner_kind": "inv_trial", "owner_id": t1, "data_url": png()}); check("실험 사진", s == 200, r)
+    s, r = call(C, "inv.trial.add", {"experiment_id": e1, "fields": {"observation": "비슷했어", "measurements": [{"item": "물 자국", "mine": "4", "base": "11", "unit": "cm"}]}}); check("2회차(번호 자동)", s == 200 and r["data"]["round"] == 2, r)
+    s, r = call(C, "inv.exp.result", {"id": e1, "result": "물 자국이 12cm→3~4cm로 줄었어", "interpretation": "기울기가 효과 있지만 옆으로 새는 게 문제"}); check("실험 결과 정리", s == 200, r)
+    s, r = call(C, "inv.exp.save", {"project_id": p1, "fields": {"title": T + "드라이기 말리기", "purpose": "빨리 마르는지", "hazards": ["electric", "heat"]}}); check("위험 실험 계획", s == 200, r); e2 = r.get("data", {}).get("id")
+    s, r = call(C, "inv.trial.add", {"experiment_id": e2, "fields": {"observation": "x"}}); check("위험 실험은 안전 확인 전 기록 거부", s == 400, r)
+    s, r = call(C, "inv.improve.add", {"project_id": p1, "fields": {"changed": "받침을 더 높게", "reason": ""}}); check("이유 없는 개선 거부", s == 400, r)
+    s, r = call(C, "inv.improve.add", {"project_id": p1, "fields": {"changed": "받침을 2cm 더 높게, 옆에 벽", "reason": "1·2회차에 옆으로 샜어", "expected": "물이 다 통으로 감"}, "design": {"title": T + "기울어진 우산꽂이 2", "how": "더 기울이고 옆벽", "materials": [{"name": "우유팩", "qty": "3개"}]}})
+    check("개선(새 설계 버전 생김)", s == 200, r); m1 = r.get("data", {}).get("id")
+    s, r = call(C, "inv.file.add", {"owner_kind": "inv_improvement", "owner_id": m1, "data_url": png(), "caption": "after"}); check("개선 후 사진", s == 200, r)
+    s, r = call(C, "inv.improve.retest", {"id": m1}); check("재실험 내용 없으면 거부", s == 400, r)
+    s, r = call(C, "inv.improve.retest", {"id": m1, "experiment_id": e1, "note": "3회차는 고친 걸로 할게"}); check("재실험 연결", s == 200, r)
+    s, r = call(C, "inv.work", {"project_id": p1}); w = r.get("data", {})
+    check("설계 버전 2개, 예전 설계 그대로", [d["version"] for d in w.get("designs", [])] == [2, 1] and w["designs"][1]["title"].endswith("기울어진 우산꽂이"), [d.get("version") for d in w.get("designs", [])])
+    check("새 설계는 위험 표시 없어 바로 가능", w["designs"][0]["safe"] is True and w["designs"][1]["safety"][0]["decision"] == "ok", w["designs"][0].get("safe"))
+    check("조사 2개·사진", len(w.get("research", [])) == 2 and any(x["files"] for x in w["research"]), len(w.get("research", [])))
+    check("제작 기록·완료·사진", len(w.get("builds", [])) == 1 and w["builds"][0]["finished"] and w["builds"][0]["files"], w.get("builds"))
+    ex = next((e for e in w.get("experiments", []) if e["id"] == e1), {})
+    check("실험 회차 2개·측정값·결과", len(ex.get("trials", [])) == 2 and ex["trials"][0]["measurements"][0]["base"] == "12" and ex.get("result"), ex.get("trials"))
+    check("개선: 1번→2번 설계 연결, 재실험", w.get("improvements", [{}])[0].get("from_version") == 1 and w["improvements"][0]["to_version"] == 2 and w["improvements"][0]["retest_title"], w.get("improvements"))
+    s, r = call(P, "inv.work", {"project_id": p1}); check("부모도 설계·실험 기록을 봄", s == 200 and len(r["data"]["experiments"]) == 2, s)
+    s, r = call(C, "inv.project.get", {"id": p1}); ev = [e["kind"] for e in r["data"]["events"]]
+    check("이력: 조사·설계·안전·제작·실험·개선", all(k in ev for k in ["research_add", "design_add", "design_version", "safety_hold", "safety_ok", "build_add", "build_done", "exp_add", "trial_add", "exp_result", "improve_add", "improve_retest"]), ev)
+    s, r = call(C, "inv.roadmap"); g = next((g for g in r["data"][0]["goals"] if g.get("metric") == "builds"), {})
+    check("로드맵 '모형 1개'에 완성한 제작 반영", g.get("have", 0) >= 1, g)
     s, r = call(C, "inv.file.remove", {"id": f1}); check("올린 지 7일 안 사진 지우기", s == 200, r)
 
 print(f"\n{ok}개 통과, {fail}개 실패")
