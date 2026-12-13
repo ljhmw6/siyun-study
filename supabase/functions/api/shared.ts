@@ -61,3 +61,16 @@ export function normalize(s: unknown): string {
 // 아이 행동 기록 종류(아이가 남기는 것 / 부모가 남기는 것)
 export const CHILD_EVENTS = ["pause", "resume", "away", "help", "self_check"];
 export const PARENT_EVENTS = ["prompt_start", "parent_help", "parent_did"];
+
+// 12/13 지향: 누적 복습(맞힌 뒤 날짜 지나 다시 푸는 문제)은 하루 5개까지. 처음 틀려서 맞을 때까지 다시 푸는 오답은 세지 않는다.
+// 개수는 app_settings wrong_review_daily_max {n}, 없으면 5. 오늘 이미 시작한 복습 문제는 계속 풀 수 있다.
+export async function reviewDailyMax(): Promise<number> {
+  const cfg = must(await db().from("app_settings").select("value").eq("key", "wrong_review_daily_max").maybeSingle()) as any;
+  const n = Number(cfg?.value?.n);
+  return Number.isFinite(n) && n > 0 ? n : 5;
+}
+export async function reviewTouchedToday(): Promise<string[]> {
+  const start = new Date(`${seoulToday()}T00:00:00+09:00`).toISOString();
+  const rows = must(await db().from("attempts").select("wrong_item_id").eq("kind", "review").gte("created_at", start).not("wrong_item_id", "is", null)) as any[];
+  return [...new Set(rows.map((r) => r.wrong_item_id as string))];
+}

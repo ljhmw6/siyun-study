@@ -740,11 +740,22 @@ function Arith({ item, api, onClose }: Any) {
 function Wrong({ api, say, reload }: Any) {
   const [list, setList] = useState<Any[] | null>(null);
   // 채점 기다리는 제출이 있는 오답(누적 복습은 내도 상태가 그대로라 따로 받아서 '확인하는 중'으로 옮긴다)
-  const load = useCallback(() => Promise.all([api("wrong.list"), api("wrongq.pending").catch(() => [])]).then(([ws, pend]: Any[]) =>
-    setList(ws.map((w: Any) => ({ ...w, review_pending: w.review_pending || (w.status === "reviewing" && pend.includes(w.id)) })))), [api]);
+  const [cap, setCap] = useState<{ max: number; used: string[] }>({ max: 5, used: [] });
+  const load = useCallback(() => Promise.all([api("wrong.list"), api("wrongq.pending").catch(() => []), api("wrongq.today").catch(() => null)]).then(([ws, pend, today]: Any[]) => {
+    if (today) setCap(today);
+    setList(ws.map((w: Any) => ({ ...w, review_pending: w.review_pending || (w.status === "reviewing" && pend.includes(w.id)) })));
+  }), [api]);
   useEffect(() => { load(); }, [load]);
   if (!list) return <Loading />;
-  const todo = list.filter((w) => !w.review_pending && (["wrong_confirmed", "retry_waiting", "remedial_needed", "reviewing"].includes(w.status) || w.reviewDue));
+  const todoAll = list.filter((w) => !w.review_pending && (["wrong_confirmed", "retry_waiting", "remedial_needed", "reviewing"].includes(w.status) || w.reviewDue));
+  // 12/13 지향: 누적 복습(맞힌 뒤 다시 보는 문제)은 하루 cap.max(기본 5)개까지. 처음 틀려서 맞을 때까지 푸는 오답은 제한 없음.
+  // 오늘 이미 시작한 복습은 계속 보여 주고, 남은 자리만큼 복습 날짜가 빠른 것부터 고른다.
+  const isReview = (w: Any) => w.status === "reviewing" || w.reviewDue;
+  const reviews = todoAll.filter(isReview).sort((a, b) => String(a.next_review_date ?? "").localeCompare(String(b.next_review_date ?? "")));
+  let room = Math.max(0, cap.max - cap.used.length);
+  const reviewToday = reviews.filter((w) => cap.used.includes(w.id) || (room > 0 && room-- > 0));
+  const later = reviews.length - reviewToday.length;
+  const todo = [...todoAll.filter((w) => !isReview(w)), ...reviewToday];
   const waiting = list.filter((w) => w.status === "retry_submitted" || w.review_pending);
   return (
     <>
@@ -752,8 +763,9 @@ function Wrong({ api, say, reload }: Any) {
       <p className="mb-4 mt-1 text-slate-500">틀려도 괜찮아. 왜 틀렸는지 알고 고치면 실력이 쑥 커져.</p>
       <Polish api={api} say={say} />
       <Praise api={api} />
-      {!todo.length && !waiting.length && <Empty icon="🎉">지금 다시 볼 문제가 없어.</Empty>}
+      {!todo.length && !waiting.length && !later && <Empty icon="🎉">지금 다시 볼 문제가 없어.</Empty>}
       <div className="grid items-start lg:grid-cols-2 lg:gap-x-4">{todo.map((w) => <WrongCard key={w.id} w={w} api={api} say={say} reload={() => { load(); reload(); }} />)}</div>
+      {later > 0 && <Card className="mb-3 bg-slate-50 text-slate-600">📅 복습은 하루 {cap.max}개까지만 하자. 남은 복습 {later}개는 내일부터 이어서 나와.</Card>}
       {waiting.length > 0 && <><H>부모님이 확인하는 중</H>{waiting.map((w) => <Card key={w.id} className="mb-2">{w.question?.prompt ?? "문제"} <Pill tone="amber">확인 중</Pill></Card>)}</>}
     </>
   );
