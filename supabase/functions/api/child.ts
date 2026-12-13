@@ -1,6 +1,6 @@
 // 아이 화면용 API. 정답·해설(조건부)·부모 메모·관찰 기록은 절대 내보내지 않는다.
 import { TIME_EVENTS } from "./timing.ts";
-import { addDays, CAUSES, CHILD_EVENTS, db, HttpError, mondayOf, must, req, seoulToday, weekday, WRONG_OPEN } from "./shared.ts";
+import { addDays, CAUSES, CHILD_EVENTS, db, HttpError, mondayOf, must, req, reviewDailyMax, reviewTouchedToday, seoulToday, weekday, WRONG_OPEN } from "./shared.ts";
 import { activeMinutes, afterGraded, applyRetryResult, assertChildCanSee, autoGrade, awardXp, closeWrongReviewIfClear, coinNote, ensureWrongReview, openWrong, Q_PUBLIC, selfStartOk, setWrongStatus, withImages } from "./domain.ts";
 import { makeSet } from "./arith.ts";
 import { applyStudyTimes } from "./progress.ts";
@@ -453,6 +453,10 @@ export const child: Record<string, H> = {
     // 이미 낸 답이 부모 채점을 기다리면 또 만들지 않는다(두 번 누르기·복습 화면에 남아 다시 내기 방지)
     const waiting = must(await d().from("attempts").select("id").eq("wrong_item_id", w.id).eq("status", "submitted").limit(1)) as any[];
     if (waiting.length) return { pending: true, duplicate: true };
+    if (reviewDue || w.status === "reviewing") {
+      const touched = await reviewTouchedToday();
+      if (!touched.includes(w.id) && touched.length >= await reviewDailyMax()) throw new HttpError(409, "오늘 복습은 여기까지야. 나머지는 내일 하자");
+    }
     if (reviewDue) await setWrongStatus(w.id, "reviewing", "child", "누적 복습 시작");
     const kind = reviewDue || w.status === "reviewing" ? "review" : w.status === "remedial_needed" ? "remedial" : "retry";
     const qid = b.question_id && w.status === "remedial_needed" ? b.question_id : (w.retry_question_id ?? w.question_id);

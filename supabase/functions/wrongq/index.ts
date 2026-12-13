@@ -27,6 +27,14 @@ const ops: Record<string, () => Promise<unknown>> = {
     const r = await sql`select distinct wrong_item_id from public.attempts where wrong_item_id is not null and status = 'submitted'`;
     return r.map((x) => x.wrong_item_id as string);
   },
+  // 12/13 지향: 누적 복습은 하루 5개까지(처음 틀린 오답은 세지 않음). 오늘 시작한 복습 문제 id와 한도를 알려 준다.
+  // api/domain.ts reviewDailyMax·reviewTouchedToday와 같은 기준. DB 트리거 attempts_review_daily_cap이 한 번 더 막는다.
+  async "wrongq.today"() {
+    const cfg = await sql`select value from public.app_settings where key = 'wrong_review_daily_max'`;
+    const n = Number(cfg[0]?.value?.n);
+    const r = await sql`select distinct wrong_item_id from public.attempts where kind = 'review' and wrong_item_id is not null and created_at >= (date_trunc('day', now() at time zone 'Asia/Seoul') at time zone 'Asia/Seoul')`;
+    return { max: Number.isFinite(n) && n > 0 ? n : 5, used: r.map((x) => x.wrong_item_id as string) };
+  },
 };
 
 Deno.serve(async (request) => {
