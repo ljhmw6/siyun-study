@@ -276,7 +276,8 @@ export const worker: Record<string, H> = {
     }
     return out;
   },
-  // 처리 지침 전체: docs/AI_처리지침.md
+  // 처리 지침 전체: docs/AI_처리지침.md (먼저 docs/출제지침_공통.md: 시윤 특성·해석 원칙·과목별 출제 기준, 12/13)
+  //   12/13: error_type은 0-2 목록, 맞았지만 과정 오류는 reason에 '맞았지만 보완 추천', 영작 analysis.writing.meaning, 수학 similar_gen은 같은 개념·다른 조건
   // output 형식: photo_assist/essay_assist {items:[{attempt_answer_id?,question_id?,number?,suggest_correct,confidence,reason,feedback(시윤이에게 보내는 글, 반말),cause?,analysis}], causes?, summary}
   //   수학·과학·영작은 items[].analysis(풀이 분석 기준 12항목, 영작은 analysis.writing 추가)를 꼭 채움 → DB 트리거가 solve_analyses에 저장, 보고서가 참고
   //   items[].feedback은 부모 채점 화면 '시윤이에게 보여줄 한마디' 칸에 미리 채워진다
