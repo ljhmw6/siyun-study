@@ -98,6 +98,8 @@ async function buildSchedule(from: string, to: string) {
   const settings = must(await d().from("subject_settings").select("*").eq("active", true)) as any[];
   const subjects = must(await d().from("subjects").select("code,name,mode,seq").order("seq")) as any[];
   const eng = must(await d().from("english_activities").select("*").eq("active", true).order("seq")) as any[];
+  // 일요일 '발명 노트'(시윤랩 발명 연구소, 12/13~). 그 주에 문제 노트를 쓰면 DB 트리거(lab.inv_weekly_done)가 자동 완료
+  const inv = (must(await d().from("app_settings").select("value").eq("key", "invention_weekly").maybeSingle()) as any)?.value;
   const allPlans = must(await d().from("progress_plans").select("subject,start_date")) as any[];
   // 계획이 있는데 아직 시작 전인 날은 그 과목 칸을 만들지 않는다
   const notStarted = (subject: string, date: string) => { const ps = allPlans.filter((p) => p.subject === subject); return ps.length > 0 && ps.every((p) => p.start_date > date); };
@@ -106,7 +108,7 @@ async function buildSchedule(from: string, to: string) {
   let created = 0;
   for (let date = from; date <= to; date = addDays(date, 1)) {
     const wd = weekday(date);
-    const keep = must(await d().from("schedule_items").select("kind,subject,english_activity_id").eq("date", date)) as any[];
+    const keep = must(await d().from("schedule_items").select("kind,subject,english_activity_id,title").eq("date", date)) as any[];
     const rows: any[] = [];
     let seq = 10;
     for (const s of subjects) {
@@ -175,6 +177,7 @@ async function buildSchedule(from: string, to: string) {
     const openW = date === seoulToday() ? must(await d().from("wrong_items").select("id").in("status", ["wrong_confirmed", "retry_waiting", "remedial_needed"])) as any[] : [];
     if ((due.length || openW.length) && !keep.some((k) => k.kind === "wrong_review")) rows.push({ date, kind: "wrong_review", title: "오답 다시 풀기", detail: due.length ? `복습할 문제 ${due.length}개` : null, minutes: 15, seq: seq++, source: "rule" });
     if (wd === 0 && !keep.some((k) => k.kind === "reflection")) rows.push({ date, kind: "reflection", title: "이번 주 돌아보기", minutes: 15, seq: seq++, source: "rule" });
+    if (wd === 0 && inv?.active && !keep.some((k: any) => k.kind === "checkin" && k.title === (inv.title ?? "발명 노트"))) rows.push({ date, kind: "checkin", title: inv.title ?? "발명 노트", detail: "이번 주에 불편했던 것 하나를 발명 연구소 문제 노트에 적기", minutes: inv.minutes ?? 15, seq: 90, source: "rule" });
     if (rows.length) { must(await d().from("schedule_items").insert(rows)); created += rows.length; }
   }
   await applyStudyTimes(from, to);

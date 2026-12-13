@@ -3,8 +3,10 @@
 const LAB_URL = process.env.NEXT_PUBLIC_LAB_URL ?? "https://xooszsltrpfzzksjnbbb.supabase.co/functions/v1/lab";
 export const LAB_NAME = "시윤랩";
 
+// 발명 연구소(inv.*)는 작은 inv 함수로 간다(같은 키)
+const INV_URL = process.env.NEXT_PUBLIC_INV_URL ?? LAB_URL.replace(/\/lab$/, "/inv");
 export async function labCall<T = any>(key: string, op: string, args: Record<string, unknown> = {}): Promise<T> { // eslint-disable-line @typescript-eslint/no-explicit-any
-  const res = await fetch(LAB_URL, { method: "POST", headers: { "content-type": "application/json", "x-access-key": key }, body: JSON.stringify({ op, args }) });
+  const res = await fetch(op.startsWith("inv.") ? INV_URL : LAB_URL, { method: "POST", headers: { "content-type": "application/json", "x-access-key": key }, body: JSON.stringify({ op, args }) });
   const j = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(j.error ?? `오류 ${res.status}`);
   return j.data as T;
