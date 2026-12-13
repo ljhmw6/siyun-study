@@ -95,7 +95,7 @@ export async function lessonReport(from: string, to: string) {
       };
     }).sort((a, b) => a.date.localeCompare(b.date));
   };
-  const ss = ok(await range(d().from("vocab_sessions").select("part_number,warmup_correct,warmup_total,final_correct,final_total,started_at,completed_at,schedule_item_id").eq("status", "done"))) as any[];
+  const ss = ok(await range(d().from("vocab_sessions").select("part_number,warmup_correct,warmup_total,final_correct,final_total,deep_correct,deep_total,started_at,completed_at,schedule_item_id").eq("status", "done"))) as any[];
   const ktm = await timeOf(ss);
   const wp = ok(await d().from("vocab_word_progress").select("word_id,status,wrong_count,correct_count")) as any[];
   const status: Record<string, number> = { new: 0, learning: 0, review: 0, mastered: 0 };
@@ -106,7 +106,7 @@ export async function lessonReport(from: string, to: string) {
     grammar: await one("grammar_progress", "grammar_lessons"),
     society: await one("social_progress", "social_lessons"),
     kvocab: {
-      sessions: ss.map((s) => ({ part: s.part_number, date: kst(s.completed_at), warmup: s.warmup_total ? `${s.warmup_correct}/${s.warmup_total}` : null, final: `${s.final_correct}/${s.final_total}`, ...ktm(s) })).sort((a, b) => a.date.localeCompare(b.date)),
+      sessions: ss.map((s) => ({ part: s.part_number, date: kst(s.completed_at), warmup: s.warmup_total ? `${s.warmup_correct}/${s.warmup_total}` : null, final: `${s.final_correct}/${s.final_total}`, deep: s.deep_total ? `${s.deep_correct ?? 0}/${s.deep_total}` : null, ...ktm(s) })).sort((a, b) => a.date.localeCompare(b.date)),
       word_status: status,
       often_wrong: often.map((w) => { const x = words.find((v) => v.id === w.word_id); return { word: x?.korean_word ?? null, english: x?.english_word ?? null, wrong: w.wrong_count, right: w.correct_count }; }),
     },

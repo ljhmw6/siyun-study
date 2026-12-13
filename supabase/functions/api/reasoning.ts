@@ -1,4 +1,4 @@
-// 사회·과학 사고 유형별 누적 관리 (지향 12/12, docs/출제지침_사회과학.md 6·9장)
+// 사회·과학·국어 어휘 사고 유형별 누적 관리 (지향 12/12, docs/출제지침_사회과학.md 6·9장)
 // - 문제마다 questions.data.rtype(A~F). 처음 푼 답(attempts.kind first) 기준 유형별 정답률, 주별 흐름
 // - 틀린 보기로 본 원인: question_keys.answer.why — 객관식은 보기 순서대로 원인 배열(정답 자리는 null), 그 밖의 문제는 원인 하나(문자열)
 // - 서술형 5항목: AI 판독(solve_analyses.a.reason, docs/AI_처리지침.md 1-3)
@@ -73,6 +73,29 @@ export async function reasonStats(b: any = {}) {
       wrongFirst.push({ answer_id: a.id, question_id: q.id, subject: q.subject, rtype: t, date: day, why: w });
     }
   }
+  // 국어 어휘(12/13~): 회차 문제(vocab_sessions)에 rtype·틀린 보기 원인(why)이 들어 있다. 파고들기는 첫 시도 기준
+  by.kvocab = {}; weekly.kvocab = {};
+  for (const t of RTYPES) { by.kvocab[t] = { all: cell(), period: cell(), why: {} }; weekly.kvocab[t] = weekStarts.map(cell); }
+  const vs = ok(await d().from("vocab_sessions").select("id,part_number,warmup,check2,deep,final,updated_at")) as any[];
+  for (const s of vs) for (const stage of ["deep", "final", "warmup", "check2"]) for (const q of (s[stage] ?? []) as any[]) {
+    if (q.picked === undefined || q.picked === null || !q.rtype || !by.kvocab[q.rtype]) continue;
+    if (stage === "check2" && q.type !== "match") continue;
+    const t = q.rtype, g = by.kvocab[t];
+    const day = kst(q.at ?? s.updated_at);
+    g.all.n++; if (q.correct) g.all.ok++;
+    const wi = weekStarts.findIndex((w) => day >= w && day <= addDays(w, 6));
+    if (wi >= 0) { weekly.kvocab[t][wi].n++; if (q.correct) weekly.kvocab[t][wi].ok++; }
+    if (day < from || day > to) continue;
+    g.period.n++; if (q.correct) g.period.ok++;
+    if (!q.correct) {
+      const first = q.type === "deep" ? q.first_pick ?? q.picked : q.picked;
+      const w = Array.isArray(q.why) && typeof first === "number" ? q.why[first] ?? null : null;
+      if (w) g.why[w] = (g.why[w] ?? 0) + 1;
+      wrongFirst.push({ answer_id: `${s.id}:${q.id}`, question_id: null, subject: "kvocab", rtype: t, date: day, why: w, prompt: String(q.text ?? q.ask ?? q.prompt ?? "").slice(0, 80) });
+    }
+  }
+  const ALL = [...SUBJ, "kvocab"];
+
   const types = (s: string) => RTYPES.map((t) => {
     const g = by[s][t];
     return { key: t, name: RTYPE_NAME[t], n: g.period.n, ok: g.period.ok, rate: pct(g.period.ok, g.period.n), all_n: g.all.n, all_rate: pct(g.all.ok, g.all.n),
@@ -97,7 +120,7 @@ export async function reasonStats(b: any = {}) {
   };
 
   // 반복해서 약한 유형: 지금까지 3문제 이상인데 정답률 60% 미만
-  const weak = SUBJ.flatMap((s) => types(s).filter((t) => t.all_n >= 3 && (t.all_rate ?? 100) < 60).map((t) => ({ subject: s, rtype: t.key, name: t.name, n: t.all_n, rate: t.all_rate, top_why: Object.entries(t.why).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null })));
+  const weak = ALL.flatMap((s) => types(s).filter((t) => t.all_n >= 3 && (t.all_rate ?? 100) < 60).map((t) => ({ subject: s, rtype: t.key, name: t.name, n: t.all_n, rate: t.all_rate, top_why: Object.entries(t.why).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null })));
 
   // 같은 유형 새 상황 문제가 아직 없는 열린 오답
   const open = tagged.filter((w) => OPEN.includes(w.status));
@@ -108,7 +131,7 @@ export async function reasonStats(b: any = {}) {
     return { wrong_id: w.id, subject: w.subject, rtype: q?.data?.rtype, name: RTYPE_NAME[q?.data?.rtype] ?? "", prompt: String(q?.prompt ?? "").slice(0, 80), why: f?.why ?? null, date: kst(w.created_at) };
   });
 
-  return { from, to, why_names: WHY, subjects: SUBJ.map((s) => ({ subject: s, types: types(s) })), picked, essay, weak, need_new: needNew,
+  return { from, to, why_names: WHY, subjects: ALL.map((s) => ({ subject: s, types: types(s) })), picked, essay, weak, need_new: needNew,
     wrong_first: wrongFirst.slice(-60) };
 }
 

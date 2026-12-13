@@ -1,11 +1,11 @@
 "use client";
-// 사회·과학 사고 유형별 누적 관리 (지향 12/12, docs/출제지침_사회과학.md 9장). 자료: insight 함수 insight.reason
+// 사회·과학·국어 어휘 사고 유형별 누적 관리 (지향 12/12, 국어 12/13, docs/출제지침_사회과학.md 9장). 자료: insight 함수 insight.reason
 import { useCallback, useEffect, useState } from "react";
 import { Btn, Card, H, Pill } from "../ui";
 
 type Any = any;
 type P = { api: (op: string, a?: Any) => Promise<Any>; say: (m: string) => void };
-const SUBJ: Record<string, string> = { science: "과학", society: "사회" };
+const SUBJ: Record<string, string> = { science: "과학", society: "사회", kvocab: "국어 어휘" };
 const BY: Record<string, string> = { child: "시윤이 생각", parent: "부모 판단", ai: "AI 판독" };
 const md = (d: string) => d.slice(5).replace("-", "/");
 
@@ -26,7 +26,7 @@ export function Reasoning({ api, say, data }: P & { data?: Any }) {
   for (const s of r.subjects ?? []) for (const t of s.types) for (const [k, n] of Object.entries(t.why ?? {})) whyAll[k] = (whyAll[k] ?? 0) + Number(n);
   return (
     <>
-      <H>사회·과학 사고 유형별</H>
+      <H>사회·과학·국어 사고 유형별</H>
       <p className="-mt-2 mb-2 text-sm text-slate-400">처음 푼 답 기준 · 막대는 최근 4주({md(r.from)}~{md(r.to)}), 오른쪽은 주별 흐름</p>
       {!total ? <Card className="!p-4"><p className="text-slate-500">12/14부터 유형이 붙은 문제를 풀면 여기에 쌓여요.</p></Card> : <>
         {r.subjects.filter((s: Any) => s.types.some((t: Any) => t.all_n)).map((s: Any) => (
