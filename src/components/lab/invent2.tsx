@@ -10,6 +10,7 @@ import {
   RESEARCH_KIND_LABEL, SURE, SURE_LABEL, SURE_TONE,
 } from "@/lib/invention";
 import { Attach, Empty, InvChip, md, mdt, Thumbs, upload, useLoad, type Any, type Api, type Ctx, type Say } from "./invent";
+import { CoachThread } from "./invent3";
 
 const ymd = (v: unknown) => { const s = String(v ?? "").slice(0, 10); return s ? `${Number(s.slice(5, 7))}/${Number(s.slice(8, 10))}` : ""; };
 const todayKST = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
@@ -106,6 +107,7 @@ export function ResearchPanel({ api, say, ro, project, rows, reload }: { api: Ap
           <Thumbs files={r.files} />
         </div>))}</div> : <div className="mt-2"><Empty>{ro ? "아직 조사 기록이 없어요." : "아직 없어. 비슷한 물건을 하나 찾아 적어 봐."}</Empty></div>}
       {!ro && <div className="mt-3"><CoachBox items={coachResearch(rows)} /></div>}
+      <CoachThread api={api} say={say} ro={ro} kind="research" id={project.id} />
       {form && <ResearchForm api={api} say={say} project={project} init={form} close={() => setForm(null)} saved={() => { setForm(null); reload(); }} />}
     </Panel>
   );
@@ -165,6 +167,7 @@ function MakeBoard({ api, say, ro, pid }: { api: Api; say: Say; ro?: boolean; pi
           <div className="flex flex-wrap items-center gap-2"><b className="flex-1 text-slate-800">설계도 {d ? `· ${d.version}번째` : ""}</b>{!ro && <Btn size="sm" kind={d ? "sub" : "main"} onClick={() => setDform(d ? { ...d, change_reason: "" } : { title: w.final?.title ?? "", how: w.final?.how ?? "" })}>{d ? "설계 고치기(새 버전)" : "＋ 첫 설계"}</Btn>}</div>
           {d ? <DesignView d={d} /> : <div className="mt-2"><Empty>{ro ? "아직 설계가 없어요." : "부품, 재료, 만드는 순서를 적고 설계도를 그려 봐."}</Empty></div>}
           {d && ro && !d.safe && d.hazards?.length > 0 && <SafetyBox api={api} say={say} target={{ design_id: d.id }} done={load} />}
+          {d && <CoachThread key={d.id} api={api} say={say} ro={ro} kind="design" id={d.id} />}
           {older.length > 0 && <button onClick={() => setHist(!hist)} className="mt-3 font-semibold text-slate-500">예전 설계 {older.length}개 {hist ? "▲" : "▼"}</button>}
           {hist && <ol className="mt-2 grid gap-3 border-l-2 border-indigo-200 pl-3">{older.map((x: Any) => <li key={x.id}><p className="text-sm text-slate-400">{x.version}번째 · {mdt(x.created_at)}</p><DesignView d={x} small /></li>)}</ol>}
         </Panel>
@@ -326,6 +329,7 @@ function ExperimentCard({ e, api, say, ro, reload, onEdit }: { e: Any; api: Api;
         {e.result ? <><p className="mt-1 whitespace-pre-wrap"><span className="text-sm text-slate-500">결과 · </span>{e.result}</p>{e.interpretation && <p className="mt-1 whitespace-pre-wrap"><span className="text-sm text-slate-500">해석 · </span>{e.interpretation}</p>}</> : <p className="mt-1 text-sm text-slate-500">{e.trials.length ? "회차 기록을 모아 결과를 정리해 봐." : "실험을 한 번 이상 하면 정리할 수 있어."}</p>}
         {res && <div className="mt-2 grid gap-2"><textarea className={inputCls} rows={2} placeholder="결과: 무엇이 어떻게 됐어? (숫자로)" value={res.result} onChange={(x) => setRes({ ...res, result: x.target.value })} /><textarea className={inputCls} rows={2} placeholder="해석: 그래서 문제가 해결됐다고 할 수 있어? 왜?" value={res.interpretation} onChange={(x) => setRes({ ...res, interpretation: x.target.value })} /><div className="flex gap-2"><Btn size="sm" onClick={() => run(say, () => api("inv.exp.result", { id: e.id, ...res }), "결과를 정리했어", () => { setRes(null); reload(); })}>저장</Btn><Btn size="sm" kind="ghost" onClick={() => setRes(null)}>취소</Btn></div></div>}
       </div>
+      <CoachThread api={api} say={say} ro={ro} kind="experiment" id={e.id} />
       {tform && <TrialForm api={api} say={say} e={e} items={items} close={() => setTform(false)} saved={() => { setTform(false); reload(); }} />}
     </Panel>
   );

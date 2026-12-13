@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { CoachReview } from "@/components/lab/coach";
 import { Growth } from "@/components/lab/growth";
 import { InventLab } from "@/components/lab/invent";
+import { InvPortfolio } from "@/components/lab/invent3";
 import { PortfolioList, Story } from "@/components/lab/finish";
 import { ActivityItem, LogStats, ProjectSummary, ProjectCard, ProjectFilter, StageBoard, Timeline, toneOf, useProjectDetails, WeekStrip } from "@/components/lab/views";
 import { Btn, inputCls } from "@/components/ui";
@@ -23,7 +24,8 @@ export function LabAdmin({ parentKey, say }: { parentKey: string; say: (m: strin
   const api: Api = useCallback((op: string, args: Any = {}) => labCall<Any>(parentKey, op, args), [parentKey]);
   const [menu, setMenu] = useState("overview");
   const [open, setOpen] = useState<string | null>(null);
-  const go = (m: string) => { setMenu(m); setOpen(null); };
+  const [invOpen, setInvOpen] = useState<string | null>(null);
+  const go = (m: string) => { setMenu(m); setOpen(null); setInvOpen(null); };
   return (
     <div>
       <div className="-mx-4 mb-4 bg-slate-900 px-4 py-4 text-white sm:mx-0 sm:rounded-2xl print:hidden">
@@ -38,12 +40,12 @@ export function LabAdmin({ parentKey, say }: { parentKey: string; say: (m: strin
           {menu === "approval" && <List api={api} statuses={["approval", "on_hold"]} open={setOpen} empty="승인 기다리는 제안서가 없어요." />}
           {menu === "active" && <List api={api} statuses={["proposal", "planning", "execution", "checkpoint", "finalization", "reflection"]} open={setOpen} empty="진행 중인 프로젝트가 없어요." />}
           {menu === "coach" && <CoachReview api={api} say={say} />}
-          {menu === "invent" && <InventLab api={api} say={say} ro />}
+          {menu === "invent" && <InventLab key={invOpen ?? "home"} api={api} say={say} ro start={invOpen ? `project:${invOpen}` : undefined} />}
           {menu === "growth" && <Growth api={api} say={say} open={setOpen} />}
           {menu === "log" && <ParentLog api={api} say={say} open={setOpen} />}
           {menu === "done" && <List api={api} statuses={["done"]} open={setOpen} empty="아직 완료한 프로젝트가 없어요." />}
           {menu === "stopped" && <List api={api} statuses={["stopped", "rejected"]} open={setOpen} empty="중단·반려된 프로젝트가 없어요." />}
-          {menu === "portfolio" && <PortfolioList api={api} say={say} open={setOpen} parent />}
+          {menu === "portfolio" && <><PortfolioList api={api} say={say} open={setOpen} parent /><InvPortfolio api={api} say={say} parent open={(id) => { setMenu("invent"); setInvOpen(id); window.scrollTo(0, 0); }} /></>}
         </>
       )}
     </div>

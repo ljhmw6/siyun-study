@@ -1,5 +1,5 @@
 """발명 연구소(inv 함수) 점검. 사용: python3 scripts/inv_smoke.py <keys.txt> [--write]
-기본은 읽기·권한 검사만(기록 안 남김). --write는 제목 '[검증]' 기록으로 전체 흐름을 돌린다
+기본은 읽기·권한 검사만(기록 안 남김). --approve <코치요청id>는 SQL로 초안을 넣은 요청을 부모가 승인→아이에게 보이는지 확인. --write는 제목 '[검증]' 기록으로 전체 흐름을 돌린다
 (기록이 남으므로 /mnt/project-files/siyun/db/발명연구소_검증데이터_삭제.sql로 지움. '[검증]' 노트는 공부방 발명 노트 과제에 안 셈)."""
 import base64, json, struct, sys, urllib.error, urllib.request, zlib
 URL = "https://xooszsltrpfzzksjnbbb.supabase.co/functions/v1/inv"
@@ -44,6 +44,25 @@ s, r = call(C, "inv.problem.save", {"fields": {"title": "  "}}); check("빈 제�
 s, r = call(C, "inv.problem.save", {"fields": {"title": "x"}}); check("불편한 점 없으면 거부", s == 400, r)
 s, r = call(C, "inv.problem.save", {"fields": {"title": "x", "discomfort": "y", "frequency": "hourly"}}); check("잘못된 빈도 거부", s == 400, r)
 s, r = call(C, "inv.project.get", {"id": Z}); check("없는 프로젝트 404", s == 404, s)
+# ---- Phase 3: AI 코치·포트폴리오 권한 ----
+for op in ["inv.coach.list", "inv.portfolio"]:
+    s, r = call(C, op); check(f"아이 {op}", s == 200, r)
+    s, r = call(P, op); check(f"부모 {op}", s == 200, r)
+s, r = call(P, "inv.coach.ask", {"target_kind": "project", "target_id": Z}); check("부모는 코치 요청 못 함(시윤이 몫)", s == 403, s)
+s, r = call(C, "inv.coach.decide", {"id": Z, "decision": "approve"}); check("아이는 코치 답 승인 못 함", s == 403, s)
+s, r = call(C, "inv.coach.ask", {"target_kind": "homework", "target_id": Z}); check("잘못된 코치 대상 거부", s == 400, r)
+s, r = call(C, "inv.coach.ask", {"target_kind": "project", "target_id": Z}); check("없는 프로젝트 코치 요청 404", s == 404, s)
+s, r = call(P, "inv.coach.list"); check("부모 목록은 요청 당시 기록(context)까지", all("context" in x for x in r.get("data", [])), r)
+s, r = call(C, "inv.coach.list"); check("아이 목록엔 승인 전 답·context·반려 없음", all("context" not in x and x["status"] in ("waiting", "approved") and (x["status"] == "approved" or "answer" not in x) for x in r.get("data", [])), r)
+
+if "--approve" in sys.argv:
+    cid = sys.argv[sys.argv.index("--approve") + 1]
+    s, r = call(P, "inv.coach.decide", {"id": cid, "decision": "approve"}); check("초안 승인", s == 200, r)
+    s, r = call(P, "inv.coach.decide", {"id": cid, "decision": "reject", "note": "x"}); check("승인한 답은 바꿀 수 없음", s == 400, r)
+    s, r = call(C, "inv.coach.list"); x = next((y for y in r.get("data", []) if y["id"] == cid), {})
+    check("아이에게 승인된 답·사실/추측·질문 보임", x.get("status") == "approved" and x.get("answer") and x.get("facts") and x.get("questions") and not x.get("seen_at"), x)
+    s, r = call(C, "inv.coach.seen", {"id": cid}); s, r = call(C, "inv.coach.list"); x = next((y for y in r.get("data", []) if y["id"] == cid), {})
+    check("'알겠어' 누르면 읽음", bool(x.get("seen_at")), x)
 
 if WRITE:
     T = "[검증] "
@@ -139,6 +158,23 @@ if WRITE:
     check("이력: 조사·설계·안전·제작·실험·개선", all(k in ev for k in ["research_add", "design_add", "design_version", "safety_hold", "safety_ok", "build_add", "build_done", "exp_add", "trial_add", "exp_result", "improve_add", "improve_retest"]), ev)
     s, r = call(C, "inv.roadmap"); g = next((g for g in r["data"][0]["goals"] if g.get("metric") == "builds"), {})
     check("로드맵 '모형 1개'에 완성한 제작 반영", g.get("have", 0) >= 1, g)
+    # ---- Phase 3: AI 코치(늦은 답변) ----
+    s, r = call(C, "inv.coach.ask", {"target_kind": "experiment", "target_id": e1, "question": T + "옆으로 새는 건 왜 그래?"}); check("실험 코치 요청", s == 200, r); c1 = r.get("data", {}).get("id")
+    s, r = call(C, "inv.coach.ask", {"target_kind": "experiment", "target_id": e1}); check("같은 기록 중복 요청 거부", s == 400, r)
+    s, r = call(C, "inv.coach.ask", {"target_kind": "project", "target_id": p1, "question": T + "다음에 뭐 하지?"}); check("프로젝트 질문(조사와 따로)", s == 200, r); c2 = r.get("data", {}).get("id")
+    s, r = call(C, "inv.coach.ask", {"target_kind": "research", "target_id": p1}); check("조사 코치 요청(같은 프로젝트라도 따로)", s == 200, r); c3 = r.get("data", {}).get("id")
+    s, r = call(C, "inv.coach.list", {"target_id": e1, "target_kind": "experiment"}); x = (r.get("data") or [{}])[0]
+    check("아이: 기다리는 중으로만 보임", x.get("id") == c1 and x.get("status") == "waiting" and "answer" not in x, x)
+    s, r = call(P, "inv.coach.list"); x = next((y for y in r.get("data", []) if y["id"] == c1), {})
+    check("부모: 요청 당시 실험·회차 기록 보관", len(x.get("context", {}).get("trials", [])) == 2 and x["context"]["experiment"]["result"], x.get("context", {}).keys())
+    s, r = call(P, "inv.coach.decide", {"id": c1, "decision": "approve"}); check("초안 전 승인 거부", s == 400, r)
+    s, r = call(P, "inv.coach.decide", {"id": c3, "decision": "reject"}); check("반려는 이유가 있어야", s == 400, r)
+    s, r = call(P, "inv.coach.decide", {"id": c3, "decision": "reject", "note": "검증용 반려"}); check("부모 반려", s == 200, r)
+    s, r = call(C, "inv.coach.list", {"target_id": p1, "target_kind": "research"}); check("아이에겐 반려가 안 보임", not r.get("data"), r)
+    s, r = call(C, "inv.coach.list", {"target_id": p1, "target_kind": "project"}); check("프로젝트 질문은 그대로 기다림", [y["id"] for y in r.get("data", [])] == [c2], r)
+    s, r = call(C, "inv.project.get", {"id": p1}); ev = [e["kind"] for e in r["data"]["events"]]
+    check("이력에 코치 요청, 반려는 안 남김", "coach_ask" in ev and "coach_no" not in ev, ev)
+    print("COACH_IDS", c1, c2)
     s, r = call(C, "inv.file.remove", {"id": f1}); check("올린 지 7일 안 사진 지우기", s == 200, r)
 
 print(f"\n{ok}개 통과, {fail}개 실패")

@@ -5,6 +5,7 @@ import { CoachBox, Panel, Scale, StageBar, StatusChip, Title } from "./bits";
 import { ExecutionStage, LogTab, PlanStage } from "./work";
 import { LabGuide } from "./guide";
 import { InventLab } from "./invent";
+import { InvPortfolio } from "./invent3";
 import { CoachTab } from "./coach";
 import { FinalizeStage, PortfolioList, ReflectStage, Story } from "./finish";
 import { ProjectCard, ProjectSummary, useProjectDetails, WeekStrip } from "./views";
@@ -35,11 +36,11 @@ export function LabApp({ api, start }: { api: Api; start?: string | null }) {
         {tab === "home" && <Home api={api} go={go} say={setMsg} />}
         {tab === "ideas" && <Ideas api={api} go={go} say={setMsg} />}
         {tab === "projects" && (openId ? <ProjectView id={openId} api={api} back={() => setOpenId(null)} say={setMsg} /> : <Projects api={api} open={(id) => setOpenId(id)} />)}
-        {tab === "invent" && <InventLab api={api} say={setMsg} start={start === "invent-problem" ? "problem-new" : undefined} />}
+        {tab === "invent" && <InventLab key={openId ?? "home"} api={api} say={setMsg} start={openId ? `project:${openId}` : start === "invent-problem" ? "problem-new" : undefined} />}
         {tab === "log" && <LogTab api={api} say={setMsg} open={(id) => go("projects", id)} />}
         {tab === "coach" && <CoachTab api={api} say={setMsg} />}
         {tab === "guide" && <LabGuide go={(t) => go(t)} />}
-        {tab === "portfolio" && <PortfolioList api={api} say={setMsg} open={(id) => go("projects", id)} />}
+        {tab === "portfolio" && <><PortfolioList api={api} say={setMsg} open={(id) => go("projects", id)} /><InvPortfolio api={api} say={setMsg} open={(id) => go("invent", id)} /></>}
       </main>
       <nav className="fixed inset-x-0 bottom-0 z-20 print:hidden border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:inset-y-0 lg:right-auto lg:w-28 lg:border-r lg:border-t-0 lg:bg-slate-900 lg:pb-0 lg:pt-20">
         <div className="mx-auto grid max-w-3xl grid-cols-8 lg:flex lg:flex-col lg:gap-1">
