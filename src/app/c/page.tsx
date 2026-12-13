@@ -23,7 +23,14 @@ const LESSON_CHECKS: Record<string, string[]> = {
   society: ["문제가 묻는 것에 맞게 답했어", "까닭이나 예를 넣어 썼어", "쓴 답을 처음부터 다시 읽어 봤어"],
   kvocab: ["헷갈린 단어는 카드를 다시 봤어", "예문을 소리 내어 읽어 봤어", "틀린 단어 뜻을 다시 확인했어"],
 };
-function useSelfCheck(api: Any, list: string[] = CHECKS, title = "🔍 내기 전에 확인", own?: ItemC | null) {
+// 수학: 문제마다 내기 전에 꼭 하는 확인 2가지(12/13 지향 결정, KMA에서 조건·검산 실수가 많았음)
+const MATH_QCHECK: [key: string, label: string, hint: string][] = [
+  ["cond", "📖 조건 다시 읽었어", "구할 것과 조건을 문제에서 다시 찾아 봤어"],
+  ["verify", "🔁 검산했어", "거꾸로 계산하거나 답을 조건에 넣어 맞는지 봤어"],
+];
+// 문제마다 확인을 다 했으니 마지막 확인 창에는 겹치지 않는 것만
+const MATH_FINAL_CHECKS = ["답에 단위를 붙이고 노트에 답을 분명히 썼어", "제일 자신 없는 문제를 한 번 더 풀어 봤어"];
+function useSelfCheck(api: Any, list: string[] = CHECKS, title = "🔍 내기 전에 확인", own?: ItemC | null, extra?: () => Record<string, unknown>) {
   const ctx = useContext(ItemCtx) ?? own ?? null;
   const plan = ctx?.plan ?? null;
   const [pending, setPending] = useState<null | (() => Promise<void>)>(null);
@@ -42,7 +49,7 @@ function useSelfCheck(api: Any, list: string[] = CHECKS, title = "🔍 내기 �
         {plan && <><p className="mb-2 mt-4 font-semibold">지난번에 정한 것: <span className="text-indigo-700">{plan.action}</span>, 이번에 했어?</p>
         <div className="flex gap-2">{([[true, "했어"], [false, "못 했어"]] as [boolean, string][]).map(([v, l]) => <button key={l} onClick={() => setFollowed(v)} className={`min-h-12 flex-1 rounded-2xl font-semibold ${followed === v ? "bg-indigo-600 text-white" : "bg-slate-100"}`}>{l}</button>)}</div></>}
         <div className="mt-4 flex gap-2">
-          <Btn size="lg" className="flex-1" disabled={!fixed || (!!plan && followed === null)} onClick={async () => { const fn = pending; setPending(null); if (ctx) { const r = await api("item.event", { id: ctx.id, kind: "self_check", data: { checks, fixed, ...(plan ? { plan_id: plan.id, followed } : {}) } }).catch(() => null); const c = coinText(r?.coins); if (c) ctx.say(c); } await fn(); }}>제출하기</Btn>
+          <Btn size="lg" className="flex-1" disabled={!fixed || (!!plan && followed === null)} onClick={async () => { const fn = pending; setPending(null); if (ctx) { const r = await api("item.event", { id: ctx.id, kind: "self_check", data: { checks, fixed, ...(extra ? extra() : {}), ...(plan ? { plan_id: plan.id, followed } : {}) } }).catch(() => null); const c = coinText(r?.coins); if (c) ctx.say(c); } await fn(); }}>제출하기</Btn>
           <Btn kind="sub" size="lg" onClick={() => setPending(null)}>더 볼래</Btn>
         </div>
       </div>
@@ -570,11 +577,18 @@ function MathSolve({ a, api, say, reloadA, onDone }: Any) {
   const [idx, setIdx] = useState(0);
   const [photos, setPhotos] = useState<Any[]>(a.photos ?? []);
   const [busy, setBusy] = useState(false);
-  const sc = useSelfCheck(api);
+  const isMath = a.assignment.subject === "math";
+  // 문제별 확인(조건·검산): 제출 전까지 이 기기에 저장해 두고, 제출할 때 검토 기록에 함께 남긴다
+  const ckKey = `mathcheck:${a.assignment.id}`;
+  const [qc, setQc] = useState<Record<string, string[]>>(() => { try { return typeof window === "undefined" ? {} : JSON.parse(localStorage.getItem(ckKey) ?? "{}"); } catch { return {}; } });
+  const toggleCk = (qid: string, k: string) => { const cur = qc[qid] ?? []; const next = { ...qc, [qid]: cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k] }; setQc(next); try { localStorage.setItem(ckKey, JSON.stringify(next)); } catch {} };
+  const ckDone = (id: string) => !isMath || MATH_QCHECK.every(([k]) => (qc[id] ?? []).includes(k));
+  const sc = useSelfCheck(api, isMath ? MATH_FINAL_CHECKS : CHECKS, undefined, undefined, isMath ? () => ({ per_q: qc, qcheck_all: questions.every((x: Any) => ckDone(x.id)) }) : undefined);
   const q = questions[Math.min(idx, questions.length - 1)];
   const mine = photos.filter((p: Any) => p.question_id === q.id);
   const done = (id: string) => photos.some((p: Any) => p.question_id === id);
   const missing = questions.map((x: Any, i: number) => (done(x.id) ? null : i + 1)).filter(Boolean);
+  const unchecked = questions.map((x: Any, i: number) => (ckDone(x.id) ? null : i + 1)).filter(Boolean);
   const r = results.find((x: Any) => x.question_id === q.id);
   async function add(files: FileList | null) {
     if (!files?.length) return;
@@ -593,7 +607,7 @@ function MathSolve({ a, api, say, reloadA, onDone }: Any) {
   }
   async function submit() {
     setBusy(true);
-    try { await api("assignment.photos_submit", { assignment_id: a.assignment.id }); say("제출했어! 부모님이 채점할 거야"); if (onDone) await onDone(); else reloadA(); } catch (e: Any) { say(e?.message ?? "제출하지 못했어"); } finally { setBusy(false); }
+    try { await api("assignment.photos_submit", { assignment_id: a.assignment.id }); try { localStorage.removeItem(ckKey); } catch {} say("제출했어! 부모님이 채점할 거야"); if (onDone) await onDone(); else reloadA(); } catch (e: Any) { say(e?.message ?? "제출하지 못했어"); } finally { setBusy(false); }
   }
   const btn = "flex min-h-16 flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl text-lg font-bold";
   const go = (n: number) => { setIdx(Math.max(0, Math.min(questions.length - 1, n))); if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" }); };
@@ -602,13 +616,14 @@ function MathSolve({ a, api, say, reloadA, onDone }: Any) {
       {sc.ui}
       {!submitted && (a.assignment.subject === "science"
         ? <Card className="mb-3 bg-indigo-50 text-lg">✏️ 연습장에 <b>문제 번호</b>를 쓰고 <b>답(주장) → 근거 → 이유</b> 순서로 써. 그림·표·그래프가 필요하면 연습장에 그려. 한 문제를 쓰면 사진으로 찍어 올려.</Card>
-        : <Card className="mb-3 bg-indigo-50 text-lg">✏️ 노트에 <b>문제 번호</b>를 쓰고 <b>식과 풀이 과정</b>을 적어. 한 문제를 풀면 그 문제 풀이를 사진으로 찍어 올려.</Card>)}
+        : <Card className="mb-3 bg-indigo-50 text-lg">✏️ 노트에 <b>문제 번호</b>를 쓰고 <b>식과 풀이 과정</b>을 적어. 답을 쓰기 전에 <b>조건 다시 읽기</b>와 <b>검산</b>을 하고, 풀이를 사진으로 찍어 올려.</Card>)}
       {submitted && !graded && <Card className="mb-3 bg-amber-50 text-lg">⏳ 제출했어. 부모님이 채점할 거야. 빠뜨린 사진은 더 올릴 수 있어.</Card>}
       {graded && <Card className="mb-3 bg-emerald-50 text-lg">채점이 끝났어. 틀린 문제는 오답 탭에서 다시 풀자.</Card>}
       <div className="mb-3 flex flex-wrap gap-2">{questions.map((x: Any, i: number) => {
         const rr = results.find((y: Any) => y.question_id === x.id);
-        const mark = rr && !rr.pending ? (rr.correct ? "⭕" : "❌") : done(x.id) ? "✓" : "";
-        return <button key={x.id} onClick={() => go(i)} className={`h-12 min-w-12 rounded-2xl px-2 text-lg font-bold ring-2 ${i === idx ? "bg-indigo-600 text-white ring-indigo-600" : done(x.id) ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : "bg-white text-slate-600 ring-slate-200"}`}>{i + 1}{mark && <span className="ml-0.5 text-sm">{mark}</span>}</button>;
+        const ready = done(x.id) && (submitted || ckDone(x.id));
+        const mark = rr && !rr.pending ? (rr.correct ? "⭕" : "❌") : ready ? "✓" : done(x.id) ? "…" : "";
+        return <button key={x.id} onClick={() => go(i)} className={`h-12 min-w-12 rounded-2xl px-2 text-lg font-bold ring-2 ${i === idx ? "bg-indigo-600 text-white ring-indigo-600" : ready ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : "bg-white text-slate-600 ring-slate-200"}`}>{i + 1}{mark && <span className="ml-0.5 text-sm">{mark}</span>}</button>;
       })}</div>
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Card>
@@ -631,13 +646,23 @@ function MathSolve({ a, api, say, reloadA, onDone }: Any) {
             {busy && <p className="mt-2 text-slate-500">사진 올리는 중…</p>}
             <div className="mt-3 flex flex-wrap gap-2">{mine.map((p: Any) => <div key={p.id} className="relative">{p.url && <a href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt="" className="h-28 rounded-xl" /></a>}{!graded && <button className="absolute -right-2 -top-2 h-8 w-8 rounded-full bg-black/70 text-white" disabled={busy} onClick={() => remove(p.id)}>×</button>}</div>)}</div>
           </Card>
+          {isMath && !submitted && <Card className={ckDone(q.id) ? "bg-emerald-50 ring-emerald-200" : "bg-amber-50 ring-amber-200"}>
+            <p className="mb-2 text-lg font-semibold">{idx + 1}번, 답 쓰기 전에 확인했어?</p>
+            <div className="grid gap-2">{MATH_QCHECK.map(([k, l, h]) => { const on = (qc[q.id] ?? []).includes(k); return (
+              <button key={k} onClick={() => toggleCk(q.id, k)} className={`flex min-h-14 items-center gap-3 rounded-2xl px-4 text-left ring-1 ${on ? "bg-emerald-100 ring-emerald-400" : "bg-white ring-slate-200"}`}>
+                <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${on ? "bg-emerald-500 text-white" : "border-2 border-slate-300"}`}>{on ? "✓" : ""}</span>
+                <span><b className="text-lg">{l}</b><br /><span className="text-sm text-slate-500">{h}</span></span>
+              </button>); })}</div>
+          </Card>}
           <div className="flex gap-2">
             <Btn kind="sub" size="lg" className="flex-1" disabled={idx === 0} onClick={() => go(idx - 1)}>◀ 이전</Btn>
             <Btn size="lg" className="flex-1" disabled={idx === questions.length - 1} onClick={() => go(idx + 1)}>다음 ▶</Btn>
           </div>
           {!submitted && <Card>
-            {missing.length ? <p className="mb-2 text-slate-600">사진이 없는 문제: {missing.join(", ")}번</p> : <p className="mb-2 font-semibold text-emerald-700">모든 문제에 사진을 올렸어!</p>}
-            <Btn size="lg" className="w-full" disabled={busy || missing.length > 0} onClick={() => sc.ask(submit)}>다 풀었어, 제출하기</Btn>
+            {missing.length > 0 && <p className="mb-2 text-slate-600">사진이 없는 문제: {missing.join(", ")}번</p>}
+            {unchecked.length > 0 && <p className="mb-2 text-amber-700">조건·검산 확인을 안 누른 문제: {unchecked.join(", ")}번</p>}
+            {!missing.length && !unchecked.length && <p className="mb-2 font-semibold text-emerald-700">{isMath ? "모든 문제에 사진도 올리고 확인도 했어!" : "모든 문제에 사진을 올렸어!"}</p>}
+            <Btn size="lg" className="w-full" disabled={busy || missing.length > 0 || unchecked.length > 0} onClick={() => sc.ask(submit)}>다 풀었어, 제출하기</Btn>
           </Card>}
         </div>
       </div>
