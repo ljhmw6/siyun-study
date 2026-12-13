@@ -10,6 +10,7 @@ import {
   INV_STATUS_LABEL, INV_STATUS_TONE, LEVEL, LEVEL_LABEL, LEVEL_TONE, nextStage, PROBLEM_FIELDS, REVIEW,
 } from "@/lib/invention";
 import { MakeRoom, ParentChecks, ResearchPanel, TestRoom, WorkSummary } from "./invent2";
+import { CoachInbox, CoachThread, ParentCoach } from "./invent3";
 
 export type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 export type Api = (op: string, args?: Any) => Promise<Any>;
@@ -103,8 +104,9 @@ export async function upload(api: Api, owner_kind: string, owner_id: string, ite
 
 // ================= 전체 틀 =================
 export function InventLab({ api, say, ro, start }: { api: Api; say: Say; ro?: boolean; start?: string }) {
-  const [sub, setSub] = useState(start === "problem-new" ? "problems" : "dash");
-  const [openId, setOpenId] = useState<string | null>(null);
+  const startProject = start?.startsWith("project:") ? start.slice(8) : null;
+  const [sub, setSub] = useState(start === "problem-new" ? "problems" : startProject ? "projects" : "dash");
+  const [openId, setOpenId] = useState<string | null>(startProject);
   const [newNote, setNewNote] = useState(start === "problem-new");
   const go: Go = (s, id = null) => { setSub(s); setOpenId(id); setNewNote(false); window.scrollTo(0, 0); };
   const c: Ctx = { api, say, go, ro };
@@ -142,6 +144,7 @@ function Dash({ api, say, go, ro }: Ctx) {
       {nothing && !ro && <button onClick={() => go("problems")} className="mt-3 w-full rounded-2xl bg-amber-400 px-5 py-4 text-left text-amber-950"><b>첫 발명은 ‘불편함 찾기’부터!</b> 생활하다가 불편했던 것 하나를 문제 노트에 적어 봐 →</button>}
       {nothing && ro && <Empty>아직 시윤이가 쓴 발명 기록이 없어요.</Empty>}
       {ro && <ParentChecks api={api} say={say} go={go} />}
+      {ro && <ParentCoach api={api} say={say} />}
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
         <div className="min-w-0">
           <Title right={!ro && <Btn size="sm" kind="sub" onClick={() => go("projects")}>프로젝트</Btn>}>진행 중인 발명 프로젝트</Title>
@@ -161,6 +164,7 @@ function Dash({ api, say, go, ro }: Ctx) {
           {done.length > 0 && <><Title>완료한 발명 프로젝트</Title><div className="grid gap-3">{done.map((p: Any) => <ProjectRow key={p.id} p={p} onClick={() => go("projects", p.id)} />)}</div></>}
         </div>
         <aside className="grid gap-4">
+          {!ro && <CoachInbox api={api} say={say} go={go} />}
           <Panel>
             <b className="text-slate-800">다음에 할 일</b>
             {active.length ? <ul className="mt-2 grid gap-2">{active.slice(0, 4).map((p: Any) => <li key={p.id}><button onClick={() => go("projects", p.id)} className="w-full rounded-xl bg-amber-50 px-3 py-2 text-left"><span className="block truncate text-sm text-slate-500">{p.title}</span><b className="text-amber-900">{p.next}</b></button></li>)}</ul>
@@ -266,6 +270,7 @@ function ProblemCard({ q, ro, onEdit, go, api, say, reload }: { q: Any; ro?: boo
         {q.kind === "problem" && <Btn size="sm" kind="soft" onClick={() => go("ideas", q.project_id ? `p:${q.project_id}` : `q:${q.id}`)}>아이디어 {q.ideas}개 {ro ? "보기" : "→"}</Btn>}
         {!ro && <Btn size="sm" kind="ghost" onClick={onEdit}>고치기</Btn>}
       </div>
+      {open && q.kind === "problem" && <CoachThread api={api} say={say} ro={ro} kind="problem" id={q.id} />}
       {mk && <NewProject api={api} say={say} from={q} close={() => setMk(false)} done={(id) => { setMk(false); reload(); go("projects", id); }} />}
     </Panel>
   );
@@ -409,6 +414,7 @@ function ProjectDetail({ api, say, go, ro, id, back }: Ctx & { id: string; back:
         </div>
         <aside className="grid gap-4">
           {!ro && <CoachBox items={coachProject(p)} />}
+          <Panel className="!p-4"><b className="text-slate-800">🤖 AI 코치에게 묻기</b><p className="text-sm text-slate-500">막힌 점이 있으면 물어봐. 답은 부모님이 확인한 뒤에 와.</p><CoachThread api={api} say={say} ro={ro} kind="project" id={id} /></Panel>
           <Panel><b className="text-slate-800">프로젝트 이력</b><ul className="mt-2 grid gap-1.5 text-sm">{d.events.map((e: Any) => <li key={e.id} className="flex gap-2"><span className="shrink-0 text-slate-400">{md(e.created_at)}</span><span>{eventText(e)}</span></li>)}</ul></Panel>
         </aside>
       </div>
@@ -474,7 +480,7 @@ function IdeaBoard({ api, say, ro, target }: { api: Api; say: Say; ro?: boolean;
         </div>
         {view === "compare" ? <CompareTable ideas={active} finalId={p?.final_idea_id} /> : (
           <div className="mt-3 grid gap-3">
-            {active.map((i: Any) => <IdeaCard key={i.id} i={i} final={p?.final_idea_id === i.id} ro={ro} onRevise={() => setForm({ id: i.id, ...i.current })} onDrop={() => setStatus(i, "dropped")} onPick={p ? () => { setPick(i); setReason(""); } : undefined} />)}
+            {active.map((i: Any) => <IdeaCard key={i.id} i={i} api={api} say={say} final={p?.final_idea_id === i.id} ro={ro} onRevise={() => setForm({ id: i.id, ...i.current })} onDrop={() => setStatus(i, "dropped")} onPick={p ? () => { setPick(i); setReason(""); } : undefined} />)}
             {!active.length && <Empty>{ro ? "아직 아이디어가 없어요." : "아직 아이디어가 없어. 엉성해도 괜찮으니 하나 적어 봐."}</Empty>}
             {dropped.length > 0 && <button onClick={() => setShowDropped(!showDropped)} className="text-left font-semibold text-slate-500">접어 둔 아이디어 {dropped.length}개 {showDropped ? "▲" : "▼"}</button>}
             {showDropped && dropped.map((i: Any) => <IdeaCard key={i.id} i={i} ro={ro} dropped onRestore={() => setStatus(i, "active")} />)}
@@ -493,7 +499,7 @@ function IdeaBoard({ api, say, ro, target }: { api: Api; say: Say; ro?: boolean;
     </div>
   );
 }
-function IdeaCard({ i, final, ro, dropped, onRevise, onDrop, onPick, onRestore }: { i: Any; final?: boolean; ro?: boolean; dropped?: boolean; onRevise?: () => void; onDrop?: () => void; onPick?: () => void; onRestore?: () => void }) {
+function IdeaCard({ i, final, ro, dropped, onRevise, onDrop, onPick, onRestore, api, say }: { i: Any; final?: boolean; ro?: boolean; dropped?: boolean; onRevise?: () => void; onDrop?: () => void; onPick?: () => void; onRestore?: () => void; api?: Api; say?: Say }) {
   const [hist, setHist] = useState(false);
   const v = i.current;
   if (!v) return null;
@@ -508,6 +514,7 @@ function IdeaCard({ i, final, ro, dropped, onRevise, onDrop, onPick, onRestore }
         {!ro && dropped && <Btn size="sm" kind="sub" onClick={onRestore}>다시 꺼내기</Btn>}
         {i.versions.length > 1 && <Btn size="sm" kind="ghost" onClick={() => setHist(!hist)}>바뀐 과정 {i.versions.length}개 {hist ? "▲" : "▼"}</Btn>}
       </div>
+      {api && say && !dropped && <CoachThread api={api} say={say} ro={ro} kind="idea" id={i.id} />}
       {hist && <ol className="mt-3 grid gap-2 border-l-2 border-amber-200 pl-3">{i.versions.map((x: Any) => <li key={x.id}><p className="text-sm text-slate-400">v{x.version} · {mdt(x.created_at)}</p><p className="font-semibold">{x.title}</p>{x.change_reason && <p className="text-sm text-amber-800">바꾼 이유: {x.change_reason}</p>}{x.how && <p className="text-sm text-slate-600">{x.how}</p>}<Thumbs files={x.files} /></li>)}</ol>}
     </Panel>
   );

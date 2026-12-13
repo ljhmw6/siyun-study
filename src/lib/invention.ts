@@ -86,6 +86,7 @@ export const EVENT_LABEL: Record<string, string> = {
   safety_ok: "어른이 안전 확인을 했어", safety_hold: "어른이 안전 때문에 잠깐 멈춰 달래", build_add: "만들기 기록을 남겼어", build_edit: "만들기 기록을 고쳤어",
   build_done: "다 만들었어", exp_add: "실험 계획을 세웠어", exp_edit: "실험 계획을 고쳤어", trial_add: "실험했어", exp_result: "실험 결과를 정리했어",
   improve_add: "개선했어", improve_retest: "고친 걸로 다시 실험했어",
+  coach_ask: "코치한테 물어봤어", coach_ok: "코치 답장이 왔어",
 };
 
 // ---------- Phase 2: 조사·설계·제작·실험·개선 ----------

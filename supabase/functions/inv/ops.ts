@@ -239,6 +239,68 @@ export function invOps(h: InvDeps): { child: Record<string, Op>; parent: Record<
     return e;
   }
 
+  // ---------- Phase 3: AI 발명 코치(늦은 답변) ----------
+  const COACH_TARGETS = ["problem", "idea", "research", "design", "experiment", "project"] as const;
+  // 요청 당시 시윤이 기록을 그대로 보관한다(AI는 이걸 보고 답하고, 나중에 기록이 바뀌어도 무엇을 봤는지 남는다)
+  async function coachContext(tx: Tx, kind: string, id: string): Promise<{ project_id: string | null; context: Any }> {
+    const proj = async (pid: string | null) => pid ? (await tx`select title, field, problem, place, cause, why, status, final_reason,
+        (select title from lab.inv_idea_versions v where v.idea_id = p.final_idea_id order by version desc limit 1) as final_title from lab.inv_projects p where id = ${pid}`)[0] ?? null : null;
+    if (kind === "problem") {
+      const q = (await tx`select * from lab.inv_problems where id = ${id}`)[0];
+      if (!q) throw new HttpError(404, "노트를 찾을 수 없어");
+      return { project_id: q.project_id, context: { note: q, project: await proj(q.project_id) } };
+    }
+    if (kind === "idea") {
+      const i = (await tx`select * from lab.inv_ideas where id = ${id}`)[0];
+      if (!i) throw new HttpError(404, "아이디어를 찾을 수 없어");
+      const vers = await tx`select version, title, how, principle, risk, review, change_reason, created_at from lab.inv_idea_versions where idea_id = ${id} order by version`;
+      const others = await tx`select v.title, v.how from lab.inv_ideas x join lateral (select title, how from lab.inv_idea_versions where idea_id = x.id order by version desc limit 1) v on true
+        where x.id <> ${id} and x.status = 'active' and ${i.project_id ? tx`x.project_id = ${i.project_id}` : tx`x.problem_id = ${i.problem_id} and x.project_id is null`}`;
+      const note = i.problem_id ? (await tx`select title, discomfort, why_uncomfortable, who, current_solution, limits from lab.inv_problems where id = ${i.problem_id}`)[0] ?? null : null;
+      return { project_id: i.project_id, context: { idea_versions: vers, other_ideas: others, note, project: await proj(i.project_id) } };
+    }
+    if (kind === "research" || kind === "project") {
+      const p = await proj(id);
+      if (!p) throw new HttpError(404, "프로젝트를 찾을 수 없어");
+      const research = await tx`select kind, name, what, strengths, limits, difference, source_url, source_note, sure, author from lab.inv_research where project_id = ${id} order by created_at`;
+      return { project_id: id, context: { project: p, research } };
+    }
+    if (kind === "design") {
+      const d = (await tx`select * from lab.inv_designs where id = ${id}`)[0];
+      if (!d) throw new HttpError(404, "설계를 찾을 수 없어");
+      const prev = await tx`select version, title, change_reason from lab.inv_designs where project_id = ${d.project_id} and version < ${d.version} order by version`;
+      return { project_id: d.project_id, context: { design: d, previous: prev, project: await proj(d.project_id) } };
+    }
+    const e = (await tx`select * from lab.inv_experiments where id = ${id}`)[0];
+    if (!e) throw new HttpError(404, "실험을 찾을 수 없어");
+    const trials = await tx`select round, done_on, conditions, observation, measurements, unexpected, cause_guess from lab.inv_trials where experiment_id = ${id} order by round`;
+    const design = e.design_id ? (await tx`select version, title, how, parts, materials from lab.inv_designs where id = ${e.design_id}`)[0] ?? null : null;
+    const improvements = await tx`select changed, reason, expected, retest_note from lab.inv_improvements where project_id = ${e.project_id} order by created_at`;
+    return { project_id: e.project_id, context: { experiment: e, trials, design, improvements, project: await proj(e.project_id) } };
+  }
+  // 아이에게 보이는 모양: 승인된 답만 내용 공개, 나머지는 '기다리는 중'. 반려는 숨김.
+  const coachForChild = (r: Any) => r.status === "approved"
+    ? { id: r.id, target_kind: r.target_kind, target_id: r.target_id, question: r.question, status: "approved", answer: r.answer, facts: r.facts, questions: r.questions, next_checks: r.next_checks, created_at: r.created_at, decided_at: r.decided_at, seen_at: r.seen_at, project_title: r.project_title }
+    : { id: r.id, target_kind: r.target_kind, target_id: r.target_id, question: r.question, status: "waiting", created_at: r.created_at, project_title: r.project_title };
+  async function coachRows(tx: Tx, a: Any, parent: boolean) {
+    const tid = a.target_id ? uuid(a.target_id, "target_id") : null;
+    const tk = a.target_kind ? oneOf(a.target_kind, COACH_TARGETS, "무엇을 봐 달라는지") : null;
+    const rows = await tx`select c.*, p.title as project_title from lab.inv_coach c left join lab.inv_projects p on p.id = c.project_id
+      where ${tid ? tx`c.target_id = ${tid}` : tx`true`} ${tk ? tx`and c.target_kind = ${tk}` : tx`and true`} ${parent ? tx`and true` : tx`and c.status <> 'rejected'`}
+      order by (c.status in ('waiting','drafted')) desc, c.created_at desc limit 100`;
+    return parent ? rows : (rows as Any[]).map(coachForChild);
+  }
+  // 포트폴리오: 완성한 발명(대표 사진 = 가장 최근 제작·개선·설계·실험 사진)
+  async function portfolio(tx: Tx) {
+    const ps = (await projects(tx)).filter((p: Any) => p.status === "done");
+    if (!ps.length) return [];
+    const covers = await h.signAll(await tx`select distinct on (inv_project_id) inv_project_id, storage_path, link from lab.attachments
+      where inv_project_id = any(${ps.map((p: Any) => p.id)}::uuid[]) and owner_kind in ('inv_build','inv_improvement','inv_design','inv_trial')
+      order by inv_project_id, (owner_kind = 'inv_build') desc, created_at desc`);
+    return ps.map((p: Any) => ({ ...p, cover: (covers as Any[]).find((c) => c.inv_project_id === p.id)?.url ?? null }))
+      .sort((x: Any, y: Any) => String(y.completed_at).localeCompare(String(x.completed_at)));
+  }
+
   async function addVersion(tx: Tx, ideaId: string, a: Any, version: number) {
     const title = str(a.title, 80);
     if (!title) throw bad("아이디어 이름을 적어 줘");
@@ -267,6 +329,7 @@ export function invOps(h: InvDeps): { child: Record<string, Op>; parent: Record<
     async "inv.roadmap"(tx) { return await roadmap(tx); },
     async "inv.work"(tx, a) { return await work(tx, uuid(a.project_id, "project_id")); },
     async "inv.safety.pending"(tx) { return await safetyPending(tx); },
+    async "inv.portfolio"(tx) { return await portfolio(tx); },
   };
 
   const child: Record<string, Op> = {
@@ -523,6 +586,24 @@ export function invOps(h: InvDeps): { child: Record<string, Op>; parent: Record<
       await log(tx, m.project_id, "improve_retest", id, null);
       return { ok: true };
     },
+    // ---------- AI 발명 코치: 요청은 쌓이고, 부모 승인 뒤에만 답이 보인다 ----------
+    async "inv.coach.ask"(tx, a) {
+      const tk = oneOf(a.target_kind, COACH_TARGETS, "무엇을 봐 달라는지");
+      const tid = uuid(a.target_id, "target_id");
+      const question = str(a.question, 1000);
+      if ((await tx`select 1 from lab.inv_coach where target_id = ${tid} and target_kind = ${tk} and status in ('waiting','drafted')`).length) throw bad("이건 이미 코치한테 물어봤어. 답이 오면 알려 줄게");
+      if ((await tx`select count(*)::int as n from lab.inv_coach where status in ('waiting','drafted')`)[0].n >= 5) throw bad("기다리는 질문이 5개야. 답이 오면 또 물어봐");
+      const { project_id, context } = await coachContext(tx, tk, tid);
+      const kind = tk === "project" ? "question" : tk;
+      const r = (await tx`insert into lab.inv_coach (project_id, target_kind, target_id, kind, question, context) values (${project_id}, ${tk}, ${tid}, ${kind}, ${question}, ${tx.json(context)}) returning id`)[0];
+      await log(tx, project_id, "coach_ask", r.id, question ?? null);
+      return r;
+    },
+    async "inv.coach.list"(tx, a) { return await coachRows(tx, a, false); },
+    async "inv.coach.seen"(tx, a) {
+      await tx`update lab.inv_coach set seen_at = now() where id = ${uuid(a.id)} and status = 'approved' and seen_at is null`;
+      return { ok: true };
+    },
     // ---------- 사진·그림 첨부(비공개 저장소 lab-files) ----------
     async "inv.file.add"(tx, a) {
       const kind = oneOf(a.owner_kind, FILE_KINDS, "첨부 위치");
@@ -564,6 +645,21 @@ export function invOps(h: InvDeps): { child: Record<string, Op>; parent: Record<
   // 부모: 보기 + 안전 확인만(아이디어·설계·결정은 시윤이 몫).
   const parent: Record<string, Op> = {
     ...shared,
+    async "inv.coach.list"(tx, a) { return await coachRows(tx, a, true); },
+    // 부모: AI 답 초안을 그대로 승인하거나 반려(이유). 답을 대신 고쳐 쓰지 않는다(AI·부모 글 구분 유지).
+    async "inv.coach.decide"(tx, a) {
+      const id = uuid(a.id);
+      const d = oneOf(a.decision, ["approve", "reject"] as const, "결정");
+      const note = str(a.note, 1000);
+      const c = (await tx`select status, project_id from lab.inv_coach where id = ${id}`)[0];
+      if (!c) throw new HttpError(404, "코치 요청을 찾을 수 없어요");
+      if (d === "approve" && c.status !== "drafted") throw bad("아직 AI 답 초안이 없어요. 'AI 요청 처리해줘'로 먼저 답을 만들어 주세요");
+      if (d === "reject" && !note) throw bad("반려 이유를 적어 주세요(시윤이에게는 안 보여요)");
+      await tx`update lab.inv_coach set status = ${d === "approve" ? "approved" : "rejected"}, parent_note = ${note} where id = ${id}`;
+      // 반려는 시윤이 활동 기록에 남기지 않는다(코치 요청 표에는 이유와 함께 남음). 시윤이는 같은 걸 다시 물어볼 수 있다.
+      if (d === "approve") await tx`insert into lab.inv_events (project_id, kind, ref_id, note, actor) values (${c.project_id}, 'coach_ok', ${id}, null, 'parent')`;
+      return { ok: true };
+    },
     async "inv.safety.check"(tx, a) {
       const decision = oneOf(a.decision, ["ok", "hold"] as const, "안전 확인");
       const note = str(a.note, 1000);
