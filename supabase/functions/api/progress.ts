@@ -1,5 +1,5 @@
 // 규칙 기반 일정 생성과 진도 조정 제안 (AI 사용 없음)
-import { addDays, db, HttpError, mondayOf, must, reviewDailyMax, seoulToday, weekday, wrongReviewOn } from "./shared.ts";
+import { addDays, db, HttpError, mondayOf, must, reviewDailyMax, seoulToday, weekday, cumReviewOn } from "./shared.ts";
 
 const d = () => db();
 
@@ -96,7 +96,7 @@ export async function generateSchedule(from: string, to: string) {
 }
 async function buildSchedule(from: string, to: string) {
   const reviewMax = await reviewDailyMax();
-  const reviewOn = await wrongReviewOn();
+  const reviewOn = await cumReviewOn();
   const settings = must(await d().from("subject_settings").select("*").eq("active", true)) as any[];
   const subjects = must(await d().from("subjects").select("code,name,mode,seq").order("seq")) as any[];
   const eng = must(await d().from("english_activities").select("*").eq("active", true).order("seq")) as any[];
@@ -176,9 +176,9 @@ async function buildSchedule(from: string, to: string) {
       rows.push({ date, kind: "english", subject: "english", title: a.name, english_activity_id: a.id, seq: seq++, source: "rule" });
     }
     // 누적 복습은 하루 reviewMax(기본 5)개까지만 센다(12/13 지향). 처음 틀린 오답은 따로(openW), 개수 제한 없음
-    const due = must(await d().from("wrong_items").select("id").eq("status", "resolved").lte("next_review_date", date)) as any[];
+    const due = reviewOn ? must(await d().from("wrong_items").select("id").eq("status", "resolved").lte("next_review_date", date)) as any[] : [];
     const openW = date === seoulToday() ? must(await d().from("wrong_items").select("id").in("status", ["wrong_confirmed", "retry_waiting", "remedial_needed"])) as any[] : [];
-    if (reviewOn && (due.length || openW.length) && !keep.some((k) => k.kind === "wrong_review")) rows.push({ date, kind: "wrong_review", title: "오답 다시 풀기", detail: due.length ? `복습할 문제 ${Math.min(due.length, reviewMax)}개` : null, minutes: 15, seq: seq++, source: "rule" });
+    if ((due.length || openW.length) && !keep.some((k) => k.kind === "wrong_review")) rows.push({ date, kind: "wrong_review", title: "오답 다시 풀기", detail: due.length ? `복습할 문제 ${Math.min(due.length, reviewMax)}개` : null, minutes: 15, seq: seq++, source: "rule" });
     if (wd === 0 && !keep.some((k) => k.kind === "reflection")) rows.push({ date, kind: "reflection", title: "이번 주 돌아보기", minutes: 15, seq: seq++, source: "rule" });
     if (wd === 0 && inv?.active && !keep.some((k: any) => k.kind === "checkin" && k.title === (inv.title ?? "발명 노트"))) rows.push({ date, kind: "checkin", title: inv.title ?? "발명 노트", detail: "이번 주에 불편했던 것 하나를 발명 연구소 문제 노트에 적기", minutes: inv.minutes ?? 15, seq: 90, source: "rule" });
     if (rows.length) { must(await d().from("schedule_items").insert(rows)); created += rows.length; }

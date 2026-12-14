@@ -113,14 +113,11 @@ function greeting(date: string, hour: number) {
 }
 
 function Today({ k, t, api, reload, setOpen, setTab, say }: Any) {
-  // 12/14 지향: 오답 다시 풀기를 쉬는 동안(wrong_review_enabled off)은 오늘 화면에서 오답 안내를 숨긴다
-  const [wrOn, setWrOn] = useState(true);
-  useEffect(() => { api("wrongq.today").then((r: Any) => setWrOn(r?.on !== false)).catch(() => {}); }, [api]);
   if (!t) return <Loading />;
   const hasMood = t.mood.some((m: Any) => m.moment === "before_study");
   const dayStr = new Date(t.date + "T00:00:00").toLocaleDateString("ko-KR", { month: "long", day: "numeric", weekday: "long" });
   async function toggle(op: string, field: string, id: string, done: boolean) { await api(op, { [field]: id, done }); reload(); }
-  const study = t.items.filter((i: Any) => i.kind !== "english" && !(i.kind === "wrong_review" && (i.status === "skipped" || !wrOn)));
+  const study = t.items.filter((i: Any) => i.kind !== "english" && !(i.kind === "wrong_review" && i.status === "skipped"));
   const pickable = study.filter((i: Any) => i.status === "planned" && PICK_KINDS.includes(i.kind)).length;
   const ordered = t.picked ? [...study.filter((i: Any) => i.id === t.picked), ...study.filter((i: Any) => i.id !== t.picked)] : study;
   const total = study.length + t.routines.length + t.english.length;
@@ -165,7 +162,7 @@ function Today({ k, t, api, reload, setOpen, setTab, say }: Any) {
         {(t.flag_replies ?? []).map((f: Any) => <div key={f.id} className="rounded-2xl bg-violet-50 px-4 py-3 text-base ring-1 ring-violet-100"><p className="font-semibold text-violet-800">📮 네가 이상하다고 한 문제, 부모님 답장이 왔어</p>{f.prompt && <p className="mt-1 text-sm text-slate-600">{SUBJECT_LABEL[f.subject] ?? ""} · {f.prompt}</p>}<p className="mt-2 whitespace-pre-wrap">{f.reply}</p><Btn size="sm" kind="sub" className="mt-2" onClick={async () => { await api("flag.seen", { id: f.id }); reload(); }}>알겠어</Btn></div>)}
         {(t.review ?? []).map((r: Any) => <ReviewCard key={r.id} r={r} api={api} reload={reload} say={say} />)}
         {t.polish > 0 && <button onClick={() => setTab("wrong")} className="rounded-2xl bg-sky-50 px-4 py-3 text-left text-base font-semibold text-sky-800 ring-1 ring-sky-100">✍️ 맞았지만 조금 더 채우면 좋은 답이 {t.polish}개 있어. 오답 탭에서 보완하자</button>}
-        {(t.first_up ?? []).map((f: Any) => wrOn ? f : { ...f, wrong: 0 }).filter((f: Any) => f.wrong + f.polish > 0).map((f: Any) => <button key={f.item_id} onClick={() => setTab("wrong")} className="rounded-2xl bg-rose-50 px-4 py-3 text-left text-base font-semibold text-rose-800 ring-1 ring-rose-100">🧹 &lsquo;{f.title}&rsquo;는 새 단원이야. 들어가기 전에 {SUBJECT_LABEL[f.subject] ?? ""} {[f.wrong ? `오답 ${f.wrong}개` : "", f.polish ? `보완 ${f.polish}개` : ""].filter(Boolean).join(", ")}부터 끝내자</button>)}
+        {(t.first_up ?? []).map((f: Any) => <button key={f.item_id} onClick={() => setTab("wrong")} className="rounded-2xl bg-rose-50 px-4 py-3 text-left text-base font-semibold text-rose-800 ring-1 ring-rose-100">🧹 &lsquo;{f.title}&rsquo;는 새 단원이야. 들어가기 전에 {SUBJECT_LABEL[f.subject] ?? ""} {[f.wrong ? `오답 ${f.wrong}개` : "", f.polish ? `보완 ${f.polish}개` : ""].filter(Boolean).join(", ")}부터 끝내자</button>)}
         {pickable >= 2 && !t.picked && <p className="px-1 text-sm text-slate-500">👉 남은 것 중에 다음에 뭘 할지 네가 골라도 돼. 순서만 바뀌고 빠지는 건 없어.</p>}
         {ordered.map((i: Any) => <Item key={i.id} i={i} api={api} reload={reload} setOpen={setOpen} setTab={setTab} say={say} picked={t.picked === i.id} canPick={pickable >= 2 && t.picked !== i.id && i.status === "planned" && PICK_KINDS.includes(i.kind)} />)}
         {!study.length && <Empty icon="📅">오늘 공부 일정이 아직 없어. 부모님께 만들어 달라고 하자.</Empty>}
@@ -750,11 +747,12 @@ function Wrong({ api, say, reload }: Any) {
   }), [api]);
   useEffect(() => { load(); }, [load]);
   if (!list) return <Loading />;
-  // 12/14 지향: 오답 다시 풀기를 쉬는 중이면 다시 풀 카드를 하나도 내지 않는다(기록은 그대로)
-  const todoAll = cap.on === false ? [] : list.filter((w) => !w.review_pending && (["wrong_confirmed", "retry_waiting", "remedial_needed", "reviewing"].includes(w.status) || w.reviewDue));
+  const todoAll0 = list.filter((w) => !w.review_pending && (["wrong_confirmed", "retry_waiting", "remedial_needed", "reviewing"].includes(w.status) || w.reviewDue));
   // 12/13 지향: 누적 복습(맞힌 뒤 다시 보는 문제)은 하루 cap.max(기본 5)개까지. 처음 틀려서 맞을 때까지 푸는 오답은 제한 없음.
   // 오늘 이미 시작한 복습은 계속 보여 주고, 남은 자리만큼 복습 날짜가 빠른 것부터 고른다.
   const isReview = (w: Any) => w.status === "reviewing" || w.reviewDue;
+  // 12/14 지향: 누적 복습(맞힌 뒤 다시 보는 문제)을 쉬는 중(cap.on false)이면 복습 카드는 빼고, 처음 틀린 문제만 낸다
+  const todoAll = cap.on === false ? todoAll0.filter((w) => !isReview(w)) : todoAll0;
   const reviews = todoAll.filter(isReview).sort((a, b) => String(a.next_review_date ?? "").localeCompare(String(b.next_review_date ?? "")));
   let room = Math.max(0, cap.max - cap.used.length);
   const reviewToday = reviews.filter((w) => cap.used.includes(w.id) || (room > 0 && room-- > 0));
@@ -767,8 +765,7 @@ function Wrong({ api, say, reload }: Any) {
       <p className="mb-4 mt-1 text-slate-500">틀려도 괜찮아. 왜 틀렸는지 알고 고치면 실력이 쑥 커져.</p>
       <Polish api={api} say={say} />
       <Praise api={api} />
-      {cap.on === false && <Card className="mb-3 bg-emerald-50 text-emerald-800">😌 틀린 문제 다시 풀기는 당분간 쉬어. 대신 오늘 공부에 집중하자!</Card>}
-      {cap.on !== false && !todo.length && !waiting.length && !later && <Empty icon="🎉">지금 다시 볼 문제가 없어.</Empty>}
+      {!todo.length && !waiting.length && !later && <Empty icon="🎉">지금 다시 볼 문제가 없어.</Empty>}
       <div className="grid items-start lg:grid-cols-2 lg:gap-x-4">{todo.map((w) => <WrongCard key={w.id} w={w} api={api} say={say} reload={() => { load(); reload(); }} />)}</div>
       {later > 0 && <Card className="mb-3 bg-slate-50 text-slate-600">📅 복습은 하루 {cap.max}개까지만 하자. 남은 복습 {later}개는 내일부터 이어서 나와.</Card>}
       {waiting.length > 0 && <><H>부모님이 확인하는 중</H>{waiting.map((w) => <Card key={w.id} className="mb-2">{w.question?.prompt ?? "문제"} <Pill tone="amber">확인 중</Pill></Card>)}</>}

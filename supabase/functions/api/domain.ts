@@ -1,5 +1,5 @@
 import { statMinutes } from "./timing.ts";
-import { addDays, db, HttpError, must, normalize, REVIEW_INTERVALS, seoulToday, wrongReviewOn } from "./shared.ts";
+import { addDays, db, HttpError, must, normalize, REVIEW_INTERVALS, seoulToday } from "./shared.ts";
 
 // ---------- 경험치 ----------
 export async function awardXp(code: string, ref: string, date = seoulToday(), override?: number) {
@@ -196,7 +196,6 @@ const WRONG_TODO = ["wrong_confirmed", "retry_waiting", "remedial_needed"];
 // 기준 시각(app_settings wrong_review_cutoff, 기본 21:00) 전이면 오늘, 뒤면 내일 맨 앞.
 export async function ensureWrongReview() {
   const d = db();
-  if (!(await wrongReviewOn())) return null;
   const open = must(await d.from("wrong_items").select("id").in("status", WRONG_TODO)) as any[];
   if (!open.length) return null;
   const cfg = must(await d.from("app_settings").select("value").eq("key", "wrong_review_cutoff").maybeSingle()) as any;
@@ -206,7 +205,7 @@ export async function ensureWrongReview() {
   const detail = `틀린 거 ${open.length}개 다시 풀자`;
   const ex = must(await d.from("schedule_items").select("id,status").eq("kind", "wrong_review").eq("date", date).limit(1)) as any[];
   if (ex.length) {
-    must(await d.from("schedule_items").update({ detail, status: ex[0].status === "done" ? "planned" : ex[0].status, completed_at: ex[0].status === "done" ? null : undefined }).eq("id", ex[0].id));
+    must(await d.from("schedule_items").update({ detail, status: ex[0].status === "done" || ex[0].status === "skipped" ? "planned" : ex[0].status, completed_at: ex[0].status === "done" ? null : undefined }).eq("id", ex[0].id));
     return { date, id: ex[0].id };
   }
   const row = must(await d.from("schedule_items").insert({ date, kind: "wrong_review", title: "오답 다시 풀기", detail, minutes: 15, seq: 0, source: "rule" }).select("id").single()) as any;

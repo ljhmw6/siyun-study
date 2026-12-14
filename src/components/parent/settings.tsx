@@ -82,9 +82,9 @@ function WrongCutoff({ api, say }: P) {
   if (t === null) return null;
   return (
     <Card className="mt-3">
-      <p className="font-semibold">🔁 오답 다시 풀기 {on ? <span className="text-emerald-600">켜짐</span> : <span className="text-rose-600">쉬는 중</span>}</p>
-      <p className="mt-1 text-sm text-slate-500">끄면 틀린 문제 다시 풀기·누적 복습이 시윤이 할 일과 오답 탭에 나오지 않아요. 오답 기록과 채점 피드백은 그대로 남아요.</p>
-      <div className="mb-4 mt-2"><Btn kind={on ? "warn" : "main"} onClick={async () => { const v = !on; await api("crud.save", { table: "app_settings", row: { key: "wrong_review_enabled", value: { on: v }, updated_at: new Date().toISOString() } }); setOn(v); say(v ? "오답 다시 풀기를 켰어요. 다음 채점부터 다시 생겨요" : "오답 다시 풀기를 껐어요"); }}>{on ? "끄기" : "다시 켜기"}</Btn></div>
+      <p className="font-semibold">🔁 누적 복습 {on ? <span className="text-emerald-600">켜짐</span> : <span className="text-rose-600">쉬는 중</span>}</p>
+      <p className="mt-1 text-sm text-slate-500">끄면 맞힌 뒤 날짜가 돼서 다시 푸는 누적 복습이 시윤이 할 일과 오답 탭에 나오지 않아요. 처음 틀린 문제를 맞을 때까지 다시 푸는 건 그대로예요.</p>
+      <div className="mb-4 mt-2"><Btn kind={on ? "warn" : "main"} onClick={async () => { const v = !on; await api("crud.save", { table: "app_settings", row: { key: "wrong_review_enabled", value: { on: v }, updated_at: new Date().toISOString() } }); setOn(v); say(v ? "누적 복습을 켰어요" : "누적 복습을 껐어요"); }}>{on ? "끄기" : "다시 켜기"}</Btn></div>
       <p className="font-semibold">🔁 오답 다시 풀기 기준 시각</p>
       <p className="mt-1 text-sm text-slate-500">이 시각 전에 채점해서 틀린 문제가 생기면 그날 할 일에, 뒤면 다음 날 할 일 맨 앞에 &lsquo;오답 다시 풀기&rsquo;가 들어가요.</p>
       <div className="mt-2 flex gap-2"><input type="time" className={inputCls + " max-w-40"} value={t} onChange={(e) => setT(e.target.value)} /><Btn onClick={async () => { await api("crud.save", { table: "app_settings", row: { key: "wrong_review_cutoff", value: { time: t }, updated_at: new Date().toISOString() } }); say("저장했어요"); }}>저장</Btn></div>
