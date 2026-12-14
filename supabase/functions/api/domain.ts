@@ -1,5 +1,5 @@
 import { statMinutes } from "./timing.ts";
-import { addDays, db, HttpError, must, normalize, REVIEW_INTERVALS, seoulToday } from "./shared.ts";
+import { addDays, db, HttpError, must, normalize, REVIEW_INTERVALS, seoulToday, wrongReviewOn } from "./shared.ts";
 
 // ---------- 경험치 ----------
 export async function awardXp(code: string, ref: string, date = seoulToday(), override?: number) {
@@ -196,6 +196,7 @@ const WRONG_TODO = ["wrong_confirmed", "retry_waiting", "remedial_needed"];
 // 기준 시각(app_settings wrong_review_cutoff, 기본 21:00) 전이면 오늘, 뒤면 내일 맨 앞.
 export async function ensureWrongReview() {
   const d = db();
+  if (!(await wrongReviewOn())) return null;
   const open = must(await d.from("wrong_items").select("id").in("status", WRONG_TODO)) as any[];
   if (!open.length) return null;
   const cfg = must(await d.from("app_settings").select("value").eq("key", "wrong_review_cutoff").maybeSingle()) as any;

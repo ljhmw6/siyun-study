@@ -74,3 +74,9 @@ export async function reviewTouchedToday(): Promise<string[]> {
   const rows = must(await db().from("attempts").select("wrong_item_id").eq("kind", "review").gte("created_at", start).not("wrong_item_id", "is", null)) as any[];
   return [...new Set(rows.map((r) => r.wrong_item_id as string))];
 }
+
+// 12/14 지향: app_settings wrong_review_enabled {on:false}면 오답 다시 풀기를 쉰다(일정 안 만듦)
+export async function wrongReviewOn() {
+  const r = must(await db().from("app_settings").select("value").eq("key", "wrong_review_enabled").maybeSingle()) as any;
+  return r?.value?.on !== false;
+}
