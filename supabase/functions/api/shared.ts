@@ -75,8 +75,9 @@ export async function reviewTouchedToday(): Promise<string[]> {
   return [...new Set(rows.map((r) => r.wrong_item_id as string))];
 }
 
-// 12/14 지향: app_settings wrong_review_enabled {on:false}면 오답 다시 풀기를 쉰다(일정 안 만듦)
-export async function wrongReviewOn() {
+// 12/14 지향: app_settings wrong_review_enabled {on:false}면 누적 복습(맞힌 뒤 날짜 돼서 다시 푸는 것, attempts kind review)을 쉰다.
+// 처음 틀린 문제를 맞을 때까지 다시 푸는 오답(retry·remedial)은 그대로.
+export async function cumReviewOn() {
   const r = must(await db().from("app_settings").select("value").eq("key", "wrong_review_enabled").maybeSingle()) as any;
   return r?.value?.on !== false;
 }
