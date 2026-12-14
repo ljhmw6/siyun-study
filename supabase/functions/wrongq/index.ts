@@ -33,7 +33,9 @@ const ops: Record<string, () => Promise<unknown>> = {
     const cfg = await sql`select value from public.app_settings where key = 'wrong_review_daily_max'`;
     const n = Number(cfg[0]?.value?.n);
     const r = await sql`select distinct wrong_item_id from public.attempts where kind = 'review' and wrong_item_id is not null and created_at >= (date_trunc('day', now() at time zone 'Asia/Seoul') at time zone 'Asia/Seoul')`;
-    return { max: Number.isFinite(n) && n > 0 ? n : 5, used: r.map((x) => x.wrong_item_id as string) };
+    // 12/14 지향: wrong_review_enabled {on:false}면 오답 다시 풀기를 쉰다(on: false)
+    const sw = await sql`select value from public.app_settings where key = 'wrong_review_enabled'`;
+    return { max: Number.isFinite(n) && n > 0 ? n : 5, used: r.map((x) => x.wrong_item_id as string), on: sw[0]?.value?.on !== false };
   },
 };
 
