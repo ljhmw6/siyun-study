@@ -615,7 +615,7 @@ function MathSolve({ a, api, say, reloadA, onDone }: Any) {
     <div>
       {sc.ui}
       {!submitted && (a.assignment.subject === "science"
-        ? <Card className="mb-3 bg-indigo-50 text-lg">✏️ 연습장에 <b>문제 번호</b>를 쓰고 <b>답(주장) → 근거 → 이유</b> 순서로 써. 그림·표·그래프가 필요하면 연습장에 그려. 한 문제를 쓰면 사진으로 찍어 올려.</Card>
+        ? <Card className="mb-3 bg-indigo-50 text-lg">✏️ 연습장에 <b>문제 번호</b>를 쓰고 <b>내 답과 왜 그렇게 생각했는지</b>를 한 번에 이어서 써. 그림·표·그래프가 필요하면 연습장에 그려. 한 문제를 쓰면 사진으로 찍어 올려.</Card>
         : <Card className="mb-3 bg-indigo-50 text-lg">✏️ 노트에 <b>문제 번호</b>를 쓰고 <b>식과 풀이 과정</b>을 적어. 답을 쓰기 전에 <b>조건 다시 읽기</b>와 <b>검산</b>을 하고, 풀이를 사진으로 찍어 올려.</Card>)}
       {submitted && !graded && <Card className="mb-3 bg-amber-50 text-lg">⏳ 제출했어. 부모님이 채점할 거야. 빠뜨린 사진은 더 올릴 수 있어.</Card>}
       {graded && <Card className="mb-3 bg-emerald-50 text-lg">채점이 끝났어. 틀린 문제는 오답 탭에서 다시 풀자.</Card>}

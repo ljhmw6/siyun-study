@@ -35,17 +35,10 @@ export function QInput({ q, v, set, locked }: Any) {
   // 문장 배열(영어 문법): 낱말 조각을 눌러 순서대로 붙인다. 답은 문장 글자로 낸다
   if (Array.isArray(q.data?.tiles) && q.data.tiles.length) return <TileInput tiles={q.data.tiles} v={v} set={set} locked={locked} />;
   if (q.subject === "writing") return <textarea disabled={locked} rows={3} lang="en" spellCheck={false} autoCorrect="off" autoCapitalize="sentences" className={inputCls + " text-xl"} value={v ?? ""} onChange={(e) => set(e.target.value)} placeholder="Write your sentence here." />;
-  if (q.qtype === "essay" && q.data?.frame) return <FrameInput v={v} set={set} locked={locked} />;
+  // 과학 서술형(data.frame): 12/16부터 주장·근거·이유 칸을 나누지 않고 한 칸에 한 번에 쓴다(지향 12/15, 시윤이가 나눠 쓰기 힘들어함)
+  if (q.qtype === "essay" && q.data?.frame) return <textarea disabled={locked} rows={6} className={inputCls + " text-lg leading-relaxed"} value={v ?? ""} onChange={(e) => set(e.target.value)} placeholder="내 답은 … 왜냐하면 … 그래서 …" />;
   if (q.qtype === "essay" || q.qtype === "data" || q.qtype === "sentence") return <textarea disabled={locked} rows={q.qtype === "sentence" ? 2 : 5} className={inputCls} value={v ?? ""} onChange={(e) => set(e.target.value)} placeholder="내 생각을 써 봐" />;
   return <input disabled={locked} className={inputCls} value={v ?? ""} onChange={(e) => set(e.target.value)} placeholder="답" />;
-}
-
-// 과학 서술형 쓰기 틀: 주장(답) → 근거(관찰·자료) → 이유(과학 개념). 한 글로 합쳐서 낸다
-const FRAME = [["주장", "내 답은?"], ["근거", "그렇게 생각한 관찰이나 자료는? (표·그림의 숫자나 사실)"], ["이유", "그 근거가 왜 답을 뒷받침해? (과학 개념으로)"]] as const;
-function FrameInput({ v, set, locked }: Any) {
-  const parts: string[] = FRAME.map(([k]) => { const m = new RegExp(`(?:^|\n)${k}: ([\\s\\S]*?)(?=\n(?:주장|근거|이유): |$)`).exec(String(v ?? "")); return m ? m[1] : ""; });
-  const upd = (i: number, t: string) => { const p = [...parts]; p[i] = t; set(p.every((x) => !x.trim()) ? "" : FRAME.map(([k], j) => `${k}: ${p[j]}`).join("\n")); };
-  return <div className="grid gap-2">{FRAME.map(([k, hint], i) => <label key={k} className="block"><span className="mb-1 block font-bold text-indigo-700">{i + 1}. {k}</span><textarea disabled={locked} rows={2} className={inputCls} value={parts[i]} placeholder={hint} onChange={(e) => upd(i, e.target.value)} /></label>)}</div>;
 }
 
 // 낱말 조각 배열: 누른 순서대로 문장이 된다. 붙인 조각을 누르면 다시 뺀다
