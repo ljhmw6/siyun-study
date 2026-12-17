@@ -628,8 +628,11 @@ function MathSolve({ a, api, say, reloadA, onDone }: Any) {
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Card>
           <KpsoTag q={q} />
+          {/* 수학 대표 학습(12/21~): 교재 개념 설명을 먼저 보고 대표문제를 푼다 */}
+          {q.data?.concept_image && <div className="mb-4 rounded-2xl bg-sky-50 p-3 ring-1 ring-sky-100"><p className="mb-2 text-lg font-bold text-sky-800">📘 먼저 개념 보기</p><QImage url={q.data.concept_image} />{q.data?.concept_note && <p className="mt-2 whitespace-pre-wrap text-lg leading-relaxed text-slate-700">{q.data.concept_note}</p>}</div>}
           <p className="mb-3 whitespace-pre-wrap text-lg font-semibold leading-relaxed"><span className="mr-2 inline-flex h-9 w-9 items-center justify-center rounded-full bg-indigo-600 text-lg text-white">{idx + 1}</span>{q.image_url ? <span className="text-slate-500">/ {questions.length}문제</span> : q.prompt}</p>
           {q.image_url && <QImage url={q.image_url} />}
+          {q.data?.essay && a.assignment.subject === "math" && <p className="mb-2 rounded-lg bg-amber-50 p-3 text-lg">✍️ 서술형이야. 풀이 끝에 <b>어떤 조건 때문에 이 식이 나왔는지</b> 한 줄 덧붙여 써.</p>}
           {q.data?.text && <p className="mb-2 whitespace-pre-wrap rounded-lg bg-slate-50 p-3">{q.data.text}</p>}
           {q.data?.table && <table className="mb-2 w-full border text-center text-lg"><tbody>{q.data.table.map((row: string[], ri: number) => <tr key={ri} className={ri === 0 ? "bg-slate-50 font-semibold" : ""}>{row.map((c, ci) => <td key={ci} className="border p-1.5">{c}</td>)}</tr>)}</tbody></table>}
           <QView q={q} />
@@ -1302,7 +1305,7 @@ function Mine({ api }: Any) {
           </Card>);
       })}</div>
       <GrammarReviewList api={api} />
-      <SocialReviewList api={api} />
+      {/* 12/21 개편: 사회는 끝나서 다시 보기도 숨김(SocialReviewList 코드는 남김) */}
       <H>예상 vs 실제</H>
       {!m.recent.length ? <Empty icon="🔮">시작 전에 예상하고, 채점 뒤 돌아보기를 하면 여기에 쌓여.</Empty> : (
         <Card className="p-4 lg:p-5">

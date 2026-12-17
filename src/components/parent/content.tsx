@@ -6,7 +6,9 @@ import { QTYPE_LABEL, STAGE_LABEL, SUBJECT_LABEL } from "@/lib/api";
 
 type Any = any;
 type P = { api: (op: string, a?: Any) => Promise<Any>; say: (m: string) => void };
-const SUBJ = ["math", "arith", "science", "social", "vocab", "writing", "english"];
+// 12/21 개편: 끝난 과목(사회·예전 어휘·영작)은 목록에서 뺌(기록은 DB에 남음)
+const SUBJ = ["math", "arith", "science", "english"];
+const RETIRED = ["social", "society", "vocab", "writing"];
 const STAGES = ["diagnostic", "prereq", "concept_check", "basic", "applied", "advanced", "top", "descriptive", "unit_eval", "review", "remedial", "similar"];
 const QTYPES = ["mc", "short", "choice", "sentence", "essay", "data", "steps", "classify", "paper"];
 
@@ -18,13 +20,13 @@ const ORIGIN_OPTS: [string, string][] = [["parent", "부모"], ["claude", "Claud
 const UNIT_REF = { table: "units", order: "seq", label: (u: Any) => `${SUBJECT_LABEL[u.subject] ?? u.subject} · ${u.code ? u.code + " " : ""}${u.title}` };
 const MAT_REF = { table: "materials", order: "title", label: (m: Any) => `${SUBJECT_LABEL[m.subject] ?? m.subject} · ${m.title}` };
 
-const SUBJ_ORDER = ["math", "science", "social", "vocab", "writing", "arith", "english"];
+const SUBJ_ORDER = ["math", "science", "arith", "english"];
 const unitSort = (a: Any, b: Any) => (SUBJ_ORDER.indexOf(a.subject) - SUBJ_ORDER.indexOf(b.subject)) || ((a.grade ?? 99) - (b.grade ?? 99)) || ((a.semester ?? 0) - (b.semester ?? 0)) || ((a.seq ?? 0) - (b.seq ?? 0));
 // 단원: 과목별로 거르고 학년·학기로 묶는다
 function Units({ api }: { api: P["api"] }) {
   return <Crud api={api} table="units" title="단원" order="seq" titleKey="title" filterKey="subject"
     desc="진도 계획과 문제는 이 단원에 묶여요. 순서대로 진도가 나가요."
-    initialFilter="math" sort={unitSort}
+    initialFilter="math" sort={unitSort} rowFilter={(r) => !RETIRED.includes(r.subject)}
     group={(r) => `${SUBJECT_LABEL[r.subject] ?? r.subject} · ${r.grade ? `${r.grade}학년${r.semester ? ` ${r.semester}학기` : ""}` : "학년 없음"}`}
     icon={(r) => <span className="flex h-11 min-w-14 items-center justify-center rounded-xl bg-slate-100 px-2 text-xs font-bold text-slate-600">{r.code ?? "–"}</span>}
     sub={(r) => [r.area, r.page_from ? `p.${r.page_from}~${r.page_to ?? ""}` : null, r.is_enrichment ? "심화(필수 아님)" : null].filter(Boolean).join(" · ")}

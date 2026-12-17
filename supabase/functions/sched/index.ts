@@ -3,7 +3,7 @@
 // 배포할 때는 한 파일로 묶어서 올린다:
 //   npx esbuild supabase/functions/sched/index.ts --bundle --format=esm --platform=neutral --charset=utf8 --external:@supabase/supabase-js --outfile=/tmp/sched.js
 import { db, HttpError, must, req, sha256 } from "../api/shared.ts";
-import { applyProposal, generateSchedule } from "../api/progress.ts";
+import { applyProposal, generateSchedule, mathMasteryCheck } from "../api/progress.ts";
 import { addDays, seoulToday } from "../api/shared.ts";
 
 const headers = {
@@ -33,6 +33,10 @@ const parentOps: Record<string, (b: any) => Promise<unknown>> = {
   async "sched.generate"(b) {
     const from = b.from ?? seoulToday();
     return await generateSchedule(from, b.to ?? addDays(from, 6));
+  },
+  // 수학 마스터 판정(12/21~): 채점이 끝난 단원의 마스터 정답률을 보고 일정을 고친다
+  async "sched.math_check"() {
+    return await mathMasteryCheck();
   },
   async "sched.decide"(b) {
     return await applyProposal(req(b.id, "id"), req(b.action, "action"), b.params, b.note);

@@ -1,7 +1,7 @@
 // 부모 화면용 API. 모든 데이터 접근 가능(정답, 메모, 관찰 기록 포함)
 import { addDays, CAUSES, db, HttpError, mondayOf, must, PARENT_EVENTS, req, seoulToday, sha256 } from "./shared.ts";
 import { activeMinutes, afterGraded, applyRetryResult, awardXp, kstDate, markResolved, selfStartOk, startDelay, withImages, openWrong, setWrongStatus, createRemediation, ensureWrongReview } from "./domain.ts";
-import { applyProposal, evaluateProgress, generateSchedule } from "./progress.ts";
+import { applyProposal, evaluateProgress, generateSchedule, mathMasteryCheck } from "./progress.ts";
 import { ARITH_LEVELS } from "./arith.ts";
 import { isLesson, kvocabStat, lessonResults } from "./lessons.ts";
 
@@ -46,7 +46,9 @@ export const parent: Record<string, H> = {
         : (await d().from("app_settings").insert({ key: "progress_eval_date", value: today }).select("key")).data ?? [];
       if (won.length) { try { await evaluateProgress(); } catch (e) { console.error("evaluateProgress", e); } }
     }
-    const [grading, proposals, flagged, wrong, claims, items, mood, aiReq] = await Promise.all([
+    try { await mathMasteryCheck(); } catch (e) { console.error("mathMasteryCheck", e); }
+    // 12/18 속도 개선: 밀린 일정·보상 제안·코인도 같이 조회
+    const [grading, proposals, flagged, wrong, claims, items, mood, aiReq, late0, sugg0, ev0, goal0] = await Promise.all([
       d().from("attempts").select("id", { count: "exact", head: true }).eq("status", "submitted"),
       d().from("progress_proposals").select("*").eq("status", "pending").order("created_at"),
       d().from("question_flags").select("id,question_id,note,status,created_at,questions(id,subject,prompt,qtype,choices,data,question_keys(answer,explanation))").eq("status", "open").order("created_at").limit(20),
@@ -55,11 +57,15 @@ export const parent: Record<string, H> = {
       d().from("schedule_items").select("id,date,kind,subject,title,detail,status,started_at,completed_at,start_time,minutes,self_started,est_minutes,est_correct").eq("date", today).order("seq"),
       d().from("mood_logs").select("date,moment,mood,energy,note").gte("date", addDays(today, -6)).order("created_at"),
       d().from("ai_requests").select("id,feature,status,created_at").in("status", ["pending"]),
+      d().from("schedule_items").select("id,date,subject,kind,title,status,started_at,completed_at,self_started").eq("kind", "study").in("status", ["planned", "in_progress"]).lt("date", today).gte("date", addDays(today, -14)).order("date").order("seq"),
+      d().from("reward_suggestions").select("*").eq("status", "pending").order("created_at"),
+      d().from("xp_events").select("xp"),
+      d().from("app_settings").select("value").eq("key", "xp_goal").maybeSingle(),
     ]);
-    const late = must(await d().from("schedule_items").select("id,date,subject,kind,title,status,started_at,completed_at,self_started").eq("kind", "study").in("status", ["planned", "in_progress"]).lt("date", today).gte("date", addDays(today, -14)).order("date").order("seq")) as any[];
-    const sugg = must(await d().from("reward_suggestions").select("*").eq("status", "pending").order("created_at")) as any[];
-    const ev = must(await d().from("xp_events").select("xp")) as any[];
-    const goal = (must(await d().from("app_settings").select("value").eq("key", "xp_goal").maybeSingle()) as any)?.value ?? null;
+    const late = must(late0 as any) as any[];
+    const sugg = must(sugg0 as any) as any[];
+    const ev = must(ev0 as any) as any[];
+    const goal = (must(goal0 as any) as any)?.value ?? null;
     const coins = { earned: ev.reduce((s, r) => s + r.xp, 0), goal };
     const wc: Record<string, number> = {};
     for (const w of (wrong.data ?? []) as any[]) wc[w.status] = (wc[w.status] ?? 0) + 1;
@@ -306,6 +312,8 @@ export const parent: Record<string, H> = {
     must(await d().from("attempts").update({ status: "graded", graded_at: now() }).eq("id", att.id));
     if (b.summary && (b.summary.total || b.summary.correct || b.summary.memo)) must(await d().from("grading_notes").insert({ attempt_id: att.id, note: `총 ${b.summary.total || "?"}문제 중 ${b.summary.correct || "?"}개 정답${b.summary.memo ? ` · ${b.summary.memo}` : ""}` }));
     await afterGraded(att.id);
+    // 수학 마스터 판정(12/21~): 둘째 날 마스터까지 채점이 끝나면 80% 이상인지 보고 일정을 고친다
+    if (a?.subject === "math") { try { await mathMasteryCheck(); } catch (e) { console.error("mathMasteryCheck", e); } }
     const review = created.length ? await ensureWrongReview() : null;
     return { wrong_items: created, wrong_review: review, ok_feedback: okFbCount };
   },
