@@ -92,7 +92,7 @@ export function Insight({ api, say }: P) {
           <p className="mt-2 text-xs text-slate-500">막대는 처음 푼 답 정답률(기초연산은 한 번에 맞힌 비율)이에요. 영어는 했는지만 봐요.</p>
         </Card>
         {kp?.total > 0 && <>
-          <H>과학 (KPSO 대비)</H>
+          <H>과학</H>
           <p className="-mt-2 mb-2 text-sm text-slate-400">처음 푼 답 {kp.total}개 기준</p>
           <Card className="!p-4">
             {([["영역별", kp.area], ["문제 유형별", kp.type], ["사고 유형별 (서술형)", kp.think]] as [string, Any[]][]).map(([t, rows]) => (

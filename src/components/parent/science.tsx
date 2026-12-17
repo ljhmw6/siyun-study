@@ -1,5 +1,5 @@
 "use client";
-// 부모 화면: 과학 KPSO 학습 자료(12/14~). 일정·진도 > 진도 계획의 과학 자리 위쪽에 들어간다.
+// 부모 화면: 과학 학습 자료(KJSO 단원, 12/21~ 한 단원 사흘). 일정·진도 > 진도 계획의 과학 자리 위쪽에 들어간다.
 // 사회 화면처럼 회차별 · 자주 틀리는 개념 · 서술형 기록(scirec.records) + 학습 미리보기 · 그날 문제(정답·채점 기준) · 승인
 // 사고 유형별 정답률·틀린 까닭 합계는 관찰·통계 > 학습·오답 통계(사회·과학 사고 유형별)가 맡는다. 여기서는 문제 하나하나를 본다
 import { useCallback, useEffect, useState } from "react";
@@ -101,8 +101,8 @@ export function ScienceAdmin({ api, say }: P) {
   };
   return (
     <>
-      <h2 className="mb-1 text-xl font-extrabold tracking-tight text-slate-900">과학 KPSO 학습</h2>
-      <p className="text-slate-500">월~토 매일 약 30분: 학습 읽기 → 개념 확인 8문제 → 서술형 2문제. 한 단원을 이틀(첫날·둘째 날)에 나눠요. 학습과 새 문제는 승인해야 시윤이 화면에 나와요.</p>
+      <h2 className="mb-1 text-xl font-extrabold tracking-tight text-slate-900">과학 학습</h2>
+      <p className="text-slate-500">월·수·금 약 30분, 한 단원 사흘: 첫날·둘째 날은 학습 읽기 → 개념 확인 8문제 → 서술형 2문제, 3일째는 집 실험 + 새 상황 서술형(일요일까지). 학습과 새 문제는 승인해야 시윤이 화면에 나와요.</p>
       <div className="mt-3 grid grid-cols-3 gap-2 sm:gap-3">
         <Card className="p-3 sm:p-4"><p className="text-sm text-slate-500">끝낸 날</p><p className="text-2xl font-extrabold text-emerald-700 sm:text-3xl">{doneN}<span className="text-base text-slate-400"> / {dueN}</span></p><p className="text-xs text-slate-400">오늘까지 일정 기준</p></Card>
         <Card className="p-3 sm:p-4"><p className="text-sm text-slate-500">개념 첫 시도</p><p className="text-2xl font-extrabold text-indigo-700 sm:text-3xl">{rate ?? "-"}{rate != null && <span className="text-base">%</span>}</p><p className="text-xs text-slate-400">{tot}문제 기준</p></Card>
