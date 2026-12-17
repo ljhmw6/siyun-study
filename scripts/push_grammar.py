@@ -59,4 +59,4 @@ for L in LESSONS:
     if uid not in plan["unit_ids"]:
         plan["unit_ids"].append(uid)
 if not DRY:
-    print(call("crud.save", {"table": "progress_plans", "row": {"id": plan["id"], "unit_ids": plan["unit_ids"]}})[0]["unit_ids"][-8:])
+    print(call("crud.save", {"table": "progress_plans", "row": {"id": plan["id"], "subject": "grammar", "unit_ids": plan["unit_ids"]}})[0]["unit_ids"][-8:])
