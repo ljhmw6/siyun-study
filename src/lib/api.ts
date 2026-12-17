@@ -21,7 +21,7 @@ export async function call<T = any>(key: string, op: string, args: Record<string
   // 일정 만들기·진도 제안 적용은 작은 sched 함수로 보낸다(12/12 과학 매일 개념 확인 5 + 서술형 2를 api 재배포 없이 내보내려고)
   // 과학 학습 기록(회차별·자주 틀리는 내용·서술형, scirec.*)도 작은 함수로 간다(12/12)
   // 첫 화면(아이 today, 부모 dashboard)은 작은 fast 함수로 간다(12/18 속도 개선: 조회를 한꺼번에)
-  const alias: Record<string, string> = { "schedule.generate": "sched.generate", "progress.decide": "sched.decide", today: "fast.today", dashboard: "fast.dashboard" };
+  const alias: Record<string, string> = { "schedule.generate": "sched.generate", "progress.decide": "sched.decide", today: "fast.today", dashboard: "fast.dashboard", "progress.evaluate": "fast.evaluate" };
   op = alias[op] ?? op;
   const pre = op.split(".")[0];
   const url = pre === "fast" || pre === "kvocab" || pre === "social" || pre === "insight" || pre === "sched" || pre === "coupon" || pre === "wrongq" || pre === "scirec" ? BASE.replace(/\/api$/, `/${pre}`) : BASE;

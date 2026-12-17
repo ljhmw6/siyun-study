@@ -229,10 +229,14 @@ export async function evaluateProgress() {
   const R = await rules();
   const today = seoulToday();
   const subjects = must(await d().from("subjects").select("code,name,mode").in("mode", ["paper", "online"])) as any[];
-  // 12/21 개편: 끝난 과목(설정이 꺼졌거나 끝나는 날이 지난 과목)과 마스터 방식으로 자동 판정하는 수학은 제안을 만들지 않는다
+  // 12/18 지향: 진도 조정 제안은 수학만. 다른 과목(과학·문법·어휘…)은 넘기거나 멈추지 않고 순서대로 다 한다.
+  // 수학도 마스터 방식(config.mastery)이면 다음 단원·보충은 mathMasteryCheck가 자동으로 정하고, 밀린 공부 미루기 제안도 하지 않는다(지향 12/18)
   const sts = must(await d().from("subject_settings").select("subject,active,config")) as any[];
-  const skip = new Set(sts.filter((x) => !x.active || (x.config?.until && String(x.config.until) < today) || x.config?.mastery).map((x) => x.subject));
-  for (const s of [...subjects]) if (skip.has(s.code) || !sts.some((x) => x.subject === s.code)) subjects.splice(subjects.indexOf(s), 1);
+  const st = (code: string) => sts.find((x) => x.subject === code);
+  for (const s of [...subjects]) {
+    const x = st(s.code);
+    if (s.code !== "math" || !x?.active || x.config?.mastery || (x.config?.until && String(x.config.until) < today)) subjects.splice(subjects.indexOf(s), 1);
+  }
   const pending = must(await d().from("progress_proposals").select("subject,kind,unit_id").eq("status", "pending")) as any[];
   const made: any[] = [];
   const add = async (p: any) => {
