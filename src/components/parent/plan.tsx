@@ -4,13 +4,14 @@ import { Btn, Card, Field, H, inputCls, Loading, Pill, Segmented, overlayCls, sh
 import { Crud, DaysChips } from "../crud";
 import { ITEM_STATUS, SUBJECT_ICON, SUBJECT_LABEL } from "@/lib/api";
 import { KVocabAdmin } from "./kvocab";
-import { SocialAdmin } from "./social";
 import { ScienceAdmin } from "./science";
 import { GrammarAdmin, GrammarPlan } from "./grammar";
 
 type Any = any;
 type P = { api: (op: string, a?: Any) => Promise<Any>; say: (m: string) => void };
-const SUBJ = ["math", "arith", "science", "social", "vocab", "writing", "english"];
+
+// 끝난 과목(12/21 개편): 설정 목록에서도 숨김
+const RETIRED = ["social", "society", "vocab", "writing"];
 
 export function Plan({ api, say }: P) {
   const [sub, setSub] = useState("sched");
@@ -20,7 +21,7 @@ export function Plan({ api, say }: P) {
       {sub === "sched" && <Schedule api={api} say={say} />}
       {sub === "prog" && <Progress api={api} say={say} />}
       {sub === "rules" && <Rules api={api} say={say} />}
-      {sub === "set" && <Crud api={api} table="subject_settings" title="과목별 빈도·양" keyField="subject" order="subject" titleKey="subject" toggleKey="active" canDelete={false}
+      {sub === "set" && <Crud api={api} table="subject_settings" title="과목별 빈도·양" keyField="subject" rowFilter={(r) => !RETIRED.includes(r.subject)} order="subject" titleKey="subject" toggleKey="active" canDelete={false}
         desc="요일·하루 분량·예상 시간이에요. 바꾸면 다음에 일정을 만들 때부터 반영돼요."
         icon={(r) => <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 text-xl">{({ math: "🔢", arith: "➗", science: "🔬", social: "🌏", vocab: "📝", kvocab: "📚", society: "🌏", grammar: "🔤", writing: "✍️", english: "🔤" } as Any)[r.subject] ?? "📘"}</span>}
         sub={(r) => r.amount}
@@ -68,9 +69,10 @@ export function Edit({ title, row, setRow, fields, onSave }: Any) {
 const PLAN_FROM = "2026-12-07", PLAN_TO = "2027-02-28";
 const SUBJ_COLOR: Record<string, string> = { math: "bg-indigo-500", science: "bg-emerald-500", social: "bg-amber-500", society: "bg-amber-500", vocab: "bg-sky-500", kvocab: "bg-sky-500", writing: "bg-fuchsia-500", grammar: "bg-violet-500" };
 // 진도 계획에 보여 줄 과목. 예전 어휘(vocab)·영작(writing)·사회(social)는 12/13까지만 해서 국어 어휘(kvocab)·영어 문법(grammar)·사회 60회차(society)로 바꿔 보여 준다
-const PLAN_SUBJ = ["math", "science", "society", "kvocab", "grammar"];
+// 12/21 개편(지향 12/17): 사회(예전·60회차)·예전 어휘·영작은 끝나서 숨김(기록은 DB에 남음)
+const PLAN_SUBJ = ["math", "science", "grammar", "kvocab"];
 // 자기 관리 화면이 따로 있는 과목(진도 계획 자리에 그 화면을 보여 준다)
-const OWN_ADMIN = ["kvocab", "society", "grammar"];
+const OWN_ADMIN = ["kvocab", "grammar"];
 const kstToday = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 const addD = (d: string, n: number) => new Date(new Date(d + "T00:00:00Z").getTime() + n * 86400e3).toISOString().slice(0, 10);
 const dayDiff = (a: string, b: string) => Math.round((new Date(b + "T00:00:00Z").getTime() - new Date(a + "T00:00:00Z").getTime()) / 86400e3);
@@ -122,7 +124,6 @@ function Progress({ api, say }: P) {
       <div className="mb-3 mt-6 flex flex-wrap items-center gap-2">{PLAN_SUBJ.map((s) => <button key={s} onClick={() => setSub(s)} className={`min-h-10 rounded-full px-4 font-semibold ring-1 ${sub === s ? "bg-indigo-600 text-white ring-indigo-600" : "bg-white text-slate-600 ring-slate-200"}`}>{SUBJECT_ICON[s]} {SUBJECT_LABEL[s]}</button>)}
         <span className="ml-auto" />{!OWN_ADMIN.includes(sub) && <Btn kind="soft" onClick={() => setMake(true)}>＋ 새 계획</Btn>}</div>
       {sub === "kvocab" && <KVocabAdmin api={api} say={say} />}
-      {sub === "society" && <SocialAdmin api={api} say={say} />}
       {sub === "science" && <div className="mb-6"><ScienceAdmin api={api} say={say} /><h3 className="mt-6 text-lg font-bold text-slate-700">진도 계획</h3></div>}
       {!OWN_ADMIN.includes(sub) && !plans.length && <Empty icon="🗺️">이 과목은 진도 계획이 없어요.</Empty>}
       {sub === "grammar" && <GrammarAdmin api={api} say={say} top={plans.map((p: Any) => <GrammarPlan key={p.id} api={api} plan={p} set={set} today={today} />)} />}

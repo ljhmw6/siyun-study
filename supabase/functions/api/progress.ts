@@ -29,8 +29,11 @@ export async function currentUnit(subject: string, date: string) {
 }
 
 // 과제에 이미 들어간 문제(같은 문제를 두 번 배정하지 않기 위해)
-async function usedQuestions(subject: string) {
-  const rows = must(await d().from("assignments").select("question_ids").eq("subject", subject)) as any[];
+// since: 그 날짜부터 낸 과제만 센다(수학 마스터 방식은 12/21에 4-1 1단원부터 다시 시작해서 예전 과제는 안 셈)
+async function usedQuestions(subject: string, since?: string) {
+  let q: any = d().from("assignments").select("question_ids").eq("subject", subject);
+  if (since) q = q.gte("due_date", since);
+  const rows = must(await q) as any[];
   return new Set(rows.flatMap((r) => r.question_ids as string[]));
 }
 
@@ -46,7 +49,8 @@ async function nextBatch(subject: string, date: string, perDay: number, used: Se
     const pool = qs.filter((q) => (q.qtype !== "paper" || q.core) && (!byDay || q.data?.day != null));
     const unit = must(await d().from("units").select("id,title,material_id,page_from,page_to").eq("id", uid).single()) as any;
     if (!pool.length) return { unit, questions: [] as any[], missing: true };
-    const left = pool.filter((q) => !used.has(q.id));
+    // byDay: 낮은 날(day)부터. 수학 마스터는 쪽 순서로는 대표문제(3·4일)가 MATH MASTER(1·2일)보다 앞이라 날 순서로 다시 줄 세운다
+    const left = pool.filter((q) => !used.has(q.id)).sort((a, b) => byDay ? Number(a.data?.day ?? 0) - Number(b.data?.day ?? 0) : 0);
     if (!left.length) continue; // 이 단원 문제는 다 배정됨 → 다음 단원
     if (byDay && left[0].data?.day != null) {
       const day = left[0].data.day;
@@ -129,7 +133,7 @@ async function buildSchedule(from: string, to: string) {
         rows.push({ date, kind: "study", subject: s.code, title: s.name, detail: st.config?.detail ?? "오늘의 문법 주제 · 만화 · 개념 · 9문제 · 영작", minutes: st.minutes ?? null, seq: seq++, source: "rule" });
         continue;
       }
-      used[s.code] ??= await usedQuestions(s.code);
+      used[s.code] ??= await usedQuestions(s.code, st.config?.mastery?.from);
       // 날짜별 분량: per_day_by_date 중 from <= 오늘인 마지막 항목, 없으면 per_day
       let n = Number(st.config?.per_day ?? 6);
       const byDate = Array.isArray(st.config?.per_day_by_date) ? st.config.per_day_by_date : [];
@@ -137,7 +141,7 @@ async function buildSchedule(from: string, to: string) {
         if (e?.from && String(e.from) <= date && Number(e.n) > 0) n = Number(e.n);
       }
       const perDay = Math.max(1, n);
-      const b: any = await nextBatch(s.code, date, perDay, used[s.code], st.config?.batch === "day");
+      const b: any = await nextBatch(s.code, date, perDay, used[s.code], st.config?.batch === "day" || !!st.config?.mastery);
       if (!b) { rows.push({ date, kind: "study", subject: s.code, title: `${s.name} 공부`, detail: "진도 계획을 먼저 정해 주세요", minutes: st.minutes ?? null, seq: seq++, source: "rule" }); continue; }
       if (b.missing) {
         rows.push({ date, kind: "study", subject: s.code, title: `${s.name} 공부`, detail: `${b.unit.title} · 문제 준비 중${b.unit.page_from ? ` (p.${b.unit.page_from}~${b.unit.page_to ?? ""})` : ""}`, minutes: st.minutes ?? null, unit_id: b.unit.id, seq: seq++, source: "rule" });
@@ -159,6 +163,10 @@ async function buildSchedule(from: string, to: string) {
           if (checks.length) parts.push({ qs: checks, label: `${dayName} · 개념 확인 · `, minutes: mins.check ?? null });
           if (essays.length) parts.push({ qs: essays, label: `${dayName} · 서술형 · `, minutes: mins.essay ?? null });
         }
+      } else if (b.day != null && st.config?.mastery) {
+        // 수학 마스터 방식(12/21~, 지향 12/17): 1·2일 MATH MASTER 반씩 → 80% 넘으면 다음 단원, 아니면 3·4일 대표 학습(개념 + 대표문제)
+        const label = ({ 1: "마스터 1/2 · ", 2: "마스터 2/2 · ", 3: "대표 학습 1/2 · 개념 + 대표문제 ", 4: "대표 학습 2/2 · 개념 + 대표문제 " } as Record<number, string>)[b.day] ?? "";
+        parts.push({ qs: b.questions, label, minutes: st.minutes ?? null });
       } else {
         parts.push({ qs: b.questions, label: b.day == null ? "" : b.day === 1 ? "첫날 · 개념 확인 · " : "둘째 날 · 서술형 · ", minutes: st.minutes ?? null });
       }
@@ -220,6 +228,10 @@ export async function evaluateProgress() {
   const R = await rules();
   const today = seoulToday();
   const subjects = must(await d().from("subjects").select("code,name,mode").in("mode", ["paper", "online"])) as any[];
+  // 12/21 개편: 끝난 과목(설정이 꺼졌거나 끝나는 날이 지난 과목)과 마스터 방식으로 자동 판정하는 수학은 제안을 만들지 않는다
+  const sts = must(await d().from("subject_settings").select("subject,active,config")) as any[];
+  const skip = new Set(sts.filter((x) => !x.active || (x.config?.until && String(x.config.until) < today) || x.config?.mastery).map((x) => x.subject));
+  for (const s of [...subjects]) if (skip.has(s.code) || !sts.some((x) => x.subject === s.code)) subjects.splice(subjects.indexOf(s), 1);
   const pending = must(await d().from("progress_proposals").select("subject,kind,unit_id").eq("status", "pending")) as any[];
   const made: any[] = [];
   const add = async (p: any) => {
@@ -294,4 +306,52 @@ export async function applyProposal(id: string, action: "approve" | "reject", pa
   }
   must(await d().from("progress_proposals").update({ status: params ? "edited" : "approved", params: prm, parent_note: note ?? null, decided_at: new Date().toISOString() }).eq("id", id));
   return { ok: true };
+}
+
+// ---------- 수학 마스터 판정 (12/21~, 지향 12/17) ----------
+// 단원마다 1·2일째 MATH MASTER(data.day 1·2)를 다 채점하면 첫 시도 정답률을 본다.
+// 기준(config.mastery.pass, 기본 80%) 이상이면 그 단원을 끝냄 → 3·4일째 대표 학습(아직 시작 안 한 것)을 빼고 다음 단원 마스터로 다시 일정을 만든다.
+// 채점이 안 끝났으면 기준 미만으로 보고 그대로 대표 학습을 한다(지향 12/18). 판정 결과는 app_settings 'math_mastery'에 단원별로 남긴다.
+export async function mathMasteryCheck() {
+  const st = must(await d().from("subject_settings").select("config,active").eq("subject", "math").maybeSingle()) as any;
+  const m = st?.active ? st.config?.mastery : null;
+  if (!m) return { checked: 0 };
+  const pass = Number(m.pass ?? 80);
+  const today = seoulToday();
+  const logRow = must(await d().from("app_settings").select("value").eq("key", "math_mastery").maybeSingle()) as any;
+  const log: Record<string, any> = logRow?.value ?? {};
+  const asg = must(await d().from("assignments").select("id,unit_id,question_ids,due_date").eq("subject", "math").gte("due_date", m.from ?? today)) as any[];
+  const unitIds = [...new Set(asg.map((a) => a.unit_id).filter((u) => u && !log[u]))];
+  const out: any[] = [];
+  for (const uid of unitIds) {
+    const ua = asg.filter((a) => a.unit_id === uid);
+    const qs = must(await d().from("questions").select("id,data").in("id", [...new Set(ua.flatMap((a) => a.question_ids ?? []))])) as any[];
+    const dayOf = (a: any) => { const q = qs.find((x) => x.id === (a.question_ids ?? [])[0]); return Number(q?.data?.day ?? 0); };
+    const masters = ua.filter((a) => dayOf(a) === 1 || dayOf(a) === 2);
+    if (!masters.some((a) => dayOf(a) === 1) || !masters.some((a) => dayOf(a) === 2)) continue;
+    const atts = must(await d().from("attempts").select("id,assignment_id,status").eq("kind", "first").in("assignment_id", masters.map((a) => a.id))) as any[];
+    if (atts.length < masters.length || atts.some((a) => a.status !== "graded")) continue;
+    const ans = must(await d().from("attempt_answers").select("question_id,final_correct").in("attempt_id", atts.map((a) => a.id))) as any[];
+    const mqIds = new Set(masters.flatMap((a) => a.question_ids ?? []));
+    const mine = ans.filter((x) => mqIds.has(x.question_id) && x.final_correct != null);
+    if (!mine.length || mine.length < mqIds.size) continue;
+    const correct = mine.filter((x) => x.final_correct).length;
+    const acc = Math.round((correct / mine.length) * 100);
+    const passed = acc >= pass;
+    log[uid] = { acc, correct, total: mine.length, passed, at: new Date().toISOString() };
+    out.push({ unit_id: uid, ...log[uid] });
+    if (!passed) continue;
+    // 통과: 단원 끝 → 대표 학습 중 아직 손대지 않은 칸을 빼고 다시 만든다
+    must(await d().from("unit_progress").upsert({ unit_id: uid, stage: "unit", status: "done", done_at: new Date().toISOString(), updated_at: new Date().toISOString() }, { onConflict: "unit_id,stage" }));
+    const reps = ua.filter((a) => dayOf(a) >= 3).map((a) => a.id);
+    const repItems = reps.length ? must(await d().from("schedule_items").select("id,date,status,assignment_id").in("assignment_id", reps)) as any[] : [];
+    const startedToday = repItems.some((i) => i.date === today && i.status !== "planned");
+    const from = startedToday ? addDays(today, 1) : today;
+    const last = must(await d().from("schedule_items").select("date").eq("source", "rule").order("date", { ascending: false }).limit(1)) as any[];
+    const to = last[0]?.date > from ? last[0].date : addDays(from, 13);
+    must(await d().from("app_settings").upsert({ key: "math_mastery", value: log, updated_at: new Date().toISOString() }, { onConflict: "key" }));
+    await generateSchedule(from, to);
+  }
+  if (out.length) must(await d().from("app_settings").upsert({ key: "math_mastery", value: log, updated_at: new Date().toISOString() }, { onConflict: "key" }));
+  return { checked: out.length, results: out };
 }

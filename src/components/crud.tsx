@@ -22,6 +22,7 @@ const optLabel = (o: Opt) => (Array.isArray(o) ? o[1] : o);
 type Props = {
   api: (op: string, a?: Any) => Promise<Any>; table: string; cols: Col[]; title: string;
   order?: string; asc?: boolean; defaults?: Any; keyField?: string; eq?: Any;
+  rowFilter?: (r: Any) => boolean;      // 보여 줄 줄만 고르기(화면에서만)
   desc?: ReactNode;                     // 제목 아래 설명
   titleKey?: string;                    // 줄 제목으로 쓸 칸(없으면 첫 칸)
   sub?: (r: Any) => ReactNode;          // 줄 아래 작은 글
@@ -36,7 +37,7 @@ type Props = {
   initialFilter?: string;
 };
 
-export function Crud({ api, table, cols, title, order = "created_at", asc, defaults = {}, keyField = "id", eq, desc, titleKey, sub, icon, meta, group, filterKey, toggleKey, canDelete = true, addLabel = "＋ 추가", sort, initialFilter = "" }: Props) {
+export function Crud({ api, table, cols, title, order = "created_at", asc, defaults = {}, keyField = "id", eq, desc, titleKey, sub, icon, meta, group, filterKey, toggleKey, canDelete = true, addLabel = "＋ 추가", sort, initialFilter = "", rowFilter }: Props) {
   const [rows, setRows] = useState<Any[]>([]);
   const [edit, setEdit] = useState<Any | null>(null);
   const [isNew, setIsNew] = useState(false);
@@ -60,7 +61,7 @@ export function Crud({ api, table, cols, title, order = "created_at", asc, defau
 
   const fcol = filterKey ? colOf(filterKey) : null;
   const fopts = fcol ? [...new Set(rows.map((r) => r[filterKey!]).filter((v) => v != null))] : [];
-  const list = useMemo(() => { const l = rows.filter((r) => (!filter || r[filterKey!] === filter) && (!q || JSON.stringify(r).toLowerCase().includes(q.toLowerCase()))); return sort ? [...l].sort(sort) : l; }, [rows, filter, filterKey, q, sort]);
+  const list = useMemo(() => { const l = rows.filter((r) => (!rowFilter || rowFilter(r)) && (!filter || r[filterKey!] === filter) && (!q || JSON.stringify(r).toLowerCase().includes(q.toLowerCase()))); return sort ? [...l].sort(sort) : l; }, [rows, filter, filterKey, q, sort, rowFilter]);
   const groups = useMemo(() => {
     if (!group) return [["", list]] as [string, Any[]][];
     const m = new Map<string, Any[]>();

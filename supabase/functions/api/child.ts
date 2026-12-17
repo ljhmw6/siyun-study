@@ -29,59 +29,71 @@ export const child: Record<string, H> = {
   async today() {
     const today = seoulToday();
     const wd = weekday(today);
-    const routines = (must(await d().from("routines").select("id,name,scheduled_time,done_criteria,importance,seq,days").eq("active", true).order("seq")) as any[]).filter((r) => r.days.includes(wd));
-    const rlogs = must(await d().from("routine_logs").select("routine_id,done,parent_confirmed").eq("date", today)) as any[];
-    const eng = (must(await d().from("english_activities").select("id,name,days").eq("active", true).order("seq")) as any[]).filter((a) => a.days.includes(wd));
-    const elogs = must(await d().from("english_logs").select("activity_id,done,minutes").eq("date", today)) as any[];
     const COLS = "id,date,kind,subject,title,detail,start_time,minutes,unit_id,assignment_id,english_activity_id,status,started_at,completed_at,seq";
-    const todayItems = must(await d().from("schedule_items").select(COLS).eq("date", today).order("seq")) as any[];
-    // 밀린 공부: 끝내지 못한 공부는 다음 날로 이어 붙는다(최근 2주). 일요일엔 이걸 끝내는 날
-    const late = must(await d().from("schedule_items").select(COLS).eq("kind", "study").in("status", ["planned", "in_progress"]).lt("date", today).gte("date", addDays(today, -14)).order("date").order("seq")) as any[];
-    const items0 = [...late.map((i) => ({ ...i, carried: true })), ...todayItems];
-    // 첫 행동(과목 설정), 문제 수(예상 질문용), 멈춤·도움 요청 상태
-    const ss = must(await d().from("subject_settings").select("subject,first_step")) as any[];
-    const aids = items0.map((i) => i.assignment_id).filter(Boolean);
-    const asg = aids.length ? must(await d().from("assignments").select("id,question_ids").in("id", aids)) as any[] : [];
-    // 문제 수에서 '질문 먼저'(과학 opener, 채점 안 함)는 뺀다
-    const allQ = [...new Set(asg.flatMap((a) => a.question_ids ?? []))];
-    const openers = new Set(allQ.length ? (must(await d().from("questions").select("id").in("id", allQ).contains("data", { role: "opener" })) as any[]).map((q) => q.id) : []);
-    const qCount = (aid: string) => { const ids = asg.find((a) => a.id === aid)?.question_ids; return ids ? ids.filter((x: string) => !openers.has(x)).length : null; };
-    const iids = items0.map((i) => i.id);
-    const evs = iids.length ? must(await d().from("item_events").select("schedule_item_id,kind,at").in("schedule_item_id", iids).in("kind", ["pause", "resume", "help", "parent_help"]).order("at")) as any[] : [];
-    // 지난번에 정한 행동(같은 과목, 아직 실천 확인 전)
-    const plans = must(await d().from("action_plans").select("id,subject,next_action,schedule_item_id,created_at").is("followed", null).not("next_action", "is", null).order("created_at", { ascending: false }).limit(30)) as any[];
-    const items = items0.map((i) => {
-      const e = evs.filter((x) => x.schedule_item_id === i.id);
-      const lastPR = [...e].reverse().find((x) => x.kind === "pause" || x.kind === "resume");
-      const lastH = [...e].reverse().find((x) => x.kind === "help" || x.kind === "parent_help");
-      const lp = i.status !== "done" ? plans.find((p) => p.subject === i.subject && p.schedule_item_id !== i.id) : null;
-      return { ...i, first_step: ss.find((x) => x.subject === i.subject)?.first_step ?? null, q_count: isLesson(i.subject) ? LESSON_Q[i.subject] : i.assignment_id ? qCount(i.assignment_id) : null, paused: lastPR?.kind === "pause", help_waiting: lastH?.kind === "help", last_plan: lp ? { id: lp.id, action: lp.next_action } : null };
-    });
-    await weeklyCoins(today);
-    // 다음 할 일: 오늘 아이가 고른 것(아직 안 끝난 것)
-    const picks = iids.length ? must(await d().from("item_events").select("schedule_item_id,at").in("schedule_item_id", iids).eq("kind", "pick_next").gte("at", `${today}T00:00:00+09:00`).order("at", { ascending: false })) as any[] : [];
-    const picked = picks.find((p) => items0.some((i) => i.id === p.schedule_item_id && i.status !== "done"))?.schedule_item_id ?? null;
-    const arith = must(await d().from("arith_sessions").select("id,level,total,correct,completed").eq("date", today).order("created_at", { ascending: false }).limit(1)) as any[];
-    const reviewDue = must(await d().from("wrong_items").select("id").eq("status", "resolved").lte("next_review_date", today)) as any[];
-    const wrongOpen0 = must(await d().from("wrong_items").select("id,status").in("status", ["wrong_confirmed", "retry_waiting", "remedial_needed", "reviewing"])) as any[];
-    const revIds = wrongOpen0.filter((w) => w.status === "reviewing").map((w) => w.id);
-    const revPend = revIds.length ? must(await d().from("attempts").select("wrong_item_id").in("wrong_item_id", revIds).eq("status", "submitted")) as any[] : [];
-    const wrongOpen = wrongOpen0.filter((w) => !revPend.some((p) => p.wrong_item_id === w.id));
-    const mood = must(await d().from("mood_logs").select("moment,mood,energy").eq("date", today)) as any[];
     const weekStart = mondayOf(today);
-    const weekly = must(await d().from("reflections").select("id").eq("period", "weekly").eq("period_start", weekStart).maybeSingle());
+    // 12/18 속도 개선: 서로 상관없는 조회는 한꺼번에(예전엔 30번 가까이 차례로 기다려서 아이 화면이 몇 초씩 걸림)
+    const [routines0, rlogs, eng0, elogs, todayItems, late, ss, plans, arith, reviewDue, wrongOpen0, mood, weekly, review, polishRows, xp, flag_replies] = await Promise.all([
+      d().from("routines").select("id,name,scheduled_time,done_criteria,importance,seq,days").eq("active", true).order("seq").then(must),
+      d().from("routine_logs").select("routine_id,done,parent_confirmed").eq("date", today).then(must),
+      d().from("english_activities").select("id,name,days").eq("active", true).order("seq").then(must),
+      d().from("english_logs").select("activity_id,done,minutes").eq("date", today).then(must),
+      d().from("schedule_items").select(COLS).eq("date", today).order("seq").then(must),
+      // 밀린 공부: 끝내지 못한 공부는 다음 날로 이어 붙는다(최근 2주). 일요일엔 이걸 끝내는 날
+      d().from("schedule_items").select(COLS).eq("kind", "study").in("status", ["planned", "in_progress"]).lt("date", today).gte("date", addDays(today, -14)).order("date").order("seq").then(must),
+      // 첫 행동(과목 설정)
+      d().from("subject_settings").select("subject,first_step").then(must),
+      // 지난번에 정한 행동(같은 과목, 아직 실천 확인 전)
+      d().from("action_plans").select("id,subject,next_action,schedule_item_id,created_at").is("followed", null).not("next_action", "is", null).order("created_at", { ascending: false }).limit(30).then(must),
+      d().from("arith_sessions").select("id,level,total,correct,completed").eq("date", today).order("created_at", { ascending: false }).limit(1).then(must),
+      d().from("wrong_items").select("id").eq("status", "resolved").lte("next_review_date", today).then(must),
+      d().from("wrong_items").select("id,status").in("status", ["wrong_confirmed", "retry_waiting", "remedial_needed", "reviewing"]).then(must),
+      d().from("mood_logs").select("moment,mood,energy").eq("date", today).then(must),
+      d().from("reflections").select("id").eq("period", "weekly").eq("period_start", weekStart).maybeSingle().then(must),
+      reviewReady(today),
+      d().from("polish_items").select("id").eq("status", "open").then(must),
+      xpTotal(),
+      flagReplies(),
+      weeklyCoins(today),
+    ]) as any[];
+    const routines = routines0.filter((r: any) => r.days.includes(wd));
+    const eng = eng0.filter((a: any) => a.days.includes(wd));
+    const items0 = [...late.map((i: any) => ({ ...i, carried: true })), ...todayItems];
+    const aids = items0.map((i: any) => i.assignment_id).filter(Boolean);
+    const iids = items0.map((i: any) => i.id);
+    const revIds = wrongOpen0.filter((w: any) => w.status === "reviewing").map((w: any) => w.id);
+    const [asg, evs, picks, first_up, revPend] = await Promise.all([
+      aids.length ? d().from("assignments").select("id,question_ids").in("id", aids).then(must) : [],
+      iids.length ? d().from("item_events").select("schedule_item_id,kind,at").in("schedule_item_id", iids).in("kind", ["pause", "resume", "help", "parent_help"]).order("at").then(must) : [],
+      // 다음 할 일: 오늘 아이가 고른 것(아직 안 끝난 것)
+      iids.length ? d().from("item_events").select("schedule_item_id,at").in("schedule_item_id", iids).eq("kind", "pick_next").gte("at", `${today}T00:00:00+09:00`).order("at", { ascending: false }).then(must) : [],
+      firstUp(items0),
+      revIds.length ? d().from("attempts").select("wrong_item_id").in("wrong_item_id", revIds).eq("status", "submitted").then(must) : [],
+    ]) as any[];
+    // 문제 수에서 '질문 먼저'(과학 opener, 채점 안 함)는 뺀다
+    const allQ = [...new Set(asg.flatMap((a: any) => a.question_ids ?? []))];
+    const openers = new Set(allQ.length ? (must(await d().from("questions").select("id").in("id", allQ).contains("data", { role: "opener" })) as any[]).map((q) => q.id) : []);
+    const qCount = (aid: string) => { const ids = asg.find((a: any) => a.id === aid)?.question_ids; return ids ? ids.filter((x: string) => !openers.has(x)).length : null; };
+    const items = items0.map((i: any) => {
+      const e = evs.filter((x: any) => x.schedule_item_id === i.id);
+      const lastPR = [...e].reverse().find((x: any) => x.kind === "pause" || x.kind === "resume");
+      const lastH = [...e].reverse().find((x: any) => x.kind === "help" || x.kind === "parent_help");
+      const lp = i.status !== "done" ? plans.find((p: any) => p.subject === i.subject && p.schedule_item_id !== i.id) : null;
+      return { ...i, first_step: ss.find((x: any) => x.subject === i.subject)?.first_step ?? null, q_count: isLesson(i.subject) ? LESSON_Q[i.subject] : i.assignment_id ? qCount(i.assignment_id) : null, paused: lastPR?.kind === "pause", help_waiting: lastH?.kind === "help", last_plan: lp ? { id: lp.id, action: lp.next_action } : null };
+    });
+    const picked = picks.find((p: any) => items0.some((i: any) => i.id === p.schedule_item_id && i.status !== "done"))?.schedule_item_id ?? null;
+    const wrongOpen = wrongOpen0.filter((w: any) => !revPend.some((p: any) => p.wrong_item_id === w.id));
     return {
       date: today, weekday: wd,
-      routines: routines.map((r) => ({ ...r, done: !!rlogs.find((l) => l.routine_id === r.id)?.done, confirmed: !!rlogs.find((l) => l.routine_id === r.id)?.parent_confirmed })),
-      english: eng.map((a) => ({ ...a, done: !!elogs.find((l) => l.activity_id === a.id)?.done, minutes: elogs.find((l) => l.activity_id === a.id)?.minutes ?? null })),
+      routines: routines.map((r: any) => ({ ...r, done: !!rlogs.find((l: any) => l.routine_id === r.id)?.done, confirmed: !!rlogs.find((l: any) => l.routine_id === r.id)?.parent_confirmed })),
+      english: eng.map((a: any) => ({ ...a, done: !!elogs.find((l: any) => l.activity_id === a.id)?.done, minutes: elogs.find((l: any) => l.activity_id === a.id)?.minutes ?? null })),
       items, arith: arith[0] ?? null,
       wrong: { open: wrongOpen.length, reviewDue: reviewDue.length },
       mood, weeklyReflectionDone: !!weekly, weekStart, carried: late.length,
-      review: (await reviewReady(today)).slice(0, 3),
-      polish: (must(await d().from("polish_items").select("id").eq("status", "open")) as any[]).length,
-      picked, first_up: await firstUp(items0),
-      xp: await xpTotal(),
-      flag_replies: await flagReplies(),
+      review: review.slice(0, 3),
+      polish: polishRows.length,
+      picked, first_up,
+      xp,
+      flag_replies,
     };
   },
 
