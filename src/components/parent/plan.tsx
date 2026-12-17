@@ -66,8 +66,7 @@ export function Edit({ title, row, setRow, fields, onSave }: Any) {
 }
 
 // ---------- 진도 계획 ----------
-const PLAN_FROM = "2026-12-07", PLAN_TO = "2027-02-28";
-const SUBJ_COLOR: Record<string, string> = { math: "bg-indigo-500", science: "bg-emerald-500", social: "bg-amber-500", society: "bg-amber-500", vocab: "bg-sky-500", kvocab: "bg-sky-500", writing: "bg-fuchsia-500", grammar: "bg-violet-500" };
+const PLAN_FROM = "2026-12-07";
 // 진도 계획에 보여 줄 과목. 예전 어휘(vocab)·영작(writing)·사회(social)는 12/13까지만 해서 국어 어휘(kvocab)·영어 문법(grammar)·사회 60회차(society)로 바꿔 보여 준다
 // 12/21 개편(지향 12/17): 사회(예전·60회차)·예전 어휘·영작은 끝나서 숨김(기록은 DB에 남음)
 const PLAN_SUBJ = ["math", "science", "grammar", "kvocab"];
@@ -120,7 +119,6 @@ function Progress({ api, say }: P) {
 
   return (
     <>
-      <Timeline plans={o.plans} today={today} />
       <div className="mb-3 mt-6 flex flex-wrap items-center gap-2">{PLAN_SUBJ.map((s) => <button key={s} onClick={() => setSub(s)} className={`min-h-10 rounded-full px-4 font-semibold ring-1 ${sub === s ? "bg-indigo-600 text-white ring-indigo-600" : "bg-white text-slate-600 ring-slate-200"}`}>{SUBJECT_ICON[s]} {SUBJECT_LABEL[s]}</button>)}
         <span className="ml-auto" />{!OWN_ADMIN.includes(sub) && <Btn kind="soft" onClick={() => setMake(true)}>＋ 새 계획</Btn>}</div>
       {sub === "kvocab" && <KVocabAdmin api={api} say={say} />}
@@ -203,34 +201,6 @@ function PlanBar({ start, end, today, done, need }: { start: string; end: string
       </div>
       <div className="mt-1 flex justify-between text-xs text-slate-400"><span>{md(start)}</span>{today >= start && today <= end && <span className="text-slate-600">오늘까지 기간의 {Math.round(t * 100)}% · 문제의 {Math.round(d * 100)}%</span>}<span>{md(end)}</span></div>
     </div>
-  );
-}
-
-// 전체 기간(12/7~2/28) 한눈에 보기
-function Timeline({ plans, today }: { plans: Any[]; today: string }) {
-  const total = dayDiff(PLAN_FROM, PLAN_TO) + 1;
-  const pos = (d: string) => Math.min(100, Math.max(0, (dayDiff(PLAN_FROM, d) / total) * 100));
-  const subs = PLAN_SUBJ.filter((s) => plans.some((p) => p.subject === s));
-  const months = ["2026-12-07", "2027-01-01", "2027-02-01", "2027-02-28"];
-  return (
-    <Card>
-      <div className="mb-3 flex items-baseline justify-between"><h3 className="text-xl font-bold">전체 일정표</h3><span className="text-sm text-slate-500">12/7 ~ 2/28 · 세로선은 오늘</span></div>
-      <div className="relative">
-        <div className="ml-16 flex justify-between text-xs text-slate-400">{months.map((m) => <span key={m}>{md(m)}</span>)}</div>
-        {subs.map((s) => (
-          <div key={s} className="mt-2 flex items-center gap-2">
-            <span className="w-14 shrink-0 text-sm font-semibold text-slate-600">{s === "kvocab" ? "국어" : s === "grammar" ? "영어" : SUBJECT_LABEL[s]}</span>
-            <div className="relative h-8 flex-1 rounded-lg bg-slate-50">
-              {plans.filter((p) => p.subject === s).map((p) => {
-                const past = p.end_date < today;
-                return <div key={p.id} className={`absolute top-0.5 flex h-7 items-center overflow-hidden rounded-md px-2 text-xs font-semibold text-white ${SUBJ_COLOR[s] ?? "bg-slate-400"} ${past ? "opacity-40" : ""}`} style={{ left: `${pos(p.start_date)}%`, width: `calc(${pos(addD(p.end_date, 1)) - pos(p.start_date)}% - 2px)` }} title={`${p.label} ${md(p.start_date)}~${md(p.end_date)}`}><span className="truncate">{p.label}</span></div>;
-              })}
-            </div>
-          </div>
-        ))}
-        {today >= PLAN_FROM && today <= PLAN_TO && <div className="pointer-events-none absolute bottom-0 top-4 w-0.5 bg-rose-500" style={{ left: `calc(4rem + 0.5rem + (100% - 4.5rem) * ${pos(today) / 100})` }} />}
-      </div>
-    </Card>
   );
 }
 
