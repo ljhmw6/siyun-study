@@ -35,6 +35,15 @@ const parentOps: Record<string, (b: any) => Promise<unknown>> = {
     return await generateSchedule(from, b.to ?? addDays(from, 6));
   },
   // 수학 마스터 판정(12/21~): 채점이 끝난 단원의 마스터 정답률을 보고 일정을 고친다
+  // 학습 콘텐츠 넣기(12/18~): api의 crud.save가 못 다루는 콘텐츠 표만. 부모 키 필요. 문법 회차, 새 어휘(lex_*) 표
+  async "sched.upsert"(b) {
+    const t = String(req(b.table, "table"));
+    if (t !== "grammar_lessons" && !/^lex_[a-z_]+$/.test(t)) throw new HttpError(400, `넣을 수 없는 표예요: ${t}`);
+    const on = String(b.on ?? "id");
+    if (!/^[a-z_,]+$/.test(on)) throw new HttpError(400, "on 값이 올바르지 않아요");
+    const rows = Array.isArray(b.rows) ? b.rows : [req(b.row, "row")];
+    return must(await d().from(t).upsert(rows, { onConflict: on }).select(b.select ?? on));
+  },
   async "sched.math_check"() {
     return await mathMasteryCheck();
   },
