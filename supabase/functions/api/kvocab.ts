@@ -41,7 +41,7 @@ function cardWord(w: any) {
 
 // 일정 칸 이름. 파트 1~100 = 예전 수능 어휘집(12/20까지), 101~ = 새 어휘(12/21 개편: 1단계 101~120, 2단계 201~212, 사자성어 301~324)
 export function partTitle(p: number) {
-  return p > 100 ? `어휘 · ${Math.floor(p / 100)}단계 ${p % 100}회` : `국어 어휘 · 파트 ${p}`;
+  return p > 300 ? `어휘 · 사자성어 ${p % 100}회` : p > 100 ? `어휘 · ${Math.floor(p / 100)}단계 ${p % 100}회` : `국어 어휘 · 파트 ${p}`;
 }
 
 // 보기 3개를 다른 단어에서 고른다(같은 글자·빈 값 제외)
@@ -387,7 +387,7 @@ export const kvocabParent: Record<string, H> = {
     const aas = attIds.length ? must(await d().from("attempt_answers").select("attempt_id,final_correct").in("attempt_id", attIds)) as any[] : [];
     const writeOf = (aid: string | null) => { if (!aid) return null; const r = aas.filter((x) => x.attempt_id === aid); return { n: r.length, graded: r.filter((x) => x.final_correct !== null).length, ok: r.filter((x) => x.final_correct).length }; };
     return {
-      loaded_parts: loaded.length, max_part: loaded[loaded.length - 1] ?? 0, min_part: loaded[0] ?? 0,
+      loaded_parts: loaded.length, parts: loaded, max_part: loaded[loaded.length - 1] ?? 0, min_part: loaded[0] ?? 0,
       current_part: loaded.find((p) => !doneParts.has(p)) ?? null,
       done_parts: loaded.filter((p) => doneParts.has(p)).length, counts, due,
       sessions: sessions.map(({ warmup: _w, check2: _c, deep: _d, final: _f, ...s }) => ({ ...s, write: writeOf(s.attempt_id), date: items.find((i) => i.id === s.schedule_item_id)?.date ?? null })),

@@ -14,7 +14,7 @@ export function Settings({ api, say }: P) {
   const [sub, setSub] = useState("routine");
   return (
     <>
-      <Segmented items={[["routine", "생활 루틴"], ["english", "영어 활동"], ["reward", "보상·코인"], ["prompt", "질문"], ["keys", "접속 주소"], ["etc", "기타"]]} active={sub} onChange={setSub} />
+      <Segmented items={[["routine", "생활 루틴"], ["english", "오프라인 활동"], ["reward", "보상·코인"], ["prompt", "질문"], ["keys", "접속 주소"], ["etc", "기타"]]} active={sub} onChange={setSub} />
       {sub === "etc" && <WrongCutoff api={api} say={say} />}
       {sub === "routine" && (
         <Crud api={api} table="routines" title="생활 루틴" order="scheduled_time" titleKey="name" toggleKey="active"
@@ -27,7 +27,7 @@ export function Settings({ api, say }: P) {
           defaults={{ days: [0, 1, 2, 3, 4, 5, 6], importance: 2, active: true, alarm: true, seq: 50 }} />
       )}
       {sub === "english" && (
-        <Crud api={api} table="english_activities" title="영어 활동" order="seq" titleKey="name" toggleKey="active" desc="영어는 점수 없이 했는지만 체크해요."
+        <Crud api={api} table="english_activities" title="오프라인 활동" order="seq" titleKey="name" toggleKey="active" desc="말해보카·화상 영어·문제집처럼 앱 밖에서 하는 활동이에요. 점수 없이 했는지만 체크해요."
           icon={() => <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-sky-50 text-xl">🔤</span>}
           meta={(r) => <DaysChips days={r.days} />}
           cols={[{ k: "name", label: "이름" }, { k: "days", label: "요일", type: "days" }, { k: "seq", label: "순서", type: "number", half: true }, { k: "active", label: "사용", type: "bool", half: true }]}

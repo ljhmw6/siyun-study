@@ -67,7 +67,7 @@ export function SciLessonBody({ l }: { l: Any }) {
         <section key={s.key ?? i}>
           <h3 className="mb-1 flex items-center gap-2 text-2xl font-extrabold text-slate-900"><span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-lg text-white">{i + 1}</span>{s.title}</h3>
           {s.lead && <p className="mb-3 text-lg text-slate-600"><Rich text={s.lead} /></p>}
-          <div className="grid gap-3">{(s.blocks ?? []).map((b: Any, j: number) => <SciBlock key={j} b={b} />)}</div>
+          <div className="grid grid-cols-1 gap-3">{(s.blocks ?? []).map((b: Any, j: number) => <SciBlock key={j} b={b} />)}</div>
         </section>
       ))}
       {(l.summary ?? []).length > 0 && (
@@ -111,7 +111,7 @@ export function SciLessonFold({ l, open }: { l: Any; open?: boolean }) {
   return (
     <details className="mb-3 rounded-2xl bg-emerald-50 ring-1 ring-emerald-200" open={open}>
       <summary className="flex min-h-14 cursor-pointer items-center px-4 text-lg font-bold text-emerald-800">📖 오늘 학습 {open ? "먼저 읽기" : "다시 보기"} · {l.title}</summary>
-      <div className="bg-white p-4"><SciLessonBody l={l} /></div>
+      <div className="min-w-0 overflow-hidden rounded-b-2xl bg-white p-4"><SciLessonBody l={l} /></div>
     </details>
   );
 }

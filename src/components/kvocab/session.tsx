@@ -99,7 +99,7 @@ export function KVocabSession({ itemId, api, say, onState }: { itemId: string; a
 
 // 파트 만화(public/kvocab/NNN.webp, 파트마다 1장, 8칸 = 8단어). 파일이 없는 파트는 만화 없이 카드부터.
 // 화면에 보일 파트 이름(서버 partTitle과 같은 규칙)
-export const partName = (p: number) => (p > 100 ? `${Math.floor(p / 100)}단계 ${p % 100}회` : `파트 ${p}`);
+export const partName = (p: number) => (p > 300 ? `사자성어 ${p % 100}회` : p > 100 ? `${Math.floor(p / 100)}단계 ${p % 100}회` : `파트 ${p}`);
 export const toonSrc = (part: number) => `/kvocab/${String(part).padStart(3, "0")}.webp`;
 export function Toon({ part }: { part: number }) {
   const [big, setBig] = useState(false);

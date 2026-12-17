@@ -1,5 +1,6 @@
 "use client";
-import { SciLesson, SciLessonFold } from "@/components/science/lesson";
+import { Rich } from "@/components/grammar/blocks";
+import { SciLesson, SciLessonBody, SciLessonFold } from "@/components/science/lesson";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { enablePush, pushState, refreshPush, type PushState } from "@/lib/push";
 import { call, CAUSE_PICK, CHILD_CAUSE, coinText, LESSON_Q, loadKey, NEXT_ACTIONS, POLISH_REASONS, shrinkPhoto, STATUS_LABEL, SUBJECT_ICON, SUBJECT_LABEL, SUBJECT_TONE, WHY_DIFF } from "@/lib/api";
@@ -541,7 +542,7 @@ function Assignment({ a: a0, api, say, reloadA, onMathDone }: Any) {
           <Card key={q.id}>
             <KpsoTag q={q} />
             {q.data?.role === "opener" && <p className="mb-1 font-bold text-violet-700">💭 질문 먼저 · 정답은 없어, 지금 내 생각을 써 봐</p>}
-            <p className="mb-3 whitespace-pre-wrap text-lg font-semibold leading-relaxed"><span className={`mr-2 inline-flex h-8 w-8 items-center justify-center rounded-full text-base text-white ${isOpener ? "bg-violet-500" : "bg-indigo-600"}`}>{isOpener ? "💭" : idx + 1}</span>{q.image_url ? "" : q.prompt}</p>
+            <p className="mb-3 whitespace-pre-wrap text-lg font-semibold leading-relaxed"><span className={`mr-2 inline-flex h-8 w-8 items-center justify-center rounded-full text-base text-white ${isOpener ? "bg-violet-500" : "bg-indigo-600"}`}>{isOpener ? "💭" : idx + 1}</span>{q.image_url ? "" : <Rich text={q.prompt} />}</p>
             {q.image_url && <QImage url={q.image_url} />}
             {q.subject === "writing" && q.data?.word && <div className="mb-2"><SayWord word={q.data.word} /></div>}
             {q.data?.text && <p className={`mb-2 whitespace-pre-wrap rounded-lg p-3 ${q.subject === "writing" ? "bg-teal-50 text-xl leading-relaxed ring-1 ring-teal-200" : "bg-slate-50"}`}>{q.data.text}</p>}
@@ -630,7 +631,7 @@ function MathSolve({ a, api, say, reloadA, onDone }: Any) {
           <KpsoTag q={q} />
           {/* 수학 대표 학습(12/21~): 교재 개념 설명을 먼저 보고 대표문제를 푼다 */}
           {q.data?.concept_image && <div className="mb-4 rounded-2xl bg-sky-50 p-3 ring-1 ring-sky-100"><p className="mb-2 text-lg font-bold text-sky-800">📘 먼저 개념 보기</p><QImage url={q.data.concept_image} />{q.data?.concept_note && <p className="mt-2 whitespace-pre-wrap text-lg leading-relaxed text-slate-700">{q.data.concept_note}</p>}</div>}
-          <p className="mb-3 whitespace-pre-wrap text-lg font-semibold leading-relaxed"><span className="mr-2 inline-flex h-9 w-9 items-center justify-center rounded-full bg-indigo-600 text-lg text-white">{idx + 1}</span>{q.image_url ? <span className="text-slate-500">/ {questions.length}문제</span> : q.prompt}</p>
+          <p className="mb-3 whitespace-pre-wrap text-lg font-semibold leading-relaxed"><span className="mr-2 inline-flex h-9 w-9 items-center justify-center rounded-full bg-indigo-600 text-lg text-white">{idx + 1}</span>{q.image_url ? <span className="text-slate-500">/ {questions.length}문제</span> : <Rich text={q.prompt} />}</p>
           {q.image_url && <QImage url={q.image_url} />}
           {q.data?.essay && a.assignment.subject === "math" && <p className="mb-2 rounded-lg bg-amber-50 p-3 text-lg">✍️ 서술형이야. 풀이 끝에 <b>어떤 조건 때문에 이 식이 나왔는지</b> 한 줄 덧붙여 써.</p>}
           {q.data?.text && <p className="mb-2 whitespace-pre-wrap rounded-lg bg-slate-50 p-3">{q.data.text}</p>}
@@ -771,7 +772,7 @@ function Wrong({ api, say, reload }: Any) {
       {!todo.length && !waiting.length && !later && <Empty icon="🎉">지금 다시 볼 문제가 없어.</Empty>}
       <div className="grid items-start lg:grid-cols-2 lg:gap-x-4">{todo.map((w) => <WrongCard key={w.id} w={w} api={api} say={say} reload={() => { load(); reload(); }} />)}</div>
       {later > 0 && <Card className="mb-3 bg-slate-50 text-slate-600">📅 복습은 하루 {cap.max}개까지만 하자. 남은 복습 {later}개는 내일부터 이어서 나와.</Card>}
-      {waiting.length > 0 && <><H>부모님이 확인하는 중</H>{waiting.map((w) => <Card key={w.id} className="mb-2">{w.question?.prompt ?? "문제"} <Pill tone="amber">확인 중</Pill></Card>)}</>}
+      {waiting.length > 0 && <><H>부모님이 확인하는 중</H>{waiting.map((w) => <Card key={w.id} className="mb-2"><Rich text={w.question?.prompt ?? "문제"} /> <Pill tone="amber">확인 중</Pill></Card>)}</>}
     </>
   );
 }
@@ -866,9 +867,9 @@ function WrongCard({ w, api, say, reload }: Any) {
     reload();
   }
   return (
-    <Card className="mb-3">
+    <Card className="mb-3 min-w-0">
       <div className="mb-1 flex items-center justify-between"><Pill tone={w.status === "remedial_needed" ? "rose" : "indigo"}>{w.reviewDue ? "복습할 시간" : STATUS_LABEL[w.status]}</Pill><span className="text-slate-500">{SUBJECT_LABEL[w.subject]}</span></div>
-      {q?.image_url ? <QImage url={q.image_url} /> : <p className="text-lg font-semibold">{q?.prompt ?? "교재 문제"}</p>}
+      {q?.image_url ? <QImage url={q.image_url} /> : <p className="text-lg font-semibold"><Rich text={q?.prompt ?? "교재 문제"} /></p>}
       {q?.qtype === "paper" && !q?.image_url && <p className="text-slate-600">교재 {q.page ? `${q.page}쪽 ` : ""}{q.number}번 문제를 종이에 다시 풀자</p>}
       {w.first_answer && <p className="mt-1 text-slate-600">내가 쓴 답: {typeof w.first_answer === "object" ? JSON.stringify(w.first_answer) : String(w.first_answer)}</p>}
       {w.feedback.map((f: Any, i: number) => <p key={i} className="mt-2 rounded-lg bg-amber-50 p-2">💬 {f.body}</p>)}
@@ -1197,7 +1198,7 @@ function Praise({ api }: Any) {
       <div className="grid items-start lg:grid-cols-2 lg:gap-x-4">{list.map((p) => (
         <Card key={p.id} className="mb-3">
           <p className="mb-1 text-slate-500">⭕ 맞았어</p>
-          {p.question?.image_url ? <QImage url={p.question.image_url} /> : <p className="text-lg font-semibold">{p.question?.prompt ?? "문제"}</p>}
+          {p.question?.image_url ? <QImage url={p.question.image_url} /> : <p className="text-lg font-semibold"><Rich text={p.question?.prompt ?? "문제"} /></p>}
           <p className="mt-2 rounded-lg bg-amber-50 p-2">💬 {p.body}</p>
           <Btn size="sm" kind="sub" className="mt-2" onClick={() => seen(p.id)}>확인했어</Btn>
         </Card>
@@ -1219,7 +1220,7 @@ function Polish({ api, say }: Any) {
       <div className="grid items-start lg:grid-cols-2 lg:gap-x-4">{list.map((p) => (
         <Card key={p.id} className="mb-3">
           <div className="mb-1 flex items-center justify-between"><Pill tone={p.status === "open" ? "indigo" : "amber"}>{p.status === "open" ? "보완하기" : "부모님이 보는 중"}</Pill><span className="text-slate-500">{SUBJECT_LABEL[p.subject] ?? ""}</span></div>
-          {p.question?.image_url ? <QImage url={p.question.image_url} /> : <p className="text-lg font-semibold">{p.question?.prompt ?? "문제"}</p>}
+          {p.question?.image_url ? <QImage url={p.question.image_url} /> : <p className="text-lg font-semibold"><Rich text={p.question?.prompt ?? "문제"} /></p>}
           <p className="mt-2 rounded-xl bg-emerald-50 p-2">⭕ 답은 맞았어. 이것만 더 채우자:</p>
           <ul className="ml-5 mt-1 list-disc text-lg">{(p.reasons ?? []).map((r: string) => <li key={r}>{POLISH_REASONS.find((x) => x[0] === r)?.[2] ?? r}</li>)}</ul>
           {(p.feedback ?? []).map((f: string, i: number) => <p key={i} className="mt-2 rounded-lg bg-amber-50 p-2">💬 {f}</p>)}
@@ -1243,6 +1244,22 @@ function SocialReviewList({ api }: Any) {
       <H>🌏 사회 다시 보기</H>
       <div className="flex flex-wrap gap-2">{list.map((l: Any) => <button key={l.id} onClick={() => setOpen(l.id)} className="min-h-12 rounded-2xl bg-white px-4 text-left text-lg font-semibold ring-1 ring-slate-200 hover:bg-amber-50">{l.lesson_number}회 {l.title}</button>)}</div>
       {open && <div className={overlayCls}><div className={sheetCls + " max-w-3xl"}><div className="mb-2 flex justify-end"><Btn kind="sub" size="sm" onClick={() => setOpen(null)}>닫기 ✕</Btn></div><SocialLesson lessonId={open} api={api} say={() => {}} /></div></div>}
+    </>
+  );
+}
+
+// 끝낸 과학 학습 다시 보기(12/18 지향: 끝난 과목도 학습 자료를 다시 볼 수 있게)
+function SciReviewList({ api }: Any) {
+  const [list, setList] = useState<Any[] | null>(null);
+  const [open, setOpen] = useState<Any>(null);
+  useEffect(() => { api("relook.science").then(setList).catch(() => setList([])); }, [api]);
+  if (!list?.length) return null;
+  const show = async (id: string) => { const r = await api("relook.science_lesson", { id }).catch(() => null); if (r) setOpen(r); };
+  return (
+    <>
+      <H>🔬 과학 다시 보기</H>
+      <div className="flex flex-wrap gap-2">{list.map((l: Any) => <button key={l.id} onClick={() => show(l.id)} className="min-h-12 rounded-2xl bg-white px-4 text-left text-lg font-semibold ring-1 ring-slate-200 hover:bg-emerald-50">{l.title}{l.day ? <span className="ml-1 text-sm font-normal text-slate-500">{l.day}일째</span> : null}</button>)}</div>
+      {open && <div className={overlayCls}><div className={sheetCls + " max-w-3xl"}><div className="mb-2 flex justify-end"><Btn kind="sub" size="sm" onClick={() => setOpen(null)}>닫기 ✕</Btn></div><h2 className="mb-3 text-2xl font-extrabold text-emerald-800">📖 {open.title}</h2><SciLessonBody l={open} /></div></div>}
     </>
   );
 }
@@ -1304,6 +1321,7 @@ function Mine({ api }: Any) {
             </div>
           </Card>);
       })}</div>
+      <SciReviewList api={api} />
       <GrammarReviewList api={api} />
       {/* 12/21 개편: 사회는 끝나서 다시 보기도 숨김(SocialReviewList 코드는 남김) */}
       <H>예상 vs 실제</H>

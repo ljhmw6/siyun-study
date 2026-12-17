@@ -60,7 +60,7 @@ export function Crud({ api, table, cols, title, order = "created_at", asc, defau
   const label = (k: string) => colOf(k)?.label ?? k;
 
   const fcol = filterKey ? colOf(filterKey) : null;
-  const fopts = fcol ? [...new Set(rows.map((r) => r[filterKey!]).filter((v) => v != null))] : [];
+  const fopts = fcol ? [...new Set(rows.filter((r) => !rowFilter || rowFilter(r)).map((r) => r[filterKey!]).filter((v) => v != null))] : [];
   const list = useMemo(() => { const l = rows.filter((r) => (!rowFilter || rowFilter(r)) && (!filter || r[filterKey!] === filter) && (!q || JSON.stringify(r).toLowerCase().includes(q.toLowerCase()))); return sort ? [...l].sort(sort) : l; }, [rows, filter, filterKey, q, sort, rowFilter]);
   const groups = useMemo(() => {
     if (!group) return [["", list]] as [string, Any[]][];

@@ -24,7 +24,7 @@ export async function call<T = any>(key: string, op: string, args: Record<string
   const alias: Record<string, string> = { "schedule.generate": "sched.generate", "progress.decide": "sched.decide", today: "fast.today", dashboard: "fast.dashboard", "progress.evaluate": "fast.evaluate" };
   op = alias[op] ?? op;
   const pre = op.split(".")[0];
-  const url = pre === "fast" || pre === "kvocab" || pre === "social" || pre === "insight" || pre === "sched" || pre === "coupon" || pre === "wrongq" || pre === "scirec" ? BASE.replace(/\/api$/, `/${pre}`) : BASE;
+  const url = pre === "fast" || pre === "kvocab" || pre === "social" || pre === "insight" || pre === "sched" || pre === "coupon" || pre === "wrongq" || pre === "scirec" || pre === "relook" ? BASE.replace(/\/api$/, `/${pre}`) : BASE;
   const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json", "x-access-key": key }, body: JSON.stringify({ op, args }), keepalive: opts.keepalive });
   const j = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(j.error ?? `오류 ${res.status}`);
@@ -59,7 +59,7 @@ export const CHILD_CAUSE: Record<string, string> = {
 };
 // 회차형 과목의 '맞힐 개수 예상' 문제 수(supabase/functions/api/lessons.ts LESSON_Q와 같게)
 export const LESSON_Q: Record<string, number> = { grammar: 9, society: 8, kvocab: 8 };
-export const SUBJECT_LABEL: Record<string, string> = { math: "수학", arith: "기초연산", science: "과학", social: "사회(예전)", society: "사회", vocab: "어휘", english: "영어", writing: "영작", grammar: "영어 문법", kvocab: "국어 어휘" };
+export const SUBJECT_LABEL: Record<string, string> = { math: "수학", arith: "기초연산", science: "과학", social: "사회(예전)", society: "사회", vocab: "어휘(예전)", english: "영어", writing: "영작", grammar: "영어 문법", kvocab: "어휘", info: "정보" };
 export const STATUS_LABEL: Record<string, string> = {
   grading: "채점 대기", wrong_confirmed: "오답 확인", retry_waiting: "재풀이 대기", retry_submitted: "재풀이 제출",
   remedial_needed: "보충 학습 필요", resolved: "해결 확인", reviewing: "누적 복습", retained: "복습 통과",

@@ -43,12 +43,13 @@ const addD = (d: string, n: number) => { const t = new Date(d + "T00:00:00Z"); t
 export function Insight({ api, say }: P) {
   const [sub, setSub] = useState("exec");
   const [s, setS] = useState<Any>(null), [c, setC] = useState<Any>(null), [r, setR] = useState<Any>(null), [ef, setEf] = useState<Any[]>([]), [pr, setPr] = useState<Any[]>([]);
-  const [x, setX] = useState<Any>(null), [kp, setKp] = useState<Any>(null), [l, setL] = useState<Any>(null);
+  const [x, setX] = useState<Any>(null), [kp, setKp] = useState<Any>(null), [l, setL] = useState<Any>(null), [tm, setTm] = useState<Any>(null);
   const load = useCallback(async () => {
     const [xx, ss, cc, rr, ee, pp, kk] = await Promise.all([api("exec.stats"), api("stats"), api("compare"), api("reflect.view"), api("ef.list"), api("crud.list", { table: "reflection_prompts" }), api("kpso.stats").catch(() => null)]);
     // 회차형 과목(영어 문법·사회·국어 어휘) 자료: 작은 insight 함수. api가 예전 버전이면(lessons_included 없음) 여기서 채운다
     const ll = await api("insight.lessons", { from: xx?.weeks?.[0]?.week }).catch(() => null);
     if (ll) mergeLessons(xx, ss, cc, ll);
+    api("insight.times", { from: START }).then(setTm).catch(() => setTm(null));
     setX(xx); setS(ss); setC(cc); setR(rr); setEf(ee); setPr(pp); setKp(kk); setL(ll);
   }, [api]);
   useEffect(() => { load(); }, [load]);
@@ -71,8 +72,9 @@ export function Insight({ api, say }: P) {
           <Tile label="일정 완료율" value={planned ? `${pct(done, planned)}%` : "-"} sub={`${done}/${planned}개`} />
           <Tile label="처음 정답률" value={ansN ? `${pct(ansOk, ansN)}%` : "-"} sub={`${ansN}문제 (기초연산 포함)`} />
           <Tile label="루틴 완료율" value={s.routine.rate != null ? `${s.routine.rate}%` : "-"} sub={`${s.routine.done}/${s.routine.total}개`} />
-          <Tile label="모은 코인" value={Number(s.xp ?? 0).toLocaleString()} sub={`영어 실행 ${s.english.done}/${s.english.total}회`} />
+          <Tile label="모은 코인" value={Number(s.xp ?? 0).toLocaleString()} sub={`오프라인 활동 ${s.english.done}/${s.english.total}회`} />
         </div>
+        {tm && <SubjectTimes tm={tm} />}
         <H>하루하루 흐름</H>
         <p className="-mt-2 mb-2 text-sm text-slate-400">막대나 점을 누르면 그날 값이 보여요</p>
         <div className="grid gap-3 md:grid-cols-2">
@@ -372,4 +374,42 @@ function Lessons({ l }: { l: Any }) {
       </div>}
     </Card>
   </>);
+}
+
+// 과목별 걸린 시간(12/18 지향): 멈춤·자동 멈춤 뺀 실제 시간, 계획의 3배 넘으면 '측정 이상'으로 뺌
+const TIME_ORDER = ["math", "science", "grammar", "kvocab", "info", "arith", "wrong_review"];
+function SubjectTimes({ tm }: { tm: Any }) {
+  const [wk, setWk] = useState("all");
+  const items: Any[] = (tm.items ?? []).filter((i: Any) => i.kind !== "reflection" && i.kind !== "english");
+  const keyOf = (i: Any) => (i.kind === "wrong_review" ? "wrong_review" : i.subject ?? i.kind);
+  const weekOf = (d: string) => { const t = new Date(d + "T00:00:00Z"); t.setUTCDate(t.getUTCDate() - ((t.getUTCDay() + 6) % 7)); return t.toISOString().slice(0, 10); };
+  const weeks = [...new Set(items.map((i) => weekOf(i.date)))].sort().reverse();
+  const sel = wk === "all" ? items : items.filter((i) => weekOf(i.date) === wk);
+  const g: Record<string, { n: number; sum: number; plan: number; pn: number; bad: number; days: Set<string> }> = {};
+  for (const i of sel) {
+    const k = keyOf(i); const r = (g[k] ??= { n: 0, sum: 0, plan: 0, pn: 0, bad: 0, days: new Set() });
+    if (i.minutes == null || i.outlier) { if (i.outlier) r.bad++; continue; }
+    r.n++; r.sum += i.minutes; r.days.add(i.date);
+    if (i.plan) { r.plan += i.plan; r.pn++; }
+  }
+  const rows = Object.entries(g).filter(([, r]) => r.n || r.bad).sort((a, b) => ((TIME_ORDER.indexOf(a[0]) + 1 || 99) - (TIME_ORDER.indexOf(b[0]) + 1 || 99)));
+  const label = (k: string) => (k === "wrong_review" ? "오답 다시 풀기" : SUBJECT_LABEL[k] ?? k);
+  const max = Math.max(1, ...rows.map(([, r]) => Math.max(r.sum / (r.n || 1), r.pn ? r.plan / r.pn : 0)));
+  const total = rows.reduce((t, [, r]) => t + r.sum, 0);
+  return <>
+    <H>과목별 걸린 시간</H>
+    <p className="-mt-2 mb-2 text-sm text-slate-400">멈춘 시간은 빼고, 계획의 3배가 넘으면 측정 이상으로 빼요. 막대 = 한 번 평균, 회색 선 = 계획</p>
+    <div className="mb-2 flex gap-2 overflow-x-auto pb-1">{[["all", "전체"], ...weeks.map((w) => [w, `${md(w)} 주`])].map(([v, l]) => <button key={v} onClick={() => setWk(v)} className={`min-h-9 shrink-0 rounded-full px-3.5 text-sm font-semibold ring-1 ${wk === v ? "bg-indigo-600 text-white ring-indigo-600" : "bg-white text-slate-600 ring-slate-200"}`}>{l}</button>)}</div>
+    <Card className="space-y-3 p-4">
+      {rows.map(([k, r]) => {
+        const avg = r.n ? Math.round(r.sum / r.n) : null, plan = r.pn ? Math.round(r.plan / r.pn) : null;
+        return <div key={k}>
+          <div className="flex flex-wrap items-baseline gap-x-2"><b className="text-slate-800">{label(k)}</b><span className="text-sm text-slate-600">한 번 평균 <b className="text-slate-900">{avg ?? "-"}분</b>{plan != null && ` · 계획 ${plan}분`}</span><span className="text-xs text-slate-400">합계 {r.sum}분 · {r.n}번{r.bad ? ` · 측정 이상 ${r.bad}번 뺌` : ""}</span></div>
+          <div className="relative mt-1 h-2.5 rounded-full bg-slate-100"><div className={`h-2.5 rounded-full ${plan != null && avg != null && avg > plan * 1.3 ? "bg-amber-500" : "bg-indigo-500"}`} style={{ width: `${((avg ?? 0) / max) * 100}%` }} />{plan != null && <div className="absolute top-[-3px] h-4 w-0.5 bg-slate-400" style={{ left: `${(plan / max) * 100}%` }} />}</div>
+        </div>;
+      })}
+      {!rows.length && <p className="text-slate-500">아직 잰 시간이 없어요.</p>}
+      {rows.length > 0 && <p className="border-t border-slate-100 pt-2 text-sm text-slate-500">모두 합쳐 {Math.floor(total / 60)}시간 {total % 60}분</p>}
+    </Card>
+  </>;
 }
