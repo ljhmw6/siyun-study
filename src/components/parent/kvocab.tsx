@@ -1,8 +1,8 @@
 "use client";
-// 부모 화면: 국어 어휘(화·금, 회당 8단어) 진행·회차 기록·사고 유형별·자주 틀리는 단어·파트별 단어 상태
+// 부모 화면: 어휘(12/21~ 화·목, 회당 8단어·사자성어 4개, 영어 없음) 진행·회차 기록·사고 유형별·자주 틀리는 단어·파트별 단어 상태
 // 12/13 새 방식: 카드 뒷면(비슷한 말·반대말·같이 쓰는 말) · 핵심 3단어 파고들기(C·F·E) · 마무리 8(A3·B2·D1·E1·F1) · 문장 만들기 2(채점 탭)
 import { useCallback, useEffect, useState } from "react";
-import { Toon } from "../kvocab/session";
+import { Toon, partName } from "../kvocab/session";
 import { Btn, Card, Loading, Pill, Progress, Segmented, overlayCls, sheetCls } from "../ui";
 
 type Any = any;
@@ -29,10 +29,10 @@ export function KVocabAdmin({ api, say }: P) {
   const total = c.new + c.learning + c.review + c.mastered;
   return (
     <>
-      <p className="text-slate-500">화·금 30분, 한 번에 8단어(어휘집 파트 1개). 워밍업 복습 → 카드 4개씩 두 묶음(뜻·원래 예문 → 비슷한 말·반대말·같이 쓰는 말 → 영어, 묶음마다 미니 체크) → 핵심 3단어 파고들기(글 속 단서·헷갈리는 말 구별·어울리는 상황, 틀리면 카드 보고 한 번 더) → 마무리 퀴즈 8 → 문장 만들기 2(채점 탭으로 와요). 못 끝내면 다음 파트로 넘어가지 않아요.</p>
+      <p className="text-slate-500">화·목 20분, 한 번에 8단어(사자성어는 4개, 영어 없음). 워밍업 복습 → 만화 → 카드 4개씩 두 묶음(뜻·한자·원래 예문 → 비슷한 말·반대말·같이 쓰는 말, 묶음마다 미니 체크) → 핵심 3단어 파고들기(글 속 단서·헷갈리는 말 구별·어울리는 상황, 틀리면 카드 보고 한 번 더) → 마무리 퀴즈 8 → 문장 만들기 2(접속어로 두 생각 잇기, 채점 탭으로 와요). 못 끝내면 다음 회로 넘어가지 않아요.</p>
       <div className="mt-3 grid gap-3 sm:grid-cols-3">
-        <Card className="p-4"><p className="text-sm text-slate-500">진행</p><p className="text-3xl font-extrabold text-amber-600">{o.done_parts}<span className="text-lg text-slate-400"> / 100 파트</span></p><Progress value={o.done_parts} max={100} /><p className="mt-1 text-xs text-slate-400">단어를 넣은 파트 {o.loaded_parts}개 (1~{o.max_part})</p></Card>
-        <Card className="p-4"><p className="text-sm text-slate-500">다음 파트</p><p className="text-2xl font-bold">{o.current_part ? `파트 ${o.current_part}` : "넣은 단어 다 함"}</p>{o.current_part && <button className="text-sm font-semibold text-amber-700 underline" onClick={() => setPart(o.current_part)}>단어 미리 보기</button>}</Card>
+        <Card className="p-4"><p className="text-sm text-slate-500">진행</p><p className="text-3xl font-extrabold text-amber-600">{o.done_parts}<span className="text-lg text-slate-400"> / {o.loaded_parts}회</span></p><Progress value={o.done_parts} max={o.loaded_parts || 1} /><p className="mt-1 text-xs text-slate-400">단어를 넣은 회차 {o.loaded_parts}개 ({partName(o.min_part ?? 1)}~{partName(o.max_part)})</p></Card>
+        <Card className="p-4"><p className="text-sm text-slate-500">다음 파트</p><p className="text-2xl font-bold">{o.current_part ? partName(o.current_part) : "넣은 단어 다 함"}</p>{o.current_part && <button className="text-sm font-semibold text-amber-700 underline" onClick={() => setPart(o.current_part)}>단어 미리 보기</button>}</Card>
         <Card className="p-4"><p className="text-sm text-slate-500">단어 상태 ({total}개)</p>
           <div className="mt-1 flex flex-wrap gap-1.5">{Object.entries(WS).map(([k, [label, tone]]) => <Pill key={k} tone={tone}>{label} {c[k] ?? 0}</Pill>)}</div>
           <p className="mt-1 text-xs text-slate-400">지금 복습할 단어 {o.due}개 → 다음 회차 워밍업에 나와요</p></Card>
@@ -41,7 +41,7 @@ export function KVocabAdmin({ api, say }: P) {
 
       {view === "sessions" && <div className="mt-3 grid gap-2">{[...o.sessions].reverse().map((s: Any) => (
         <button key={s.id} onClick={() => setPart(s.part_number)} className="flex min-h-14 flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl bg-white px-4 py-2 text-left ring-1 ring-slate-200 hover:bg-amber-50">
-          <span className="flex-1 font-semibold">파트 {s.part_number}</span>
+          <span className="flex-1 font-semibold">{partName(s.part_number)}</span>
           {s.warmup_total ? <span className="text-sm text-slate-600">워밍업 {s.warmup_correct ?? "-"}/{s.warmup_total}</span> : null}
           {s.deep_total ? <span className="text-sm text-slate-600">파고들기 {s.deep_correct ?? "-"}/{s.deep_total}</span> : null}
           {s.final_total ? <span className="text-sm font-semibold text-slate-700">마무리 {s.final_correct}/{s.final_total}</span> : null}
@@ -56,7 +56,7 @@ export function KVocabAdmin({ api, say }: P) {
       {view === "weak" && <div className="mt-3 grid gap-2">{o.weak.map((w: Any) => (
         <Card key={w.word_id} className="flex flex-wrap items-center gap-2 p-4">
           <span className="min-w-0 flex-1"><b className="text-lg">{w.korean_word}</b>{w.english_word && <span className="ml-2 text-sky-700" lang="en">{w.english_word}</span>}<span className="block text-sm text-slate-500">{w.meaning_ko}</span></span>
-          <span className="text-sm text-slate-400">파트 {w.part_number}</span>
+          <span className="text-sm text-slate-400">{partName(w.part_number)}</span>
           <Pill tone={WS[w.status]?.[1] ?? "slate"}>{WS[w.status]?.[0]}</Pill>
           <Pill tone="rose">{w.wrong_count}번 틀림</Pill>
         </Card>
@@ -102,7 +102,7 @@ function PartDetail({ part, api, say, onClose }: Any) {
   return (
     <div className={overlayCls} onClick={onClose}>
       <div className={sheetCls + " max-w-3xl"} onClick={(e) => e.stopPropagation()}>
-        <div className="mb-3 flex items-center gap-2"><h2 className="flex-1 text-2xl font-extrabold">파트 {part}</h2><Btn kind="sub" size="sm" onClick={onClose}>닫기 ✕</Btn></div>
+        <div className="mb-3 flex items-center gap-2"><h2 className="flex-1 text-2xl font-extrabold">{partName(part)}</h2><Btn kind="sub" size="sm" onClick={onClose}>닫기 ✕</Btn></div>
         {!d ? <Loading /> : <>
           <div className="mb-3"><Segmented items={[["words", "단어 카드"], ...(hasExtra ? [["items", "문제 미리 보기"]] : []), ...(s ? [["record", "풀이 기록"]] : [])] as [string, string][]} active={tab} onChange={setTab} /></div>
           {tab === "words" && <>

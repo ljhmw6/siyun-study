@@ -1,0 +1,70 @@
+"""새 어휘(12/21~): content/lex/words.json(전체 단어) + content/lex/deep_*.py(깊게 보기 콘텐츠) → vocab_words(파트 101~), 문장 만들기 문제
+사용: python3 scripts/push_lex.py <keys.txt> [deep 모듈 이름 ...] [--dry]
+- 영어 없음. 쉬운 뜻 = 자료의 '추론 포인트'(괄호 설명 뺌), 사전식 뜻(extra.dict) = 자료의 '핵심 뜻', 한자 extra.hanja"""
+import importlib, json, re, sys, uuid, urllib.request, urllib.error
+sys.path.insert(0, "content/lex")
+BASE = "https://xooszsltrpfzzksjnbbb.supabase.co/functions/v1"
+keys = dict(l.strip().split("=", 1) for l in open(sys.argv[1]) if "=" in l)
+DRY = "--dry" in sys.argv
+mods = [importlib.import_module(m) for m in sys.argv[2:] if not m.startswith("--")]
+NS = uuid.UUID("7c1e2d3f-4a5b-4c6d-8e9f-a0b1c2d3e4f5")
+FIX_HANJA = {"전체": "全體", "신뢰": "信賴", "검증": "檢證"}  # 자료 표기 오류 바로잡기
+
+
+def call(fn, op, args):
+    r = urllib.request.Request(f"{BASE}/{fn}", data=json.dumps({"op": op, "args": args}).encode(), headers={"content-type": "application/json", "x-access-key": keys["parent"]})
+    try:
+        with urllib.request.urlopen(r, timeout=120) as x:
+            return json.loads(x.read())["data"]
+    except urllib.error.HTTPError as e:
+        raise SystemExit(f"{op}: {e.code} {e.read().decode()[:300]}")
+
+
+def easy(s):
+    s = re.sub(r"\s*\((?:‘|')[^)]*\)", "", s or "")
+    return s.strip() or None
+
+
+def blank_of(word, ex):
+    if word in ex: return word
+    for cut in ("하다", "적"):
+        if word.endswith(cut) and word[: -len(cut)] in ex: return word[: -len(cut)]
+    return None
+
+
+W = {}
+for m in mods: W.update(m.W)
+parts = json.load(open("content/lex/words.json"))
+rows, qs, ks = [], [], []
+for p in parts:
+    for i, w in enumerate(p["words"], 1):
+        k = (p["part"], w["word"])
+        ex = {"hanja": FIX_HANJA.get(w["word"], w["hanja"]), "dict": w["meaning"], "theme": p["title"]}
+        deep = dict(W.get(k, {}))
+        sent = deep.pop("sentence", None)
+        ex.update(deep)
+        if sent:
+            qid = str(uuid.uuid5(NS, f"lex-sentence-{k[0]}-{i}"))
+            ex["sentence_qid"] = qid
+            qs.append({"id": qid, "subject": "kvocab", "stage": "descriptive", "qtype": "sentence", "prompt": sent["prompt"],
+                       "data": {"kind": "kvocab_sentence", "part": k[0], "seq": i, "word": k[1], "rtype": "E", "link": sent["link"]},
+                       "origin": "claude", "review_status": "approved", "core": True, "seq": k[0] * 10 + i})
+            ks.append({"question_id": qid, "answer": {"example": sent["example"]}, "explanation": "예시: " + sent["example"],
+                       "rubric": f"① 낱말 '{k[1]}'을(를) 뜻에 맞게 썼나 ② 접속어({sent['link']})로 두 생각을 이어 한 문장(복문)으로 썼나 ③ 앞뒤가 논리적으로 맞나(이유·대비·결과) ④ 주어진 상황에 맞나 ⑤ 완전한 문장인가",
+                       "auto_gradable": False})
+        rows.append({"part_number": k[0], "seq": i, "korean_word": w["word"], "english_word": None, "meaning_ko": easy(w["point"]) or w["meaning"],
+                     "example_sentence": w["example"], "example_blank": blank_of(w["word"], w["example"]), "extra": ex})
+missing = set(W) - {(r["part_number"], r["korean_word"]) for r in rows}
+assert not missing, missing
+for pn in sorted({k[0] for k in W}):
+    vs = [v for (pp, _), v in W.items() if pp == pn]
+    c = sum(1 for v in vs if v.get("core")); f = sum(1 for v in vs if v.get("final")); s = sum(1 for v in vs if v.get("sentence"))
+    assert (c, f, s) == (3, 5, 2), (pn, c, f, s)
+print(f"단어 {len(rows)}개, 깊게 보기 {len(W)}개, 문장 만들기 {len(qs)}개")
+if DRY:
+    print(json.dumps(rows[0], ensure_ascii=False)[:600]); sys.exit()
+if qs:
+    call("api", "crud.save", {"table": "questions", "rows": qs})
+    call("api", "crud.save", {"table": "question_keys", "rows": ks})
+for a in range(0, len(rows), 60):
+    print(call("kvocab", "kvocab.add_words", {"rows": rows[a:a + 60]}))

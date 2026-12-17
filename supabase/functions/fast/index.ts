@@ -4,6 +4,7 @@
 import { db, HttpError, must, sha256 } from "../api/shared.ts";
 import { childToday } from "../api/today.ts";
 import { parentDashboard } from "../api/dash.ts";
+import { evaluateProgress } from "../api/progress.ts";
 
 const headers = {
   "Access-Control-Allow-Origin": "*",
@@ -13,7 +14,7 @@ const headers = {
 };
 
 const ops: Record<string, Record<string, () => Promise<unknown>>> = {
-  parent: { "fast.dashboard": parentDashboard },
+  parent: { "fast.dashboard": parentDashboard, "fast.evaluate": () => evaluateProgress() },
   child: { "fast.today": childToday },
 };
 
