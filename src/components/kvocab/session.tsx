@@ -53,7 +53,7 @@ export function KVocabSession({ itemId, api, say, onState }: { itemId: string; a
     <div>
       <Card className="mb-3 bg-gradient-to-br from-amber-50 to-white">
         <p className="text-sm font-bold text-amber-700">국어 어휘</p>
-        <h3 className="text-2xl font-extrabold">파트 {session.part_number} · 오늘의 단어 {words.length}개</h3>
+        <h3 className="text-2xl font-extrabold">{partName(session.part_number)} · 오늘의 단어 {words.length}개</h3>
         {coreWords.length > 0 && <p className="mt-1 text-base text-slate-600">⭐ 핵심 단어: <b>{coreWords.map((w: Any) => w.korean_word).join(", ")}</b></p>}
         {done && <p className="mt-1 text-lg font-semibold text-emerald-700">🎉 끝! 마무리 퀴즈 {session.final_total}문제 중 {session.final_correct}개 맞았어</p>}
       </Card>
@@ -98,6 +98,8 @@ export function KVocabSession({ itemId, api, say, onState }: { itemId: string; a
 }
 
 // 파트 만화(public/kvocab/NNN.webp, 파트마다 1장, 8칸 = 8단어). 파일이 없는 파트는 만화 없이 카드부터.
+// 화면에 보일 파트 이름(서버 partTitle과 같은 규칙)
+export const partName = (p: number) => (p > 100 ? `${Math.floor(p / 100)}단계 ${p % 100}회` : `파트 ${p}`);
 export const toonSrc = (part: number) => `/kvocab/${String(part).padStart(3, "0")}.webp`;
 export function Toon({ part }: { part: number }) {
   const [big, setBig] = useState(false);
@@ -105,7 +107,7 @@ export function Toon({ part }: { part: number }) {
   if (bad) return null;
   return <>
     {/* eslint-disable-next-line @next/next/no-img-element */}
-    <img src={toonSrc(part)} alt={`파트 ${part} 만화`} onError={() => setBad(true)} onClick={() => setBig(true)}
+    <img src={toonSrc(part)} alt={`${partName(part)} 만화`} onError={() => setBad(true)} onClick={() => setBig(true)}
       className="block w-full cursor-zoom-in rounded-3xl bg-white shadow-sm ring-1 ring-slate-100" />
     {big && <div className="fixed inset-0 z-50 overflow-auto bg-black/85 p-2" onClick={() => setBig(false)}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -125,7 +127,9 @@ function ToonAgain({ part }: { part: number }) {
 // 단어 카드: 누를 때마다 단어 → 뜻·원래 예문 → (콘텐츠가 있으면) 비슷한 말·반대말·같이 쓰는 말 → 영어
 function Cards({ words, start, onDone, doneLabel }: Any) {
   const [i, setI] = useState(0);
-  const max = (w: Any) => (w?.extra ? 3 : 2);
+  // 열리는 단계: 뜻·예문 → (콘텐츠가 있으면) 비슷한 말·반대말 → (영어 짝이 있으면) 영어. 12/21 새 어휘는 영어 없음
+  const rel = (w: Any) => !!w?.extra && ["colloc", "syn", "ant", "pair"].some((k) => w.extra[k]?.length);
+  const max = (w: Any) => 1 + (rel(w) ? 1 : 0) + (w?.english_word ? 1 : 0);
   const [open, setOpen] = useState<number[]>(() => words.map(() => 0));
   const w = words[i];
   const lv = open[i];
@@ -133,17 +137,17 @@ function Cards({ words, start, onDone, doneLabel }: Any) {
   const tap = () => setOpen(open.map((x: number, k: number) => (k === i ? Math.min(max(w), x + 1) : x)));
   if (!w) return <Card className="text-center text-slate-500">단어를 준비하고 있어.</Card>;
   const full = lv >= max(w);
-  const next = lv === 0 ? "뜻과 예문" : w.extra && lv === 1 ? "비슷한 말·반대말" : "영어 단어";
+  const next = lv === 0 ? "뜻과 예문" : rel(w) && lv === 1 ? "비슷한 말·반대말" : "영어 단어";
   return (
     <div>
       <div className="mb-2 flex gap-1">{words.map((x: Any, k: number) => <span key={k} className={`h-2 flex-1 rounded-full ${open[k] >= max(x) ? "bg-amber-500" : k === i ? "bg-amber-300" : "bg-slate-200"}`} />)}</div>
       <button onClick={tap} className="mb-3 block w-full rounded-3xl bg-white p-6 text-left shadow-sm ring-1 ring-slate-100 transition active:scale-[0.99]">
         <p className="text-sm font-bold text-slate-400">단어 {start + i}{w.extra?.core && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-amber-800">⭐ 핵심 단어</span>}</p>
-        <p className="my-3 text-center text-4xl font-extrabold tracking-tight">{w.korean_word}</p>
+        <p className="my-3 text-center text-4xl font-extrabold tracking-tight">{w.korean_word}{lv >= 1 && w.extra?.hanja && <span className="ml-2 text-2xl font-semibold text-slate-400">{w.extra.hanja}</span>}</p>
         {lv >= 1 && <MeaningBox w={w} />}
-        {w.extra && lv >= 2 && <RelBox x={w.extra} />}
-        {lv >= max(w) && <div className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl bg-sky-50 p-4 ring-1 ring-sky-200">
-          {w.english_word ? <><span className="text-2xl">🔤</span><span onClick={(e) => e.stopPropagation()}><SayWord word={w.english_word} /></span></> : <p className="text-lg text-slate-500">이 단어는 영어 짝이 없어</p>}
+        {rel(w) && lv >= 2 && <RelBox x={w.extra} />}
+        {w.english_word && lv >= max(w) && <div className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl bg-sky-50 p-4 ring-1 ring-sky-200">
+          <span className="text-2xl">🔤</span><span onClick={(e) => e.stopPropagation()}><SayWord word={w.english_word} /></span>
         </div>}
         {!full && <p className="mt-4 text-center text-base font-semibold text-amber-600">👆 눌러서 {next} 보기</p>}
       </button>
