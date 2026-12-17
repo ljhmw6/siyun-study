@@ -161,7 +161,8 @@ async function buildSchedule(from: string, to: string) {
           parts.push({ qs: [...checks, ...essays], label: "", detail: `${dayName} · 학습 → 개념 확인 ${nCheck} + 서술형 ${essays.length}`, minutes: (mins.check ?? 0) + (mins.essay ?? 0) || (st.minutes ?? null) });
         } else {
           if (checks.length) parts.push({ qs: checks, label: `${dayName} · 개념 확인 · `, minutes: mins.check ?? null });
-          if (essays.length) parts.push({ qs: essays, label: `${dayName} · 서술형 · `, minutes: mins.essay ?? null });
+          // 3일째(12/21~): 새 상황 적용 + 집 실험, 일요일까지(밀린 공부는 일요일까지 이어짐)
+          if (essays.length) parts.push({ qs: essays, label: b.day === 3 ? "3일째 · 실험 + 새 상황 (일요일까지) · " : `${dayName} · 서술형 · `, minutes: b.day === 3 ? (st.minutes ?? null) : (mins.essay ?? null) });
         }
       } else if (b.day != null && st.config?.mastery) {
         // 수학 마스터 방식(12/21~, 지향 12/17): 1·2일 MATH MASTER 반씩 → 80% 넘으면 다음 단원, 아니면 3·4일 대표 학습(개념 + 대표문제)
