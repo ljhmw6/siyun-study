@@ -8,18 +8,17 @@ type Any = any;
 type P = { api: (op: string, a?: Any) => Promise<Any>; say: (m: string) => void };
 
 // 오답 관리: 앞으로 쓰는 것만(진행 중 오답 확인·시윤이에게 한마디·해결 처리, 맞았지만 보완 확인).
-// 원인 직접 고르기·재도전 지정·유사 문제(AI)·상태 이력·예전 과목 필터는 12/18 지향 요청으로 숨김.
+// 원인 직접 고르기·재도전 지정·유사 문제(AI)·상태 이력은 12/18 지향 요청으로 숨김.
+// 과목은 거르지 않는다: 숨긴 과목(영작 등)도 시윤이 오답 탭에 남아 있으면 부모도 봐야 한다.
 const STAGE: Record<string, string> = { grading: "채점 대기", wrong_confirmed: "오답", retry_waiting: "다시 푸는 중", retry_submitted: "다시 낸 답 채점 대기", remedial_needed: "보충 필요", resolved: "해결", reviewing: "해결", retained: "해결" };
 const isDone = (s: string) => s === "resolved" || s === "reviewing" || s === "retained";
-// 12/21 개편으로 숨긴 과목(예전 사회·사회·예전 어휘·영작)의 오답·보완은 보여 주지 않는다
-const OLD = new Set(["social", "society", "vocab", "writing"]);
 
 export function WrongMgr({ api, say }: P) {
   const [list, setList] = useState<Any[] | null>(null);
   const [aiFb, setAiFb] = useState<Record<string, string>>({});
   const [subject, setSubject] = useState("");
   const load = useCallback(async () => {
-    const ws: Any[] = ((await api("wrong.list", {})) as Any[]).filter((w) => !OLD.has(w.subject));
+    const ws: Any[] = await api("wrong.list", {});
     // 시윤이가 낸 답은 작은 함수에서 따로 가져와 붙인다(못 가져와도 목록은 보여 준다)
     const qids = [...new Set(ws.flatMap((w) => [w.question_id, w.retry_question_id].filter(Boolean)))] as string[];
     const ans = await wrongAnswers(qids).catch(() => [] as Any[]);
@@ -78,7 +77,7 @@ function One({ w, aiFb, api, say, reload }: P & { w: Any; aiFb: string; reload: 
           {Array.isArray(choices) && choices.length > 0 && <ol className="mt-1 text-sm text-slate-600">{choices.map((c: Any, i: number) => <li key={i}>{"①②③④⑤⑥⑦⑧"[i] ?? i + 1} {String(c)}</li>)}</ol>}
           {(w.answers ?? []).length > 1 && <div className="mt-2 rounded-xl bg-slate-50 p-2 text-sm"><p className="mb-1 font-semibold text-slate-600">시윤이가 낸 답</p>{w.answers.map((a: Any, i: number) => <p key={i}><span className="text-slate-500">{a.at ? new Date(a.at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : ""} · {a.question_id === w.question_id ? KIND[a.kind] ?? a.kind : "유사 문제"}</span> <b className={a.correct ? "text-emerald-700" : a.correct === false ? "text-rose-600" : "text-slate-700"}>{a.question_id === w.question_id ? childAnswerText(a.answer, key, choices, a.mode) : childAnswerText(a.answer, null, null, a.mode)}</b> {a.correct ? "⭕" : a.correct === false ? "❌" : "(채점 전)"}</p>)}</div>}
           {child?.memo && <p className="mt-2 text-sm text-slate-600">시윤 메모: {child.memo}</p>}
-          {w.status === "retry_submitted" && <p className="mt-2 text-sm text-indigo-700">다시 낸 답은 채점 탭에서 확인해요.</p>}
+          {w.status === "retry_submitted" && <p className="mt-2 text-sm text-indigo-700">시윤이 화면에는 &lsquo;부모님이 확인하는 중&rsquo;으로 보여요. 채점 탭에 없으면 해결로 표시하거나 한마디를 남겨 주세요.</p>}
           <div className="mt-3 flex gap-2"><input className={inputCls} placeholder="시윤이에게 한마디" value={fb} onChange={(e) => setFb(e.target.value)} /><Btn kind="sub" disabled={!fb} onClick={async () => { await api("wrong.feedback", { wrong_id: w.id, body: fb }); setFb(""); say("보냈어요"); reload(); }}>보내기</Btn></div>
           {aiFb && fb === aiFb && <p className="mt-0.5 text-xs text-indigo-600">🤖 AI 제안으로 미리 채웠어요. 고치거나 지워도 돼요.</p>}
           {!done && <div className="mt-3"><Btn kind="sub" onClick={async () => { await api("wrong.set_status", { wrong_id: w.id, status: "resolved" }); say("해결로 표시했어요"); reload(); }}>해결로 표시</Btn></div>}
@@ -92,7 +91,7 @@ function One({ w, aiFb, api, say, reload }: P & { w: Any; aiFb: string; reload: 
 function PolishMgr({ api, say }: P) {
   const [list, setList] = useState<Any[]>([]);
   const [fb, setFb] = useState<Record<string, string>>({});
-  const load = useCallback(() => api("polish.list", {}).then((l: Any[]) => setList(l.filter((p) => !OLD.has(p.subject)))), [api]);
+  const load = useCallback(() => api("polish.list", {}).then(setList), [api]);
   useEffect(() => { load(); }, [load]);
   if (!list.length) return null;
   const sub = list.filter((p) => p.status === "submitted"), open = list.filter((p) => p.status === "open");
