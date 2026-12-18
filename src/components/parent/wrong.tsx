@@ -17,7 +17,6 @@ const OLD = new Set(["social", "society", "vocab", "writing"]);
 export function WrongMgr({ api, say }: P) {
   const [list, setList] = useState<Any[] | null>(null);
   const [aiFb, setAiFb] = useState<Record<string, string>>({});
-  const [done, setDone] = useState(false);
   const [subject, setSubject] = useState("");
   const load = useCallback(async () => {
     const ws: Any[] = ((await api("wrong.list", {})) as Any[]).filter((w) => !OLD.has(w.subject));
@@ -36,20 +35,20 @@ export function WrongMgr({ api, say }: P) {
     setAiFb(m);
   }, [api]);
   useEffect(() => { load(); }, [load]);
-  const open = (list ?? []).filter((w) => !isDone(w.status)), closed = (list ?? []).filter((w) => isDone(w.status));
-  const base = done ? closed : open;
-  const subs = [...new Set(base.map((w) => w.subject))];
-  const shown = base.filter((w) => !subject || w.subject === subject);
+  // 해결된 오답은 헷갈려서 보여 주지 않는다(12/18 지향)
+  const open = (list ?? []).filter((w) => !isDone(w.status));
+  const subs = [...new Set(open.map((w) => w.subject))];
+  const shown = open.filter((w) => !subject || w.subject === subject);
   return (
     <>
       <h1 className="mb-1 text-2xl font-extrabold tracking-tight text-slate-900">오답 관리</h1>
       <div className="my-3 flex flex-wrap gap-2">
-        {([[false, `진행 중 ${open.length}`], [true, `해결됨 ${closed.length}`]] as const).map(([v, l]) => <button key={String(v)} onClick={() => { setDone(v); setSubject(""); }} className={`min-h-10 rounded-full px-4 font-semibold ${done === v ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-700"}`}>{l}</button>)}
+        {list && <span className="flex min-h-10 items-center font-semibold text-slate-700">남은 오답 {open.length}개</span>}
         {subs.length > 1 && <select className={inputCls + " max-w-36"} value={subject} onChange={(e) => setSubject(e.target.value)}><option value="">모든 과목</option>{subs.map((k) => <option key={k} value={k}>{SUBJECT_LABEL[k] ?? k}</option>)}</select>}
       </div>
-      {!done && <PolishMgr api={api} say={say} />}
+      <PolishMgr api={api} say={say} />
       {shown.map((w) => <One key={w.id} w={w} aiFb={aiFb[w.id] ?? ""} api={api} say={say} reload={load} />)}
-      {list && !shown.length && <Card>{done ? "해결된 오답이 없어요." : "지금 남은 오답이 없어요."}</Card>}
+      {list && !shown.length && <Card>지금 남은 오답이 없어요.</Card>}
     </>
   );
 }
