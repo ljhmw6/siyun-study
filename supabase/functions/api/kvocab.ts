@@ -63,7 +63,20 @@ function makeQ(w: any, type: string, pool: any[]): any {
   if (type === "ko_en" && w.english_word) return { ...base, type, prompt: w.korean_word, ask: "알맞은 영어 단어는?", ...choices(w.english_word, others.map((o) => o.english_word)) };
   if (type === "en_ko" && w.english_word) return { ...base, type, prompt: w.english_word, ask: "이 영어 단어의 우리말 뜻은?", ...choices(w.meaning_ko, others.map((o) => o.meaning_ko)) };
   if (type === "blank" && blanked(w)) return { ...base, type, prompt: blanked(w), ask: "빈칸에 들어갈 낱말은?", ...choices(w.example_blank === w.korean_word ? w.korean_word : w.example_blank, others.map((o) => o.korean_word)) };
+  // 12/18 지향: 개념 확인 형식 다양화. word = 뜻 보고 낱말 고르기(인출), ox = 낱말과 뜻이 맞는지 판단
+  if (type === "word") return { ...base, type, prompt: w.meaning_ko, ask: "이 뜻을 가진 낱말은?", ...choices(w.korean_word, others.map((o) => o.korean_word)) };
+  if (type === "ox") {
+    const wrong = shuffle(others.map((o) => o.meaning_ko).filter((m) => m && m !== w.meaning_ko))[0];
+    const truth = !wrong || Math.random() < 0.5;
+    return { ...base, type, prompt: `${w.korean_word}: ${truth ? w.meaning_ko : wrong}`, ask: "낱말의 뜻이 맞으면 O, 틀리면 X", options: ["O", "X"], answer: truth ? 0 : 1 };
+  }
   return { ...base, type: "meaning", prompt: w.korean_word, ask: "이 낱말의 뜻은?", ...choices(w.meaning_ko, others.map((o) => o.meaning_ko)) };
+}
+// 영어 없는 새 어휘(101~)용 형식 돌려쓰기: 뜻 고르기 · 빈칸 · OX · 뜻 보고 낱말
+const KO_TYPES = ["meaning", "blank", "ox", "word"];
+function koType(w: any, i: number) {
+  const t = KO_TYPES[i % KO_TYPES.length];
+  return t === "blank" && !blanked(w) ? "word" : t;
 }
 
 // 미리 만든 문항(콘텐츠: options[0]이 정답) → 보기를 섞고 정답·원인 자리를 맞춘다
@@ -82,8 +95,9 @@ function finalQuiz(words: any[], pool: any[]) {
     let a = 0;
     const qs = words.map((w) => {
       if (w.extra?.final) return itemQ(w, w.extra.final, "item");
-      const t = ["ko_en", "en_ko", "meaning"][a++ % 3];
-      return makeQ(w, w.english_word ? t : "meaning", pool);
+      const k = a++;
+      const t = ["ko_en", "en_ko", "meaning"][k % 3];
+      return makeQ(w, w.english_word ? t : koType(w, k + 1), pool);
     });
     return shuffle(qs);
   }
@@ -91,7 +105,7 @@ function finalQuiz(words: any[], pool: any[]) {
   const qs = words.map((w, i) => {
     let t = types[i % types.length];
     if (t === "blank" && !blanked(w)) t = w.english_word ? "en_ko" : "meaning";
-    if ((t === "ko_en" || t === "en_ko") && !w.english_word) t = blanked(w) ? "blank" : "meaning";
+    if ((t === "ko_en" || t === "en_ko") && !w.english_word) t = koType(w, i);
     return makeQ(w, t, pool);
   });
   return shuffle(qs);
@@ -198,9 +212,9 @@ async function createSession(part: number, itemId: string | null) {
   const due = await dueWords(part);
   const duePool = [...pool, ...due];
   // 워밍업: 정해 둔 문항이 있는 단어는 번갈아 그 문항(비슷한 말·문맥·상황)으로, 나머지는 뜻·영어·빈칸
-  const warmup = due.map((w, i) => (w.extra?.final && i % 2 === 1 ? itemQ(w, w.extra.final, "item") : makeQ(w, ["meaning", "ko_en", "blank", "en_ko"][i % 4], duePool)));
+  const warmup = due.map((w, i) => (w.extra?.final && i % 2 === 1 ? itemQ(w, w.extra.final, "item") : makeQ(w, w.english_word ? ["meaning", "ko_en", "blank", "en_ko"][i % 4] : koType(w, i + 2), duePool)));
   const g1 = words.slice(0, 4), g2 = words.slice(4, 8);
-  const check1 = g1.map((w) => makeQ(w, "meaning", pool));
+  const check1 = g1.map((w, i) => makeQ(w, w.english_word ? "meaning" : koType(w, i), pool));
   const check2 = g2.length >= 2 ? matchQ(g2) : g2.map((w) => makeQ(w, "meaning", pool));
   const core = words.filter((w) => w.extra?.core && Array.isArray(w.extra?.deep));
   const deep = core.flatMap((w) => w.extra.deep.map((it: any) => ({ ...itemQ(w, it, "deep"), tries: [] })));
