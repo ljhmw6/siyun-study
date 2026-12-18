@@ -1,7 +1,7 @@
 "use client";
 import { Rich } from "@/components/grammar/blocks";
 import { SciLesson, SciLessonBody, SciLessonFold } from "@/components/science/lesson";
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { enablePush, pushState, refreshPush, type PushState } from "@/lib/push";
 import { call, CAUSE_PICK, CHILD_CAUSE, coinText, LESSON_Q, loadKey, NEXT_ACTIONS, POLISH_REASONS, shrinkPhoto, STATUS_LABEL, SUBJECT_ICON, SUBJECT_LABEL, SUBJECT_TONE, WHY_DIFF } from "@/lib/api";
 import { QInput, QView, SayWord } from "@/components/qinput";
@@ -777,11 +777,29 @@ function Wrong({ api, say, reload }: Any) {
       <Polish api={api} say={say} />
       <Praise api={api} />
       {!todo.length && !waiting.length && !later && <Empty icon="🎉">지금 다시 볼 문제가 없어.</Empty>}
-      <div className="grid items-start lg:grid-cols-2 lg:gap-x-4">{todo.map((w) => <WrongCard key={w.id} w={w} tries={tries ? tries.filter((t: Any) => t.wrong_id === w.id) : null} api={api} say={say} reload={() => { load(); reload(); }} />)}</div>
+      <OneByOne items={todo} label="다시 풀 문제" render={(w: Any) => <WrongCard key={w.id} w={w} tries={tries ? tries.filter((t: Any) => t.wrong_id === w.id) : null} api={api} say={say} reload={() => { load(); reload(); }} />} />
       {later > 0 && <Card className="mb-3 bg-slate-50 text-slate-600">📅 복습은 하루 {cap.max}개까지만 하자. 남은 복습 {later}개는 내일부터 이어서 나와.</Card>}
       {waiting.length > 0 && <><H>부모님이 확인하는 중</H>{waiting.map((w) => <Card key={w.id} className="mb-2"><Rich text={w.question?.prompt ?? "문제"} /> <Pill tone="amber">확인 중</Pill></Card>)}</>}
     </>
   );
+}
+
+// 12/19 지향: 오답이 두 개씩 나란히 나오면 정신없다 → 한 화면에 한 문제씩, 앞/다음으로 넘긴다.
+// 다 풀어서 목록이 줄면 같은 자리(다음 문제)를 보여 준다.
+function OneByOne({ items, render, label }: { items: Any[]; render: (x: Any) => ReactNode; label: string }) {
+  const [i0, setI] = useState(0);
+  const top = useRef<HTMLDivElement>(null);
+  if (!items.length) return null;
+  const i = Math.min(i0, items.length - 1);
+  const go = (n: number) => { setI(n); top.current?.scrollIntoView({ behavior: "smooth", block: "start" }); };
+  const nav = items.length > 1 && (
+    <div className="mb-3 flex items-center gap-2">
+      <Btn kind="sub" disabled={i === 0} onClick={() => go(i - 1)}>◀ 앞</Btn>
+      <p className="flex-1 text-center text-lg font-bold text-slate-600">{label} {i + 1} / {items.length}</p>
+      <Btn kind="sub" disabled={i === items.length - 1} onClick={() => go(i + 1)}>다음 ▶</Btn>
+    </div>
+  );
+  return <div ref={top} className="mx-auto max-w-3xl scroll-mt-4">{nav}{render(items[i])}</div>;
 }
 
 // 개념 카드: 사회와 과학 첫날은 문제를 낸 뒤에, 과학 둘째 날(서술형)은 처음부터 서버가 보내 준다
@@ -1250,14 +1268,14 @@ function Praise({ api }: Any) {
   return (
     <>
       <H>💬 맞은 문제에 온 한마디</H>
-      <div className="grid items-start lg:grid-cols-2 lg:gap-x-4">{list.map((p) => (
+      <OneByOne items={list} label="한마디" render={(p: Any) => (
         <Card key={p.id} className="mb-3">
           <p className="mb-1 text-slate-500">⭕ 맞았어</p>
           {p.question?.image_url ? <QImage url={p.question.image_url} /> : <p className="text-lg font-semibold"><Rich text={p.question?.prompt ?? "문제"} /></p>}
           <p className="mt-2 rounded-lg bg-amber-50 p-2">💬 {p.body}</p>
           <Btn size="sm" kind="sub" className="mt-2" onClick={() => seen(p.id)}>확인했어</Btn>
         </Card>
-      ))}</div>
+      )} />
     </>
   );
 }
@@ -1272,7 +1290,7 @@ function Polish({ api, say }: Any) {
   return (
     <>
       <H>✍️ 맞았지만 조금 더 채우기</H>
-      <div className="grid items-start lg:grid-cols-2 lg:gap-x-4">{list.map((p) => (
+      <OneByOne items={list} label="채울 답" render={(p: Any) => (
         <Card key={p.id} className="mb-3">
           <div className="mb-1 flex items-center justify-between"><Pill tone={p.status === "open" ? "indigo" : "amber"}>{p.status === "open" ? "보완하기" : "부모님이 보는 중"}</Pill><span className="text-slate-500">{SUBJECT_LABEL[p.subject] ?? ""}</span></div>
           {p.question?.image_url ? <QImage url={p.question.image_url} /> : <p className="text-lg font-semibold"><Rich text={p.question?.prompt ?? "문제"} /></p>}
@@ -1282,7 +1300,7 @@ function Polish({ api, say }: Any) {
           {p.status === "open" && <><textarea rows={3} className={inputCls + " mt-2"} value={txt[p.id] ?? ""} onChange={(e) => setTxt({ ...txt, [p.id]: e.target.value })} placeholder="여기에 써 줘" />
           <div className="mt-2"><Btn disabled={(txt[p.id] ?? "").trim().length < 2} onClick={async () => { const r = await api("polish.submit", { id: p.id, text: txt[p.id] }); const rest = { ...txt }; delete rest[p.id]; if (Object.keys(rest).length) setTxt(rest); else { setTxt({}); clearTxt(); } say(coinText(r?.coins) ?? "냈어"); load(); }}>보완해서 내기</Btn></div></>}
         </Card>
-      ))}</div>
+      )} />
     </>
   );
 }
