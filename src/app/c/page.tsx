@@ -1305,19 +1305,23 @@ function ReviewCard({ r, api, reload, say }: Any) {
 // 맞은 답에 온 한마디: 서술형 등에서 맞았을 때 부모님·AI가 남긴 의견
 function Praise({ api, onCount }: Any) {
   const [list, setList] = useState<Any[] | null>(null);
-  useEffect(() => { api("praise.list").then(setList).catch(() => setList([])); }, [api]);
+  // 12/19 지향: 부모 오답 탭에서 보낸 한마디도(해결로 표시해 오답 카드가 사라진 것) 여기서 보이게
+  useEffect(() => {
+    Promise.all([api("praise.list").catch(() => []), api("wrongq.feedback").catch(() => [])])
+      .then(([a, b]: Any[]) => setList([...(b ?? []).map((x: Any) => ({ ...x, wrong: true })), ...(a ?? [])]));
+  }, [api]);
   useEffect(() => { if (list) onCount?.(list.length); }, [list, onCount]);
-  const seen = async (id: string) => { setList((l) => (l ?? []).filter((x) => x.id !== id)); await api("praise.seen", { id }).catch(() => {}); };
+  const seen = async (p: Any) => { setList((l) => (l ?? []).filter((x) => x.id !== p.id)); await api(p.wrong ? "wrongq.feedback_seen" : "praise.seen", { id: p.id }).catch(() => {}); };
   if (!list) return <Loading />;
   if (!list.length) return <Empty icon="💬">새로 온 한마디가 없어.</Empty>;
   return (
     <>
       <OneByOne items={list} label="한마디" render={(p: Any) => (
         <Card key={p.id} className="mb-3">
-          <p className="mb-1 text-slate-500">⭕ 맞았어</p>
+          <p className="mb-1 text-slate-500">{p.wrong ? "✅ 틀렸던 문제, 해결했어" : "⭕ 맞았어"}</p>
           {p.question?.image_url ? <QImage url={p.question.image_url} /> : <p className="text-lg font-semibold"><Rich text={p.question?.prompt ?? "문제"} /></p>}
-          <p className="mt-2 rounded-lg bg-amber-50 p-2">💬 {p.body}</p>
-          <Btn size="sm" kind="sub" className="mt-2" onClick={() => seen(p.id)}>확인했어</Btn>
+          <p className="mt-2 whitespace-pre-wrap rounded-lg bg-amber-50 p-2">💬 <Rich text={p.body} /></p>
+          <Btn size="sm" kind="sub" className="mt-2" onClick={() => seen(p)}>확인했어</Btn>
         </Card>
       )} />
     </>
