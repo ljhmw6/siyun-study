@@ -1,4 +1,5 @@
 // 끝낸 학습 다시 보기 작은 함수(12/18 지향: "과학이나 정보 다 마무리된 거라도 학습 자료 다시 볼 수 있으면").
+// 영어 문법: 오답 카드에서 그 주제 학습을 다시 본다(relook.grammar_for).
 // 과학: 시윤이가 한 번이라도 읽은(science_lesson_reads) 승인된 학습만 목록·본문을 준다. 정보 과목이 생기면 여기에 함께 넣는다.
 import postgres from "postgres";
 
@@ -34,6 +35,16 @@ const ops: Record<string, (b: any) => Promise<unknown>> = {
     if (!/^[0-9a-f-]{36}$/.test(id)) throw new HttpError(400, "id가 필요해");
     const r = await sql`select l.id, l.day, l.title, l.minutes, l.source_ref, l.sections, l.summary from public.science_lessons l
       where l.id = ${id} and l.review_status = 'approved' and exists (select 1 from public.science_lesson_reads r where r.lesson_id = l.id) limit 1`;
+    return r[0] ?? null;
+  },
+  // 12/19 지향: 영어 오답(문법·영작)을 다시 풀 때 그 문제가 나온 문법 주제의 학습(만화·개념·예문)을 다시 본다.
+  // 문제와 같은 단원(unit)의 승인된 문법 주제만, 시윤이가 시작한 적 있는 것만 준다.
+  async "relook.grammar_for"(b) {
+    const qid = String(b.question_id ?? "");
+    if (!/^[0-9a-f-]{36}$/.test(qid)) throw new HttpError(400, "question_id가 필요해");
+    const r = await sql`select l.id, l.lesson_number, l.part_no, l.part_title, l.title, l.cartoon, l.cartoon_note, l.sections
+      from public.questions q join public.grammar_lessons l on l.unit_id = q.unit_id
+      where q.id = ${qid} and l.review_status = 'approved' and exists (select 1 from public.grammar_progress p where p.lesson_id = l.id) limit 1`;
     return r[0] ?? null;
   },
 };

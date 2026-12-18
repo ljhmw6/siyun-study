@@ -6,7 +6,7 @@ import { enablePush, pushState, refreshPush, type PushState } from "@/lib/push";
 import { call, CAUSE_PICK, CHILD_CAUSE, coinText, LESSON_Q, loadKey, NEXT_ACTIONS, POLISH_REASONS, shrinkPhoto, STATUS_LABEL, SUBJECT_ICON, SUBJECT_LABEL, SUBJECT_TONE, WHY_DIFF } from "@/lib/api";
 import { QInput, QView, SayWord } from "@/components/qinput";
 import { useDraft } from "@/lib/draft";
-import { GrammarLesson } from "@/components/grammar/lesson";
+import { GrammarLesson, GrammarLessonFold } from "@/components/grammar/lesson";
 import { KVocabSession } from "@/components/kvocab/session";
 import { SocialLesson } from "@/components/social/lesson";
 import { InfoLesson } from "@/components/info/lesson";
@@ -749,8 +749,11 @@ function Wrong({ api, say, reload }: Any) {
   const [list, setList] = useState<Any[] | null>(null);
   // 채점 기다리는 제출이 있는 오답(누적 복습은 내도 상태가 그대로라 따로 받아서 '확인하는 중'으로 옮긴다)
   const [cap, setCap] = useState<{ max: number; used: string[]; on?: boolean }>({ max: 5, used: [] });
-  const load = useCallback(() => Promise.all([api("wrong.list"), api("wrongq.pending").catch(() => []), api("wrongq.today").catch(() => null)]).then(([ws, pend, today]: Any[]) => {
+  // 오답마다 지금까지 낸 답(처음·다시 낸 답, 12/19 지향: 바로 전에 어떻게 냈는지 보이게)
+  const [tries, setTries] = useState<Any[] | null>(null);
+  const load = useCallback(() => Promise.all([api("wrong.list"), api("wrongq.pending").catch(() => []), api("wrongq.today").catch(() => null), api("wrongq.tries").catch(() => null)]).then(([ws, pend, today, tr]: Any[]) => {
     if (today) setCap(today);
+    setTries(tr);
     setList(ws.map((w: Any) => ({ ...w, review_pending: w.review_pending || (w.status === "reviewing" && pend.includes(w.id)) })));
   }), [api]);
   useEffect(() => { load(); }, [load]);
@@ -774,7 +777,7 @@ function Wrong({ api, say, reload }: Any) {
       <Polish api={api} say={say} />
       <Praise api={api} />
       {!todo.length && !waiting.length && !later && <Empty icon="🎉">지금 다시 볼 문제가 없어.</Empty>}
-      <div className="grid items-start lg:grid-cols-2 lg:gap-x-4">{todo.map((w) => <WrongCard key={w.id} w={w} api={api} say={say} reload={() => { load(); reload(); }} />)}</div>
+      <div className="grid items-start lg:grid-cols-2 lg:gap-x-4">{todo.map((w) => <WrongCard key={w.id} w={w} tries={tries ? tries.filter((t: Any) => t.wrong_id === w.id) : null} api={api} say={say} reload={() => { load(); reload(); }} />)}</div>
       {later > 0 && <Card className="mb-3 bg-slate-50 text-slate-600">📅 복습은 하루 {cap.max}개까지만 하자. 남은 복습 {later}개는 내일부터 이어서 나와.</Card>}
       {waiting.length > 0 && <><H>부모님이 확인하는 중</H>{waiting.map((w) => <Card key={w.id} className="mb-2"><Rich text={w.question?.prompt ?? "문제"} /> <Pill tone="amber">확인 중</Pill></Card>)}</>}
     </>
@@ -845,7 +848,46 @@ function LookUp({ g }: Any) {
   );
 }
 
-function WrongCard({ w, api, say, reload }: Any) {
+// 아이가 낸 답을 읽을 수 있는 글로(보기 번호 → ① 보기 글, 짝 맞추기 → 낱말 → 고른 것)
+function childAns(q: Any, a: Any, mode?: string): string {
+  if (a == null || a === "") return mode === "paper" ? "" : "(빈칸)";
+  const ch: string[] = q?.choices?.options ?? q?.choices ?? [];
+  const pick = (i: number) => q?.data?.form === "ox" ? (i === 0 ? "O" : "X") : `${"①②③④⑤⑥⑦⑧"[i] ?? i + 1} ${ch[i] ?? ""}`.trim();
+  if (typeof a === "number") return pick(a);
+  if (Array.isArray(a)) return a.every((x) => typeof x === "number") ? a.map(pick).join(", ") : a.map((x) => String(x ?? "")).join(" / ");
+  if (typeof a === "object") return Object.entries(a).map(([k, v]) => `${k} → ${v}`).join(" · ");
+  return String(a);
+}
+const TRY_KIND: Record<string, string> = { first: "처음 낸 답", retry: "다시 낸 답", remedial: "보충 문제에 낸 답", review: "복습 때 낸 답" };
+const whenText = (at: string) => new Date(at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" });
+
+// 바로 전에 낸 답을 크게, 그 전 답들은 접어서
+function PastTries({ tries, w }: Any) {
+  const qOf = (t: Any) => t.question_id === w.question?.id ? w.question : t.question_id === w.retry_question?.id ? w.retry_question : null;
+  const one = (t: Any, big: boolean) => {
+    const txt = childAns(qOf(t), t.answer, t.mode);
+    const mark = t.pending ? <Pill tone="amber">확인 중</Pill> : t.correct ? <Pill tone="green">⭕ 맞음</Pill> : t.correct === false ? <Pill tone="rose">❌ 틀림</Pill> : null;
+    return (
+      <div className={big ? "" : "border-t border-slate-200 pt-2"}>
+        <p className="flex flex-wrap items-center gap-2 text-sm text-slate-500"><span>{TRY_KIND[t.kind] ?? "낸 답"} · {whenText(t.at)}</span>{mark}</p>
+        {txt && <p className={`mt-1 whitespace-pre-wrap break-words ${big ? "text-xl font-semibold" : "text-lg"}`} lang={/^[\x00-\x7F]+$/.test(txt) ? "en" : undefined}>{txt}</p>}
+        {(t.photos ?? []).length > 0 && <div className="mt-2 flex flex-wrap gap-2">{t.photos.map((u: string, i: number) => <a key={i} href={u} target="_blank" rel="noreferrer"><img src={u} alt="내 풀이" className={`${big ? "max-h-72" : "max-h-40"} w-auto max-w-full rounded-xl bg-white object-contain ring-1 ring-slate-200`} /></a>)}</div>}
+      </div>
+    );
+  };
+  if (!tries.length) return null;
+  const last = tries[tries.length - 1], before = tries.slice(0, -1).reverse();
+  return (
+    <div className="mt-3 rounded-2xl bg-rose-50/60 p-3 ring-1 ring-rose-100">
+      <p className="mb-1 font-bold text-rose-800">🕘 바로 전에 이렇게 냈어</p>
+      {one(last, true)}
+      {before.length > 0 && <details className="mt-2"><summary className="cursor-pointer text-base font-semibold text-slate-600">그 전에 낸 답 {before.length}개 보기</summary><div className="mt-2 space-y-2">{before.map((t: Any, i: number) => <div key={i}>{one(t, false)}</div>)}</div></details>}
+      <p className="mt-2 text-base text-slate-600">어디가 달랐는지 먼저 찾아보고 다시 풀어 봐.</p>
+    </div>
+  );
+}
+
+function WrongCard({ w, tries, api, say, reload }: Any) {
   const [cause, setCause] = useState<string>(w.my_cause?.cause ?? "");
   const [memo, setMemo] = useState("");
   const [sol, setSol] = useState<Any>(null);
@@ -861,6 +903,13 @@ function WrongCard({ w, api, say, reload }: Any) {
     if (!sciW) return;
     api("sched.lesson", { question_id: w.question.id }).then(setWl).catch(() => setWl(null));
   }, [sciW, w.question?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 영어 오답(문법·영작): 그 문제가 나온 문법 주제 학습(만화·개념·예문)을 다시 보게 한다(12/19 지향)
+  const engW = ["grammar", "writing"].includes(w.subject) && !!w.question?.id;
+  const [gl, setGl] = useState<Any>(null);
+  useEffect(() => {
+    if (!engW) return;
+    api("relook.grammar_for", { question_id: w.question.id }).then(setGl).catch(() => setGl(null));
+  }, [engW, w.question?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   async function retry(extra: Any = {}) {
     const r: Any = await run<Any>(() => api("wrong.retry", { wrong_id: w.id, answer: ans, photos: photos.length ? photos : undefined, ...extra }));
     if (!r) return;
@@ -875,13 +924,15 @@ function WrongCard({ w, api, say, reload }: Any) {
       <div className="mb-1 flex items-center justify-between"><Pill tone={w.status === "remedial_needed" ? "rose" : "indigo"}>{w.reviewDue ? "복습할 시간" : STATUS_LABEL[w.status]}</Pill><span className="text-slate-500">{SUBJECT_LABEL[w.subject]}</span></div>
       {q?.image_url ? <QImage url={q.image_url} /> : <p className="text-lg font-semibold"><Rich text={q?.prompt ?? "교재 문제"} /></p>}
       {q?.qtype === "paper" && !q?.image_url && <p className="text-slate-600">교재 {q.page ? `${q.page}쪽 ` : ""}{q.number}번 문제를 종이에 다시 풀자</p>}
-      {w.first_answer && <p className="mt-1 text-slate-600">내가 쓴 답: {typeof w.first_answer === "object" ? JSON.stringify(w.first_answer) : String(w.first_answer)}</p>}
+      {q?.data?.word && q?.data?.meaning && <div className="mt-2 rounded-lg bg-teal-50 p-3 text-lg ring-1 ring-teal-200"><SayWord word={q.data.word} /><p className="mt-1">뜻: {q.data.pos ? `(${q.data.pos}) ` : ""}{q.data.meaning}</p>{q.data.use && <p className="text-slate-600" lang="en">이렇게 써: {q.data.use}</p>}</div>}
+      {tries ? <PastTries tries={tries} w={w} /> : w.first_answer != null && <p className="mt-1 text-slate-600">내가 쓴 답: {childAns(w.question, w.first_answer)}</p>}
       {w.feedback.map((f: Any, i: number) => <p key={i} className="mt-2 rounded-lg bg-amber-50 p-2">💬 {f.body}</p>)}
       <div className="mt-3">
         <p className="mb-1 font-semibold">왜 틀렸다고 생각해?</p>
         <div className="flex flex-wrap gap-2">{CAUSE_PICK.map((k) => [k, CHILD_CAUSE[k]]).map(([k, l]) => <button key={k} onClick={() => setCause(k)} className={`min-h-11 rounded-full px-3 ${cause === k ? "bg-indigo-600 text-white" : "bg-slate-100"}`}>{l}</button>)}</div>
         {cause && cause !== w.my_cause?.cause && <div className="mt-2 flex gap-2"><input className={inputCls} placeholder="한마디 (안 써도 돼)" value={memo} onChange={(e) => setMemo(e.target.value)} /><Btn kind="sub" onClick={async () => { const r = await api("wrong.cause", { wrong_id: w.id, cause, memo: memo || null }); say(coinText(r?.coins) ?? "기록했어"); reload(); }}>저장</Btn></div>}
       </div>
+      {gl && <div className="mt-3"><GrammarLessonFold l={gl} title="그날 배운 내용 다시 보기" /></div>}
       {wl?.lesson ? <div className="mt-3"><SciLessonFold l={wl.lesson} /></div>
         : wl !== undefined && !wl?.lesson && (w.concepts ?? []).length > 0 && <details className="mt-3"><summary className="cursor-pointer text-lg font-semibold text-indigo-700">📘 개념 카드 다시 보기</summary><div className="mt-2"><ConceptCards cards={w.concepts} /></div></details>}
       <div className="mt-3">{!sol ? <Btn kind="sub" onClick={async () => setSol(await api("wrong.solution", { wrong_id: w.id }))}>📖 어디를 찾아볼까?</Btn> : <>

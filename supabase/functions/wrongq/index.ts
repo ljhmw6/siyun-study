@@ -1,7 +1,8 @@
-// 오답 다시 풀기 보조 작은 함수(12/12). 부모 채점을 기다리는 제출이 있는 오답 id를 알려 준다.
+// 오답 다시 풀기 보조 작은 함수(12/12, 12/19 지난 답 wrongq.tries 추가). 부모 채점을 기다리는 제출이 있는 오답 id를 알려 준다.
 // 누적 복습은 내도 상태가 'reviewing' 그대로라, 아이 화면이 이걸 보고 '부모님이 확인하는 중'으로 옮긴다(다시 내지 않게).
 // api 함수를 다시 배포하면 wrong.list의 review_pending으로도 같은 값이 온다.
 import postgres from "postgres";
+import { createClient } from "npm:@supabase/supabase-js@2";
 
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 2, idle_timeout: 20 });
 const headers = {
@@ -22,7 +23,38 @@ async function roleOf(key: string | null) {
   return r.length ? r[0].role as string : null;
 }
 
+// 사진 주소(1시간)는 스토리지 API로 만든다
+const storage = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false, autoRefreshToken: false } }).storage;
+async function signPaths(paths: string[]) {
+  if (!paths.length) return new Map<string, string>();
+  const r = await storage.from("photos").createSignedUrls(paths, 3600);
+  return new Map((r.data ?? []).filter((x) => x.signedUrl && x.path).map((x) => [x.path as string, x.signedUrl as string]));
+}
+
 const ops: Record<string, () => Promise<unknown>> = {
+  // 12/19 지향: 오답을 다시 풀 때 바로 전에 어떻게 냈는지 보이게. 남은 오답마다 처음 답과 다시 낸 답(재도전·보충·복습)을 시간 순으로 준다.
+  // 정답·해설은 주지 않는다(아이 화면). 사진은 그 문제에 붙은 것만.
+  async "wrongq.tries"() {
+    const rows = await sql`
+      with w as (select id, question_id, first_answer_id from public.wrong_items where status <> 'retained' and (status <> 'resolved' or next_review_date <= (now() at time zone 'Asia/Seoul')::date))
+      select w.id as wrong_id, 'first' as kind, aa.attempt_id, aa.question_id, aa.answer, aa.final_correct, aa.needs_review, aa.created_at as at, a.mode
+        from w join public.attempt_answers aa on aa.id = w.first_answer_id join public.attempts a on a.id = aa.attempt_id
+      union all
+      select w.id, a.kind, aa.attempt_id, aa.question_id, aa.answer, aa.final_correct, aa.needs_review, aa.created_at, a.mode
+        from w join public.attempts a on a.wrong_item_id = w.id join public.attempt_answers aa on aa.attempt_id = a.id
+      order by at`;
+    const att = [...new Set(rows.map((r) => r.attempt_id as string))];
+    const ph = att.length ? await sql`select attempt_id, question_id, storage_path from public.attempt_photos where attempt_id = any(${att}::uuid[]) order by created_at` : [];
+    // 처음 풀이(과제 전체 사진)는 그 문제 사진만, 오답 다시 풀기 사진은 그 시도 것 모두
+    const pick = (r: any) => ph.filter((p) => p.attempt_id === r.attempt_id && (r.kind !== "first" || p.question_id === r.question_id)).map((p) => p.storage_path as string);
+    const urls = await signPaths([...new Set(rows.flatMap(pick))]);
+    return rows.map((r) => ({
+      wrong_id: r.wrong_id, kind: r.kind, question_id: r.question_id, answer: r.answer, at: r.at, mode: r.mode,
+      correct: r.final_correct, pending: r.final_correct === null && !!r.needs_review,
+      photos: pick(r).map((p) => urls.get(p)).filter(Boolean),
+    }));
+  },
+
   async "wrongq.pending"() {
     const r = await sql`select distinct wrong_item_id from public.attempts where wrong_item_id is not null and status = 'submitted'`;
     return r.map((x) => x.wrong_item_id as string);
