@@ -754,6 +754,12 @@ function Wrong({ api, say, reload }: Any) {
     setList(ws.map((w: Any) => ({ ...w, review_pending: w.review_pending || (w.status === "reviewing" && pend.includes(w.id)) })));
   }), [api]);
   useEffect(() => { load(); }, [load]);
+  // 12/18: 태블릿에서 오래 켜 둔 화면은 이미 낸 문제가 그대로 남아 '제출'이 안 되는 것처럼 보였다 → 화면으로 돌아오면 목록을 새로 받는다
+  useEffect(() => {
+    const onVis = () => { if (document.visibilityState === "visible") load(); };
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, [load]);
   if (!list) return <Loading />;
   const todoAll0 = list.filter((w) => !w.review_pending && (["wrong_confirmed", "retry_waiting", "remedial_needed", "reviewing"].includes(w.status) || w.reviewDue));
   // 12/13 지향: 누적 복습(맞힌 뒤 다시 보는 문제)은 하루 cap.max(기본 5)개까지. 처음 틀려서 맞을 때까지 푸는 오답은 제한 없음.
@@ -852,7 +858,7 @@ function WrongCard({ w, api, say, reload }: Any) {
   const q = w.retry_question ?? w.question;
   const [ans, setAns, clearAns] = useDraft<Any>(`wrong:${w.id}:${q?.id ?? ""}`, null);
   const [photos, setPhotos] = useState<string[]>([]);
-  const { busy, run } = useAsync();
+  const [busy, setBusy] = useState(false);
   const photoQ = q?.qtype === "paper" || (q?.subject ?? w.subject) === "math" || q?.data?.answer_mode === "photo";
   // 과학 오답: 개념 카드 대신 그 단원·날의 학습 자료(있으면)를 다시 보게 한다
   const sciW = w.subject === "science" && !!w.question?.id;
@@ -862,7 +868,16 @@ function WrongCard({ w, api, say, reload }: Any) {
     api("sched.lesson", { question_id: w.question.id }).then(setWl).catch(() => setWl(null));
   }, [sciW, w.question?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   async function retry(extra: Any = {}) {
-    const r: Any = await run<Any>(() => api("wrong.retry", { wrong_id: w.id, answer: ans, photos: photos.length ? photos : undefined, ...extra }));
+    setBusy(true);
+    let r: Any;
+    try { r = await api("wrong.retry", { wrong_id: w.id, answer: ans, photos: photos.length ? photos : undefined, ...extra }); }
+    catch (e) {
+      // 실패하면 아무 말 없이 멈추지 말고 이유를 알려 주고 목록을 새로 받는다(이미 낸 문제면 '부모님이 확인하는 중'으로 옮겨 감)
+      const m = (e as Error).message;
+      say(m === "지금은 다시 풀 수 없어" ? "이 문제는 이미 냈어. 부모님이 확인하는 중이야" : m || "제출이 안 됐어. 잠깐 뒤에 다시 눌러 봐");
+      reload();
+      return;
+    } finally { setBusy(false); }
     if (!r) return;
     if (r.pending) say("제출했어. 부모님이 확인할 거야");
     else if (r.correct) say(r.next === "retry_original" ? "맞았어! 이제 처음 문제에 다시 도전하자" : "맞았어! 스스로 고쳤네 👏");
