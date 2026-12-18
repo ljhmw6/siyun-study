@@ -29,6 +29,8 @@ for L in LESSONS:
         if i in have or DRY: continue
         data = {"lesson": n, "level": x["level"], "concept": x["concept"]}
         if x.get("text"): data["text"] = x["text"]
+        if x.get("form"): data["form"] = x["form"]
+        if x.get("tiles"): data["tiles"] = x["tiles"]
         if x["qtype"] == "mc": ans = {"correct": x["answer"]}
         elif x["qtype"] == "classify": data["categories"] = x["cats"]; ans = {"map": x["map"]}
         else: ans = {"accept": x["accept"]}
@@ -47,6 +49,20 @@ for L in LESSONS:
                                "key": {"answer": {"example": w["example"]}, "explanation": w["rubric"], "rubric": w["rubric"], "auto_gradable": False}})
         made += 1
     print(code, "문제", made)
+    # --update: 이미 있는 확인 문제도 내용·형식을 파일대로 맞춘다(SQL로)
+    if "--update" in sys.argv:
+        for i, x in enumerate(L["questions"], 1):
+            if i not in have: continue
+            data = {"lesson": n, "level": x["level"], "concept": x["concept"]}
+            for f in ("text", "form", "tiles"):
+                if x.get(f): data[f] = x[f]
+            if x["qtype"] == "mc": ans = {"correct": x["answer"]}
+            elif x["qtype"] == "classify": data["categories"] = x["cats"]; ans = {"map": x["map"]}
+            else: ans = {"accept": x["accept"]}
+            j = lambda o: q(json.dumps(o, ensure_ascii=False)) + "::jsonb"
+            where = f"unit_id={q(uid)} and seq={i}"
+            sql.append(f"update questions set qtype={q(x['qtype'])}, prompt={q(x['prompt'])}, choices={j(x.get('choices')) if x.get('choices') else 'null'}, data={j(data)} where {where};")
+            sql.append(f"update question_keys set answer={j(ans)}, explanation={q(x['expl'])} where question_id=(select id from questions where {where});")
     if uid not in plan["unit_ids"]: plan["unit_ids"].append(uid)
 if not DRY:
     sql.append(f"update progress_plans set unit_ids = array(select distinct unnest(unit_ids || {q('{' + ','.join(plan['unit_ids']) + '}')}::uuid[])) where id = {q(plan['id'])};")

@@ -238,7 +238,7 @@ function ChoiceRun({ qs, stage, sid, api, say, wordOf, setQ, onDone, doneLabel, 
         {item ? <>
           {q.text && <div className="mb-3 rounded-2xl bg-slate-50 p-4 text-lg leading-relaxed ring-1 ring-slate-200">📄 {q.text}</div>}
           <p className="mb-4 text-xl font-bold leading-relaxed">{q.ask}</p>
-        </> : <p className={`mb-4 font-bold leading-relaxed ${q.type === "blank" ? "text-xl" : "text-3xl"}`} lang={q.type === "en_ko" ? "en" : undefined}>{q.prompt}{q.type === "en_ko" && <Speak word={q.prompt} />}</p>}
+        </> : <p className={`mb-4 font-bold leading-relaxed ${q.type === "blank" || q.type === "word" ? "text-xl" : q.type === "ox" ? "text-2xl" : "text-3xl"}`} lang={q.type === "en_ko" ? "en" : undefined}>{q.prompt}{q.type === "en_ko" && <Speak word={q.prompt} />}</p>}
         {retrying && <div className="mb-3 rounded-2xl bg-amber-50 p-3 ring-1 ring-amber-200">
           <p className="text-lg font-bold text-amber-800">🤔 다시 생각해 보자! 아래 카드를 보고 한 번 더 골라 봐.</p>
           <MiniCard w={w} />
