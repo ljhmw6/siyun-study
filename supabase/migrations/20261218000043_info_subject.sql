@@ -4,8 +4,9 @@
 insert into subjects(code,name,seq,mode,in_stats) values ('info','정보',6,'online',true) on conflict (code) do update set name = excluded.name;
 
 insert into subject_settings(subject,days,amount,minutes,active,config)
-values ('info','{2,4}','정보 1회차 (화 이산수학·논리 / 목 Python)',40,true,'{"batch":"lesson","retry_in_place":true,"detail":"개념 · 같이 풀어 보기 · 확인 문제 · 생각 쓰기/코드 실습"}')
-on conflict (subject) do update set days = excluded.days, amount = excluded.amount, minutes = excluded.minutes, active = true, config = excluded.config;
+values ('info','{2,4}','정보 1회차 (화 이산수학·논리 / 목 Python)',40,false,'{"batch":"lesson","retry_in_place":true,"detail":"개념 · 같이 풀어 보기 · 확인 문제 · 생각 쓰기/코드 실습"}')
+on conflict (subject) do update set days = excluded.days, amount = excluded.amount, minutes = excluded.minutes, config = excluded.config;
+-- 화면(PR) 머지 뒤 update subject_settings set active=true where subject='info'; 로 켠다
 
 create table if not exists info_lessons (
   id uuid primary key default gen_random_uuid(),

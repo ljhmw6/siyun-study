@@ -9,6 +9,7 @@ import { useDraft } from "@/lib/draft";
 import { GrammarLesson } from "@/components/grammar/lesson";
 import { KVocabSession } from "@/components/kvocab/session";
 import { SocialLesson } from "@/components/social/lesson";
+import { InfoLesson } from "@/components/info/lesson";
 import { BottomNav, Btn, Card, Empty, Field, H, inputCls, Loading, overlayCls, Pill, Progress, sheetCls, Toast, useAsync, type Tab } from "@/components/ui";
 
 type Any = any;
@@ -22,6 +23,7 @@ const CHECKS = ["문제 조건에 표시하고 다시 읽었어", "답의 단위
 const LESSON_CHECKS: Record<string, string[]> = {
   grammar: ["대문자로 시작하고 마침표를 찍었어", "오늘 배운 문법을 넣었어", "쓴 문장을 소리 내어 다시 읽어 봤어"],
   society: ["문제가 묻는 것에 맞게 답했어", "까닭이나 예를 넣어 썼어", "쓴 답을 처음부터 다시 읽어 봤어"],
+  info: ["문제가 묻는 것을 다시 읽었어", "다른 입력값(경계값)으로도 돌려 봤어", "왜 그렇게 했는지 말로 설명할 수 있어"],
   kvocab: ["헷갈린 단어는 카드를 다시 봤어", "예문을 소리 내어 읽어 봤어", "틀린 단어 뜻을 다시 확인했어"],
 };
 // 수학: 문제마다 내기 전에 꼭 하는 확인 2가지(12/13 지향 결정, KMA에서 조건·검산 실수가 많았음)
@@ -383,13 +385,14 @@ function useStudyClock(api: Any, item: Any, onRest: () => void) {
 
 function Work({ item, api, onFinish, onClose, say }: Any) {
   const [a, setA] = useState<Any>(null);
-  useEffect(() => { if (item.assignment_id && item.subject !== "grammar" && item.subject !== "kvocab" && item.subject !== "society") api("assignment.get", { id: item.assignment_id }).then(setA); }, [item, api]);
+  useEffect(() => { if (item.assignment_id && item.subject !== "grammar" && item.subject !== "kvocab" && item.subject !== "society" && item.subject !== "info") api("assignment.get", { id: item.assignment_id }).then(setA); }, [item, api]);
   // 과제가 있으면 제출한 뒤에만 '다 했어요'를 보여 준다
   // 영어 문법은 자기 화면이 진행 상태를 알려 준다(영작까지 내면 '다 했어')
   const grammar = item.subject === "grammar";
   const kvocab = item.subject === "kvocab";
   const society = item.subject === "society";
-  const own = grammar || kvocab || society; // 자기 화면이 진행 상태를 알려 주는 과목
+  const info = item.subject === "info";
+  const own = grammar || kvocab || society || info; // 자기 화면이 진행 상태를 알려 주는 과목
   // 자기 화면 과목도 '스스로 확인·지난번에 정한 행동 실천' 체크를 거친다(문법·사회: 영작·서술형 내기 전, 국어 어휘: 끝내기 전)
   const sc = useSelfCheck(api, LESSON_CHECKS[item.subject] ?? CHECKS, kvocab ? "🔍 끝내기 전에 확인" : "🔍 내기 전에 확인", own ? { id: item.id, plan: item.last_plan ?? null, say } : null);
   const [gDone, setGDone] = useState(false);
@@ -422,10 +425,11 @@ function Work({ item, api, onFinish, onClose, say }: Any) {
       {grammar && <GrammarLesson itemId={item.id} api={api} say={say} onState={onGState} confirm={sc.ask} />}
       {kvocab && <KVocabSession itemId={item.id} api={api} say={say} onState={onGState} />}
       {society && <SocialLesson itemId={item.id} api={api} say={say} onState={onGState} confirm={sc.ask} />}
+      {info && <InfoLesson itemId={item.id} api={api} say={say} onState={onGState} confirm={sc.ask} />}
       {!own && item.assignment_id && !a && <Loading />}
       {!own && a && <Assignment a={a} api={api} say={say} onMathDone={finishMath} reloadA={() => api("assignment.get", { id: item.assignment_id }).then(setA)} />}
       {!own && !item.assignment_id && <Card>공부할 교재와 범위는 위에 적혀 있어. 다 했으면 아래 버튼을 눌러.</Card>}
-      <div className="sticky bottom-20 mt-6 lg:bottom-4 flex items-center gap-2 rounded-3xl bg-white/90 p-2 shadow-lg ring-1 ring-slate-100 backdrop-blur">{mathMode ? <p className="flex-1 px-3 text-base text-slate-500">{submitted ? "제출 완료! 부모님이 채점할 거야" : "모든 문제 사진을 올리고 제출하면 끝!"}</p> : submitted ? <Btn size="lg" className="flex-1" onClick={kvocab ? () => sc.ask(async () => onFinish()) : onFinish}>다 했어 ✓</Btn> : <p className="flex-1 px-3 text-base text-slate-500">{grammar ? "영작까지 내면 '다 했어' 버튼이 나와" : kvocab ? "문장 만들기까지 내면 '다 했어' 버튼이 나와" : society ? "서술형까지 내면 '다 했어' 버튼이 나와" : a ? "제출하면 '다 했어' 버튼이 나와" : ""}</p>}<Btn kind="sub" size="lg" onClick={() => setHelpOpen(true)}>{helped ? "🙋 다시 부르기" : "🙋 도움"}</Btn><Btn kind="sub" size="lg" onClick={later}>잠깐 멈춤</Btn></div>
+      <div className="sticky bottom-20 mt-6 lg:bottom-4 flex items-center gap-2 rounded-3xl bg-white/90 p-2 shadow-lg ring-1 ring-slate-100 backdrop-blur">{mathMode ? <p className="flex-1 px-3 text-base text-slate-500">{submitted ? "제출 완료! 부모님이 채점할 거야" : "모든 문제 사진을 올리고 제출하면 끝!"}</p> : submitted ? <Btn size="lg" className="flex-1" onClick={kvocab ? () => sc.ask(async () => onFinish()) : onFinish}>다 했어 ✓</Btn> : <p className="flex-1 px-3 text-base text-slate-500">{grammar ? "영작까지 내면 '다 했어' 버튼이 나와" : kvocab ? "문장 만들기까지 내면 '다 했어' 버튼이 나와" : society ? "서술형까지 내면 '다 했어' 버튼이 나와" : info ? "실습까지 내면 '다 했어' 버튼이 나와" : a ? "제출하면 '다 했어' 버튼이 나와" : ""}</p>}<Btn kind="sub" size="lg" onClick={() => setHelpOpen(true)}>{helped ? "🙋 다시 부르기" : "🙋 도움"}</Btn><Btn kind="sub" size="lg" onClick={later}>잠깐 멈춤</Btn></div>
       {helpOpen && <div className="fixed inset-0 z-40 flex items-end justify-center bg-slate-900/40 p-3 backdrop-blur-sm sm:items-center" onClick={() => setHelpOpen(false)}>
         <div className="w-full max-w-lg rounded-3xl bg-white p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
           <h2 className="mb-1 text-2xl font-extrabold">🙋 어디서 막혔어?</h2>
@@ -1248,6 +1252,20 @@ function SocialReviewList({ api }: Any) {
   );
 }
 
+function InfoReviewList({ api }: Any) {
+  const [list, setList] = useState<Any[] | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  useEffect(() => { api("info.done_list").then(setList).catch(() => setList([])); }, [api]);
+  if (!list?.length) return null;
+  return (
+    <>
+      <H>💻 정보 다시 보기</H>
+      <div className="flex flex-wrap gap-2">{list.map((l: Any) => <button key={l.id} onClick={() => setOpen(l.id)} className="min-h-12 rounded-2xl bg-white px-4 text-left text-lg font-semibold ring-1 ring-slate-200 hover:bg-sky-50">{l.lesson_number}회 {l.title}</button>)}</div>
+      {open && <div className={overlayCls}><div className={sheetCls + " max-w-3xl"}><div className="mb-2 flex justify-end"><Btn kind="sub" size="sm" onClick={() => setOpen(null)}>닫기 ✕</Btn></div><InfoLesson lessonId={open} api={api} say={() => {}} /></div></div>}
+    </>
+  );
+}
+
 // 끝낸 과학 학습 다시 보기(12/18 지향: 끝난 과목도 학습 자료를 다시 볼 수 있게)
 function SciReviewList({ api }: Any) {
   const [list, setList] = useState<Any[] | null>(null);
@@ -1322,6 +1340,7 @@ function Mine({ api }: Any) {
           </Card>);
       })}</div>
       <SciReviewList api={api} />
+      <InfoReviewList api={api} />
       <GrammarReviewList api={api} />
       {/* 12/21 개편: 사회는 끝나서 다시 보기도 숨김(SocialReviewList 코드는 남김) */}
       <H>예상 vs 실제</H>
