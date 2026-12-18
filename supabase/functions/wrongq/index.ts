@@ -121,7 +121,7 @@ Deno.serve(async (request) => {
     const body = await request.json().catch(() => ({}));
     const op = String(body.op ?? "");
     if (!Object.hasOwn(ops, op)) throw new HttpError(403, "이 화면에서는 할 수 없는 동작이에요");
-    return new Response(JSON.stringify({ data: await ops[op](body) }), { headers });
+    return new Response(JSON.stringify({ data: await ops[op](body.args ?? {}) }), { headers });
   } catch (e) {
     const status = e instanceof HttpError ? e.status : 500;
     if (status === 500) console.error(e);
