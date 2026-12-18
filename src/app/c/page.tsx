@@ -10,7 +10,7 @@ import { GrammarLesson, GrammarLessonFold } from "@/components/grammar/lesson";
 import { KVocabSession } from "@/components/kvocab/session";
 import { SocialLesson } from "@/components/social/lesson";
 import { InfoLesson } from "@/components/info/lesson";
-import { BottomNav, Btn, Card, Empty, Field, H, inputCls, Loading, overlayCls, Pill, Progress, sheetCls, Toast, useAsync, type Tab } from "@/components/ui";
+import { BottomNav, Btn, Card, Empty, Field, H, inputCls, Loading, overlayCls, Pill, Progress, Segmented, sheetCls, Toast, useAsync, type Tab } from "@/components/ui";
 
 type Any = any;
 // 지금 열려 있는 일정(행동 기록: 제출 전 검토·멈춤·도움 요청에 쓰임)
@@ -751,6 +751,11 @@ function Wrong({ api, say, reload }: Any) {
   const [cap, setCap] = useState<{ max: number; used: string[]; on?: boolean }>({ max: 5, used: [] });
   // 오답마다 지금까지 낸 답(처음·다시 낸 답, 12/19 지향: 바로 전에 어떻게 냈는지 보이게)
   const [tries, setTries] = useState<Any[] | null>(null);
+  const [wt, setWt] = useState("retry");
+  const [picked, setPicked] = useState(false);
+  const [counts, setCounts] = useState<{ polish?: number; praise?: number }>({});
+  const setPolishN = useCallback((n: number) => setCounts((c) => ({ ...c, polish: n })), []);
+  const setPraiseN = useCallback((n: number) => setCounts((c) => ({ ...c, praise: n })), []);
   const load = useCallback(() => Promise.all([api("wrong.list"), api("wrongq.pending").catch(() => []), api("wrongq.today").catch(() => null), api("wrongq.tries").catch(() => null)]).then(([ws, pend, today, tr]: Any[]) => {
     if (today) setCap(today);
     setTries(tr);
@@ -776,16 +781,22 @@ function Wrong({ api, say, reload }: Any) {
   const later = reviews.length - reviewToday.length;
   const todo = [...todoAll.filter((w) => !isReview(w)), ...reviewToday];
   const waiting = list.filter((w) => w.status === "retry_submitted" || w.review_pending);
+  // 다시 풀 문제가 없으면 처음 한 번은 채우기·피드백 탭 중 할 게 있는 쪽을 먼저 보여 준다
+  if (!picked && !todo.length && wt === "retry" && (counts.polish || counts.praise)) { setPicked(true); setWt(counts.polish ? "polish" : "praise"); }
   return (
     <>
       <h1 className="text-3xl font-extrabold">🔁 틀린 문제 다시 보기</h1>
       <p className="mb-4 mt-1 text-slate-500">틀려도 괜찮아. 왜 틀렸는지 알고 고치면 실력이 쑥 커져.</p>
-      <Polish api={api} say={say} />
-      <Praise api={api} />
-      {!todo.length && !waiting.length && !later && <Empty icon="🎉">지금 다시 볼 문제가 없어.</Empty>}
-      <OneByOne items={todo} label="다시 풀 문제" render={(w: Any) => <WrongCard key={w.id} w={w} tries={tries ? tries.filter((t: Any) => t.wrong_id === w.id) : null} api={api} say={say} reload={() => { load(); reload(); }} />} />
-      {later > 0 && <Card className="mb-3 bg-slate-50 text-slate-600">📅 복습은 하루 {cap.max}개까지만 하자. 남은 복습 {later}개는 내일부터 이어서 나와.</Card>}
-      {waiting.length > 0 && <><H>부모님이 확인하는 중</H>{waiting.map((w) => <Card key={w.id} className="mb-2"><Rich text={w.question?.prompt ?? "문제"} /> <Pill tone="amber">확인 중</Pill></Card>)}</>}
+      {/* 12/19 지향: 다시 풀 문제 · 맞았지만 더 채우기 · 맞은 문제 피드백을 탭으로 나눠 따로 본다 */}
+      <Segmented items={[["retry", `🔁 다시 풀 문제 ${todo.length}`], ["polish", `✍️ 조금 더 채우기 ${counts.polish ?? ""}`.trim()], ["praise", `💬 피드백 확인 ${counts.praise ?? ""}`.trim()]]} active={wt} onChange={(k) => { setWt(k); setPicked(true); }} />
+      <div className={wt === "polish" ? "" : "hidden"}><Polish api={api} say={say} onCount={setPolishN} /></div>
+      <div className={wt === "praise" ? "" : "hidden"}><Praise api={api} onCount={setPraiseN} /></div>
+      {wt === "retry" && <>
+        {!todo.length && !waiting.length && !later && <Empty icon="🎉">지금 다시 풀 문제가 없어.</Empty>}
+        <OneByOne items={todo} label="다시 풀 문제" render={(w: Any) => <WrongCard key={w.id} w={w} tries={tries ? tries.filter((t: Any) => t.wrong_id === w.id) : null} api={api} say={say} reload={() => { load(); reload(); }} />} />
+        {later > 0 && <Card className="mb-3 bg-slate-50 text-slate-600">📅 복습은 하루 {cap.max}개까지만 하자. 남은 복습 {later}개는 내일부터 이어서 나와.</Card>}
+        {waiting.length > 0 && <><H>부모님이 확인하는 중</H>{waiting.map((w) => <Card key={w.id} className="mb-2"><Rich text={w.question?.prompt ?? "문제"} /> <Pill tone="amber">확인 중</Pill></Card>)}</>}
+      </>}
     </>
   );
 }
@@ -1292,14 +1303,15 @@ function ReviewCard({ r, api, reload, say }: Any) {
 }
 
 // 맞은 답에 온 한마디: 서술형 등에서 맞았을 때 부모님·AI가 남긴 의견
-function Praise({ api }: Any) {
+function Praise({ api, onCount }: Any) {
   const [list, setList] = useState<Any[] | null>(null);
   useEffect(() => { api("praise.list").then(setList).catch(() => setList([])); }, [api]);
+  useEffect(() => { if (list) onCount?.(list.length); }, [list, onCount]);
   const seen = async (id: string) => { setList((l) => (l ?? []).filter((x) => x.id !== id)); await api("praise.seen", { id }).catch(() => {}); };
-  if (!list?.length) return null;
+  if (!list) return <Loading />;
+  if (!list.length) return <Empty icon="💬">새로 온 한마디가 없어.</Empty>;
   return (
     <>
-      <H>💬 맞은 문제에 온 한마디</H>
       <OneByOne items={list} label="한마디" render={(p: Any) => (
         <Card key={p.id} className="mb-3">
           <p className="mb-1 text-slate-500">⭕ 맞았어</p>
@@ -1313,17 +1325,18 @@ function Praise({ api }: Any) {
 }
 
 // 맞았지만 보완: 이유를 더 써서 다시 내기
-function Polish({ api, say }: Any) {
+function Polish({ api, say, onCount }: Any) {
   const [list, setList] = useState<Any[] | null>(null);
   const [txt, setTxt, clearTxt] = useDraft<Record<string, string>>("polish", {});
   // 12/19 지향: 보완하기에도 내가 처음 쓴 답(사진)과 지난번 보완 글이 보이게
   const [mine, setMine] = useState<Any[]>([]);
   const load = useCallback(() => Promise.all([api("polish.list"), api("wrongq.polish_answers").catch(() => [])]).then(([l, m]: Any[]) => { setList(l); setMine(m ?? []); }), [api]);
   useEffect(() => { load(); }, [load]);
-  if (!list?.length) return null;
+  useEffect(() => { if (list) onCount?.(list.length); }, [list, onCount]);
+  if (!list) return <Loading />;
+  if (!list.length) return <Empty icon="✍️">더 채울 답이 없어.</Empty>;
   return (
     <>
-      <H>✍️ 맞았지만 조금 더 채우기</H>
       <OneByOne items={list} label="채울 답" render={(p: Any) => (
         <Card key={p.id} className="mb-3">
           <div className="mb-1 flex items-center justify-between"><Pill tone={p.status === "open" ? "indigo" : "amber"}>{p.status === "open" ? "보완하기" : "부모님이 보는 중"}</Pill><span className="text-slate-500">{SUBJECT_LABEL[p.subject] ?? ""}</span></div>
