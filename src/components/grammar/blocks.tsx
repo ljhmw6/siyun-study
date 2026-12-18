@@ -16,8 +16,9 @@ export const ROLE: Record<string, { label: string; cls: string }> = {
 
 // **굵게** 표시만 지원
 export function Rich({ text }: { text: string }) {
-  const parts = String(text ?? "").split(/(\*\*[^*]+\*\*)/g);
-  return <>{parts.map((p, i) => p.startsWith("**") && p.endsWith("**") ? <b key={i} className="text-indigo-700">{p.slice(2, -2)}</b> : <span key={i}>{p}</span>)}</>;
+  // **굵게**, `코드`(정보 과목)
+  const parts = String(text ?? "").split(/(\*\*[^*]+\*\*|`[^`\n]+`)/g);
+  return <>{parts.map((p, i) => p.startsWith("**") && p.endsWith("**") ? <b key={i} className="text-indigo-700">{p.slice(2, -2)}</b> : p.length > 2 && p.startsWith("`") && p.endsWith("`") ? <code key={i} lang="en" className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[0.95em] text-rose-700">{p.slice(1, -1)}</code> : <span key={i}>{p}</span>)}</>;
 }
 
 function Parts({ parts, big }: { parts: Any[]; big?: boolean }) {

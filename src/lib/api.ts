@@ -24,7 +24,7 @@ export async function call<T = any>(key: string, op: string, args: Record<string
   const alias: Record<string, string> = { "schedule.generate": "sched.generate", "progress.decide": "sched.decide", today: "fast.today", dashboard: "fast.dashboard", "progress.evaluate": "fast.evaluate" };
   op = alias[op] ?? op;
   const pre = op.split(".")[0];
-  const url = pre === "fast" || pre === "kvocab" || pre === "social" || pre === "insight" || pre === "sched" || pre === "coupon" || pre === "wrongq" || pre === "scirec" || pre === "relook" ? BASE.replace(/\/api$/, `/${pre}`) : BASE;
+  const url = pre === "fast" || pre === "kvocab" || pre === "social" || pre === "insight" || pre === "sched" || pre === "coupon" || pre === "wrongq" || pre === "scirec" || pre === "relook" || pre === "info" ? BASE.replace(/\/api$/, `/${pre}`) : BASE;
   const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json", "x-access-key": key }, body: JSON.stringify({ op, args }), keepalive: opts.keepalive });
   const j = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(j.error ?? `오류 ${res.status}`);
@@ -64,7 +64,7 @@ export const STATUS_LABEL: Record<string, string> = {
   grading: "채점 대기", wrong_confirmed: "오답 확인", retry_waiting: "재풀이 대기", retry_submitted: "재풀이 제출",
   remedial_needed: "보충 학습 필요", resolved: "해결 확인", reviewing: "누적 복습", retained: "복습 통과",
 };
-export const SUBJECT_ICON: Record<string, string> = { math: "🔢", arith: "➗", science: "🔬", social: "🌏", society: "🌏", vocab: "📝", english: "🔤", writing: "✍️", grammar: "🔤", kvocab: "📚", wrong_review: "🔁", reflection: "💭", checkin: "✅", prep: "🎒" };
+export const SUBJECT_ICON: Record<string, string> = { math: "🔢", arith: "➗", science: "🔬", social: "🌏", society: "🌏", vocab: "📝", english: "🔤", writing: "✍️", grammar: "🔤", kvocab: "📚", info: "💻", wrong_review: "🔁", reflection: "💭", checkin: "✅", prep: "🎒" };
 // 과목별 색(아이 화면 카드 왼쪽 띠·아이콘 배경)
 export const SUBJECT_TONE: Record<string, { bar: string; bg: string; text: string }> = {
   math: { bar: "bg-indigo-500", bg: "bg-indigo-50", text: "text-indigo-700" },
@@ -77,6 +77,7 @@ export const SUBJECT_TONE: Record<string, { bar: string; bg: string; text: strin
   writing: { bar: "bg-teal-500", bg: "bg-teal-50", text: "text-teal-700" },
   grammar: { bar: "bg-violet-500", bg: "bg-violet-50", text: "text-violet-700" },
   kvocab: { bar: "bg-amber-500", bg: "bg-amber-50", text: "text-amber-700" },
+  info: { bar: "bg-sky-600", bg: "bg-sky-50", text: "text-sky-700" },
 };
 export const ITEM_STATUS: Record<string, string> = { planned: "예정", in_progress: "하는 중", done: "끝", skipped: "건너뜀" };
 export const STAGE_LABEL: Record<string, string> = { diagnostic: "진단", prereq: "선수", concept_check: "개념 확인", basic: "기본", applied: "응용", advanced: "심화", top: "최상위", descriptive: "서술형", unit_eval: "단원 평가", review: "복습", remedial: "보충", similar: "유사" };
