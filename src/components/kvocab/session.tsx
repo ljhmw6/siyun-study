@@ -375,3 +375,25 @@ function Match({ q, sid, api, say, setQ, onDone, nextLabel }: Any) {
     </div>
   );
 }
+
+// 내 기록 > 다시 보기: 끝낸 회차의 만화와 단어 카드를 한꺼번에 펼쳐 본다(읽기만, 기록·코인 안 바뀜)
+export function KVocabReview({ part, api }: { part: number; api: Any }) {
+  const [words, setWords] = useState<Any[] | null>(null);
+  useEffect(() => { api("kvocab.cards", { part_number: part }).then(setWords).catch(() => setWords([])); }, [api, part]);
+  return (
+    <div>
+      <h2 className="mb-3 text-2xl font-extrabold text-amber-800">📚 어휘 {partName(part)}</h2>
+      <div className="mb-4"><Toon part={part} /></div>
+      {words === null ? <Loading /> : !words.length ? <Card className="text-center text-slate-500">단어 카드를 찾지 못했어.</Card> : (
+        <div className="grid gap-3">{words.map((w: Any, k: number) => (
+          <div key={w.id ?? k} className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-100">
+            <p className="text-sm font-bold text-slate-400">단어 {k + 1}{w.extra?.core && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-amber-800">⭐ 핵심 단어</span>}</p>
+            <p className="mt-1 text-3xl font-extrabold tracking-tight">{w.korean_word}{w.extra?.hanja && <span className="ml-2 text-xl font-semibold text-slate-400">{w.extra.hanja}</span>}</p>
+            <MeaningBox w={w} />
+            {w.extra && <RelBox x={w.extra} />}
+            {w.english_word && <div className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl bg-sky-50 p-4 ring-1 ring-sky-200"><span className="text-2xl">🔤</span><SayWord word={w.english_word} /></div>}
+          </div>))}</div>
+      )}
+    </div>
+  );
+}
