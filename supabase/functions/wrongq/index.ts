@@ -55,6 +55,18 @@ const ops: Record<string, () => Promise<unknown>> = {
     }));
   },
 
+  // 12/19 지향: 보완하기(맞았지만 더 채울 답)에도 내가 처음 쓴 답이 보이게. 남은 보완마다 처음 답·사진·지난번 보완 글을 준다.
+  async "wrongq.polish_answers"() {
+    const rows = await sql`select p.id, p.question_id, p.child_text, aa.attempt_id, aa.answer, a.mode, aa.created_at as at
+      from public.polish_items p join public.attempt_answers aa on aa.id = p.attempt_answer_id join public.attempts a on a.id = aa.attempt_id
+      where p.status in ('open', 'submitted')`;
+    const att = [...new Set(rows.map((r) => r.attempt_id as string))];
+    const ph = att.length ? await sql`select attempt_id, question_id, storage_path from public.attempt_photos where attempt_id = any(${att}::uuid[]) order by created_at` : [];
+    const pick = (r: any) => ph.filter((p) => p.attempt_id === r.attempt_id && p.question_id === r.question_id).map((p) => p.storage_path as string);
+    const urls = await signPaths([...new Set(rows.flatMap(pick))]);
+    return rows.map((r) => ({ id: r.id, answer: r.answer, mode: r.mode, at: r.at, child_text: r.child_text, photos: pick(r).map((p) => urls.get(p)).filter(Boolean) }));
+  },
+
   async "wrongq.pending"() {
     const r = await sql`select distinct wrong_item_id from public.attempts where wrong_item_id is not null and status = 'submitted'`;
     return r.map((x) => x.wrong_item_id as string);

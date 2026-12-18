@@ -885,6 +885,21 @@ function childAns(q: Any, a: Any, mode?: string): string {
 const TRY_KIND: Record<string, string> = { first: "처음 낸 답", retry: "다시 낸 답", remedial: "보충 문제에 낸 답", review: "복습 때 낸 답" };
 const whenText = (at: string) => new Date(at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" });
 
+// 수학 오답(12/19 지향): 대표 문제는 그 개념 그림, 마스터 문제는 관련 대표 개념 그림(data.concepts)을 접어서 다시 본다
+function MathConceptFold({ q }: Any) {
+  const cs: { label?: string; src: string }[] = Array.isArray(q?.data?.concepts) && q.data.concepts.length ? q.data.concepts : q?.data?.concept_image ? [{ src: q.data.concept_image }] : [];
+  if (!cs.length) return null;
+  return (
+    <details className="mt-3 rounded-2xl bg-sky-50 ring-1 ring-sky-200">
+      <summary className="flex min-h-14 cursor-pointer items-center px-4 text-lg font-bold text-sky-800">📘 개념 다시 보기{cs.length > 1 ? ` (${cs.length}개)` : ""}</summary>
+      <div className="min-w-0 space-y-3 overflow-hidden rounded-b-2xl bg-white p-4">
+        {cs.map((c, i) => <div key={i}>{c.label && <p className="mb-1 text-lg font-bold text-sky-900">{c.label}</p>}<QImage url={c.src} /></div>)}
+        <p className="text-base text-slate-600">개념을 읽고, 내 풀이에서 어디가 달랐는지 찾아본 다음 다시 풀어 봐.</p>
+      </div>
+    </details>
+  );
+}
+
 // 바로 전에 낸 답을 크게, 그 전 답들은 접어서
 function PastTries({ tries, w }: Any) {
   const qOf = (t: Any) => t.question_id === w.question?.id ? w.question : t.question_id === w.retry_question?.id ? w.retry_question : null;
@@ -960,12 +975,14 @@ function WrongCard({ w, tries, api, say, reload }: Any) {
       {q?.data?.word && q?.data?.meaning && <div className="mt-2 rounded-lg bg-teal-50 p-3 text-lg ring-1 ring-teal-200"><SayWord word={q.data.word} /><p className="mt-1">뜻: {q.data.pos ? `(${q.data.pos}) ` : ""}{q.data.meaning}</p>{q.data.use && <p className="text-slate-600" lang="en">이렇게 써: {q.data.use}</p>}</div>}
       {tries ? <PastTries tries={tries} w={w} /> : w.first_answer != null && <p className="mt-1 text-slate-600">내가 쓴 답: {childAns(w.question, w.first_answer)}</p>}
       {w.feedback.map((f: Any, i: number) => <p key={i} className="mt-2 rounded-lg bg-amber-50 p-2">💬 {f.body}</p>)}
-      <div className="mt-3">
+      {/* 12/19 지향: '왜 틀렸다고 생각해?'는 처음 틀렸을 때 한 번만 고른다(모든 과목 같음). 고른 뒤엔 고른 이유만 보여 준다 */}
+      {w.my_cause ? <p className="mt-3 text-base text-slate-600">🤔 내가 고른 이유: <b>{CHILD_CAUSE[w.my_cause.cause] ?? w.my_cause.cause}</b>{w.my_cause.memo ? ` · ${w.my_cause.memo}` : ""}</p> : <div className="mt-3">
         <p className="mb-1 font-semibold">왜 틀렸다고 생각해?</p>
         <div className="flex flex-wrap gap-2">{CAUSE_PICK.map((k) => [k, CHILD_CAUSE[k]]).map(([k, l]) => <button key={k} onClick={() => setCause(k)} className={`min-h-11 rounded-full px-3 ${cause === k ? "bg-indigo-600 text-white" : "bg-slate-100"}`}>{l}</button>)}</div>
-        {cause && cause !== w.my_cause?.cause && <div className="mt-2 flex gap-2"><input className={inputCls} placeholder="한마디 (안 써도 돼)" value={memo} onChange={(e) => setMemo(e.target.value)} /><Btn kind="sub" onClick={async () => { const r = await api("wrong.cause", { wrong_id: w.id, cause, memo: memo || null }); say(coinText(r?.coins) ?? "기록했어"); reload(); }}>저장</Btn></div>}
-      </div>
+        {cause && <div className="mt-2 flex gap-2"><input className={inputCls} placeholder="한마디 (안 써도 돼)" value={memo} onChange={(e) => setMemo(e.target.value)} /><Btn kind="sub" onClick={async () => { const r = await api("wrong.cause", { wrong_id: w.id, cause, memo: memo || null }); say(coinText(r?.coins) ?? "기록했어"); reload(); }}>저장</Btn></div>}
+      </div>}
       {gl && <div className="mt-3"><GrammarLessonFold l={gl} title="그날 배운 내용 다시 보기" /></div>}
+      <MathConceptFold q={w.question} />
       {wl?.lesson ? <div className="mt-3"><SciLessonFold l={wl.lesson} /></div>
         : wl !== undefined && !wl?.lesson && (w.concepts ?? []).length > 0 && <details className="mt-3"><summary className="cursor-pointer text-lg font-semibold text-indigo-700">📘 개념 카드 다시 보기</summary><div className="mt-2"><ConceptCards cards={w.concepts} /></div></details>}
       <div className="mt-3">{!sol ? <Btn kind="sub" onClick={async () => setSol(await api("wrong.solution", { wrong_id: w.id }))}>📖 어디를 찾아볼까?</Btn> : <>
@@ -1299,7 +1316,9 @@ function Praise({ api }: Any) {
 function Polish({ api, say }: Any) {
   const [list, setList] = useState<Any[] | null>(null);
   const [txt, setTxt, clearTxt] = useDraft<Record<string, string>>("polish", {});
-  const load = useCallback(() => api("polish.list").then(setList), [api]);
+  // 12/19 지향: 보완하기에도 내가 처음 쓴 답(사진)과 지난번 보완 글이 보이게
+  const [mine, setMine] = useState<Any[]>([]);
+  const load = useCallback(() => Promise.all([api("polish.list"), api("wrongq.polish_answers").catch(() => [])]).then(([l, m]: Any[]) => { setList(l); setMine(m ?? []); }), [api]);
   useEffect(() => { load(); }, [load]);
   if (!list?.length) return null;
   return (
@@ -1309,6 +1328,13 @@ function Polish({ api, say }: Any) {
         <Card key={p.id} className="mb-3">
           <div className="mb-1 flex items-center justify-between"><Pill tone={p.status === "open" ? "indigo" : "amber"}>{p.status === "open" ? "보완하기" : "부모님이 보는 중"}</Pill><span className="text-slate-500">{SUBJECT_LABEL[p.subject] ?? ""}</span></div>
           {p.question?.image_url ? <QImage url={p.question.image_url} /> : <p className="text-lg font-semibold"><Rich text={p.question?.prompt ?? "문제"} /></p>}
+          {(() => { const m = mine.find((x: Any) => x.id === p.id); if (!m) return null; const txt = childAns(p.question, m.answer, m.mode); return (
+            <div className="mt-3 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-200">
+              <p className="mb-1 font-bold text-slate-700">📝 내가 쓴 답</p>
+              {txt && <p className="whitespace-pre-wrap break-words text-lg">{txt}</p>}
+              {(m.photos ?? []).length > 0 && <div className="mt-2 flex flex-wrap gap-2">{m.photos.map((u: string, i: number) => <a key={i} href={u} target="_blank" rel="noreferrer"><img src={u} alt="내 풀이" className="max-h-72 w-auto max-w-full rounded-xl bg-white object-contain ring-1 ring-slate-200" /></a>)}</div>}
+              {m.child_text && <p className="mt-2 whitespace-pre-wrap break-words border-t border-slate-200 pt-2 text-lg"><span className="text-sm text-slate-500">지난번에 보완한 글</span><br />{m.child_text}</p>}
+            </div>); })()}
           <p className="mt-2 rounded-xl bg-emerald-50 p-2">⭕ 답은 맞았어. 이것만 더 채우자:</p>
           <ul className="ml-5 mt-1 list-disc text-lg">{(p.reasons ?? []).map((r: string) => <li key={r}>{POLISH_REASONS.find((x) => x[0] === r)?.[2] ?? r}</li>)}</ul>
           {(p.feedback ?? []).map((f: string, i: number) => <p key={i} className="mt-2 rounded-lg bg-amber-50 p-2">💬 {f}</p>)}
