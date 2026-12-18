@@ -31,7 +31,7 @@ async function signPaths(paths: string[]) {
   return new Map((r.data ?? []).filter((x) => x.signedUrl && x.path).map((x) => [x.path as string, x.signedUrl as string]));
 }
 
-const ops: Record<string, () => Promise<unknown>> = {
+const ops: Record<string, (b?: any) => Promise<unknown>> = {
   // 12/19 지향: 오답을 다시 풀 때 바로 전에 어떻게 냈는지 보이게. 남은 오답마다 처음 답과 다시 낸 답(재도전·보충·복습)을 시간 순으로 준다.
   // 정답·해설은 주지 않는다(아이 화면). 사진은 그 문제에 붙은 것만.
   async "wrongq.tries"() {
@@ -67,6 +67,35 @@ const ops: Record<string, () => Promise<unknown>> = {
     return rows.map((r) => ({ id: r.id, answer: r.answer, mode: r.mode, at: r.at, child_text: r.child_text, photos: pick(r).map((p) => urls.get(p)).filter(Boolean) }));
   },
 
+  // 12/19 지향: 부모 오답 탭에서 보낸 한마디는 오답에 붙어서, 해결로 표시하면 아이 화면 어디에도 안 보였다.
+  // 12/19부터 해결된(또는 복습 단계) 오답에 온, 아직 안 본 한마디를 '피드백 확인' 탭에 준다. 남은 오답 것은 오답 카드에 이미 보인다.
+  async "wrongq.feedback"() {
+    const rows = await sql`
+      select f.id, f.body, f.created_at, w.id as wrong_id, w.status, q.id as qid, q.subject, q.qtype, q.prompt, q.choices, q.data
+        from public.feedbacks f join public.wrong_items w on w.id = f.wrong_item_id join public.questions q on q.id = w.question_id
+       where f.visible_to_child and f.seen_at is null and w.status in ('resolved', 'reviewing', 'retained')
+         and f.created_at >= greatest(now() - interval '14 days', '2026-12-19 00:00+09'::timestamptz) -- 그 전에 쌓인 옛 한마디는 한꺼번에 몰려오지 않게 뺌
+       order by f.created_at desc limit 30`;
+    const tb = rows.map((r) => r.data?.image).filter((x) => x && !String(x).startsWith("/"));
+    const signed = new Map<string, string>();
+    if (tb.length) {
+      const r = await storage.from("textbook").createSignedUrls([...new Set(tb as string[])], 7200);
+      for (const x of r.data ?? []) if (x.path && x.signedUrl) signed.set(x.path, x.signedUrl);
+    }
+    return rows.map((r) => {
+      const img = r.data?.image ? (String(r.data.image).startsWith("/") ? r.data.image : signed.get(r.data.image) ?? null) : null;
+      return { id: r.id, body: r.body, created_at: r.created_at, wrong_id: r.wrong_id,
+        question: { id: r.qid, subject: r.subject, qtype: r.qtype, prompt: r.prompt, choices: r.choices, image_url: img } };
+    });
+  },
+  // 아이가 '확인했어'를 누르면 목록에서 빠짐(오답에 붙은 한마디만)
+  async "wrongq.feedback_seen"(b?: any) {
+    const id = String(b?.id ?? "");
+    if (!/^[0-9a-f-]{36}$/.test(id)) throw new HttpError(400, "id가 필요해요");
+    await sql`update public.feedbacks set seen_at = now() where id = ${id}::uuid and wrong_item_id is not null and seen_at is null`;
+    return { ok: true };
+  },
+
   async "wrongq.pending"() {
     const r = await sql`select distinct wrong_item_id from public.attempts where wrong_item_id is not null and status = 'submitted'`;
     return r.map((x) => x.wrong_item_id as string);
@@ -92,7 +121,7 @@ Deno.serve(async (request) => {
     const body = await request.json().catch(() => ({}));
     const op = String(body.op ?? "");
     if (!Object.hasOwn(ops, op)) throw new HttpError(403, "이 화면에서는 할 수 없는 동작이에요");
-    return new Response(JSON.stringify({ data: await ops[op]() }), { headers });
+    return new Response(JSON.stringify({ data: await ops[op](body) }), { headers });
   } catch (e) {
     const status = e instanceof HttpError ? e.status : 500;
     if (status === 500) console.error(e);
