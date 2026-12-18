@@ -6,28 +6,29 @@ import { QTYPE_LABEL, STAGE_LABEL, SUBJECT_LABEL } from "@/lib/api";
 
 type Any = any;
 type P = { api: (op: string, a?: Any) => Promise<Any>; say: (m: string) => void };
-// 12/21 개편: 끝난 과목(사회·예전 어휘·영작)은 목록에서 뺌(기록은 DB에 남음)
-const SUBJ = ["math", "arith", "science", "english"];
-const RETIRED = ["social", "society", "vocab", "writing"];
+// 12/21 개편: 지금 과목만(수학·기초연산·과학·영어 문법·어휘·정보). 끝난 과목(사회·예전 어휘·영작)은 목록에서 뺌(기록은 DB에 남음)
+const SUBJ = ["math", "arith", "science", "grammar", "kvocab", "info"];
+const RETIRED = ["social", "society", "vocab", "writing", "english"];
+const current = (r: Any) => !RETIRED.includes(r.subject);
 const STAGES = ["diagnostic", "prereq", "concept_check", "basic", "applied", "advanced", "top", "descriptive", "unit_eval", "review", "remedial", "similar"];
 const QTYPES = ["mc", "short", "choice", "sentence", "essay", "data", "steps", "classify", "paper"];
 
 const SUBJ_OPTS: [string, string][] = SUBJ.map((s) => [s, SUBJECT_LABEL[s] ?? s]);
-const SUBJ_ICON: Record<string, string> = { math: "🔢", arith: "➗", science: "🔬", social: "🌏", vocab: "📝", writing: "✍️", english: "🔤" };
+const SUBJ_ICON: Record<string, string> = { math: "🔢", arith: "➗", science: "🔬", social: "🌏", vocab: "📝", writing: "✍️", english: "🔤", grammar: "🔤", kvocab: "📚", info: "💻" };
 const KIND_LABEL: Record<string, string> = { goal: "학습 목표", explain: "설명", summary: "요약", example: "예시", remedial: "보충 설명", material_ref: "교재 안내", concept: "개념 카드" };
 const REVIEW_LABEL: Record<string, string> = { draft: "검토 대기", approved: "승인됨", rejected: "반려" };
 const ORIGIN_OPTS: [string, string][] = [["parent", "부모"], ["claude", "Claude"], ["ai", "AI"], ["source_ref", "교재 원문"], ["textbook", "교재"], ["curriculum", "교육과정"], ["kjso", "KJSO"]];
 const UNIT_REF = { table: "units", order: "seq", label: (u: Any) => `${SUBJECT_LABEL[u.subject] ?? u.subject} · ${u.code ? u.code + " " : ""}${u.title}` };
 const MAT_REF = { table: "materials", order: "title", label: (m: Any) => `${SUBJECT_LABEL[m.subject] ?? m.subject} · ${m.title}` };
 
-const SUBJ_ORDER = ["math", "science", "arith", "english"];
+const SUBJ_ORDER = ["math", "science", "grammar", "kvocab", "info", "arith"];
 const unitSort = (a: Any, b: Any) => (SUBJ_ORDER.indexOf(a.subject) - SUBJ_ORDER.indexOf(b.subject)) || ((a.grade ?? 99) - (b.grade ?? 99)) || ((a.semester ?? 0) - (b.semester ?? 0)) || ((a.seq ?? 0) - (b.seq ?? 0));
 // 단원: 과목별로 거르고 학년·학기로 묶는다
 function Units({ api }: { api: P["api"] }) {
   return <Crud api={api} table="units" title="단원" order="seq" titleKey="title" filterKey="subject"
-    desc="진도 계획과 문제는 이 단원에 묶여요. 순서대로 진도가 나가요."
-    initialFilter="math" sort={unitSort} rowFilter={(r) => !RETIRED.includes(r.subject)}
-    group={(r) => `${SUBJECT_LABEL[r.subject] ?? r.subject} · ${r.grade ? `${r.grade}학년${r.semester ? ` ${r.semester}학기` : ""}` : "학년 없음"}`}
+    desc="진도 계획과 문제는 이 단원에 묶여요. 지금 하는 과목(수학·과학·영어 문법·어휘·정보)만 보여요."
+    initialFilter="math" sort={unitSort} rowFilter={current}
+    group={(r) => `${SUBJECT_LABEL[r.subject] ?? r.subject}${r.grade ? ` · ${r.grade}학년${r.semester ? ` ${r.semester}학기` : ""}${r.subject === "math" && r.grade === 3 ? " (끝남)" : ""}` : ""}`}
     icon={(r) => <span className="flex h-11 min-w-14 items-center justify-center rounded-xl bg-slate-100 px-2 text-xs font-bold text-slate-600">{r.code ?? "–"}</span>}
     sub={(r) => [r.area, r.page_from ? `p.${r.page_from}~${r.page_to ?? ""}` : null, r.is_enrichment ? "심화(필수 아님)" : null].filter(Boolean).join(" · ")}
     meta={(r) => r.status === "confirmed" ? <Pill tone="green">확인됨</Pill> : <Pill tone="amber">목차 확인 필요</Pill>}
@@ -51,7 +52,9 @@ export function Content({ api, say }: P) {
         meta={(r) => <Pill tone={r.review_status === "approved" ? "green" : r.review_status === "rejected" ? "rose" : "amber"}>{REVIEW_LABEL[r.review_status] ?? r.review_status}</Pill>}
         cols={[{ k: "title", label: "제목" }, { k: "subject", label: "과목", type: "select", options: SUBJ_OPTS, half: true }, { k: "kind", label: "종류", type: "select", options: Object.entries(KIND_LABEL), half: true }, { k: "unit_id", label: "단원", type: "ref", ref: UNIT_REF }, { k: "body", label: "내용", type: "textarea", show: false }, { k: "source_ref", label: "원본 참조 (교재·쪽)", show: false }, { k: "origin", label: "만든 곳", type: "select", options: ORIGIN_OPTS, half: true, show: false }, { k: "review_status", label: "검토", type: "select", options: Object.entries(REVIEW_LABEL), half: true }, { k: "seq", label: "순서", type: "number", show: false }]}
         defaults={{ subject: "science", kind: "explain", origin: "parent", review_status: "approved", seq: 0 }} />}
-      {sub === "m" && <Crud api={api} table="materials" title="교재·학습지" titleKey="title" filterKey="subject" toggleKey="active" order="title"
+      {sub === "m" && <Crud api={api} table="materials" title="교재·학습지" titleKey="title" filterKey="subject" toggleKey="active" order="title" rowFilter={current}
+        sort={(a: Any, b: Any) => (SUBJ_ORDER.indexOf(a.subject) - SUBJ_ORDER.indexOf(b.subject)) || ((a.grade ?? 99) - (b.grade ?? 99)) || ((a.semester ?? 0) - (b.semester ?? 0)) || String(a.title).localeCompare(String(b.title))}
+        group={(r) => `${SUBJECT_LABEL[r.subject] ?? r.subject}${r.subject === "math" && r.grade ? ` · ${r.grade}학년${r.grade === 3 ? " (끝남)" : ""}` : ""}`}
         icon={(r) => <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 text-xl">{SUBJ_ICON[r.subject] ?? "📘"}</span>}
         sub={(r) => [r.series, r.grade ? `${r.grade}학년${r.semester ? ` ${r.semester}학기` : ""}` : null, r.level].filter(Boolean).join(" · ")}
         meta={() => null}

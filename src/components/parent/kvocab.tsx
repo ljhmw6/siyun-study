@@ -37,7 +37,7 @@ export function KVocabAdmin({ api, say }: P) {
           <div className="mt-1 flex flex-wrap gap-1.5">{Object.entries(WS).map(([k, [label, tone]]) => <Pill key={k} tone={tone}>{label} {c[k] ?? 0}</Pill>)}</div>
           <p className="mt-1 text-xs text-slate-400">지금 복습할 단어 {o.due}개 → 다음 회차 워밍업에 나와요</p></Card>
       </div>
-      <div className="mt-4"><Segmented items={[["sessions", "회차 기록"], ["types", "사고 유형별"], ["weak", "자주 틀리는 단어"], ["parts", "파트별 단어"]]} active={view} onChange={setView} /></div>
+      <div className="mt-4"><Segmented items={[["sessions", "회차 기록"], ["types", "사고 유형별"], ["weak", "자주 틀리는 단어"], ["parts", "회차별 단어"]]} active={view} onChange={setView} /></div>
 
       {view === "sessions" && <div className="mt-3 grid gap-2">{[...o.sessions].reverse().map((s: Any) => (
         <button key={s.id} onClick={() => setPart(s.part_number)} className="flex min-h-14 flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl bg-white px-4 py-2 text-left ring-1 ring-slate-200 hover:bg-amber-50">
@@ -62,16 +62,22 @@ export function KVocabAdmin({ api, say }: P) {
         </Card>
       ))}{!o.weak.length && <Card className="text-slate-500">아직 틀린 단어가 없어요.</Card>}</div>}
 
-      {view === "parts" && <div className="mt-3 grid grid-cols-5 gap-2 sm:grid-cols-10">{Array.from({ length: 100 }, (_, i) => i + 1).map((n) => {
-        const s = o.sessions.find((x: Any) => x.part_number === n && x.status === "done");
-        const has = n <= o.max_part;
-        return <button key={n} disabled={!has} onClick={() => setPart(n)} className={`h-12 rounded-xl text-base font-bold ${s ? "bg-emerald-500 text-white" : n === o.current_part ? "bg-amber-400 text-white" : has ? "bg-white ring-1 ring-slate-200" : "bg-slate-100 text-slate-300"}`}>{n}</button>;
+      {view === "parts" && <div className="mt-3 space-y-4">{([[1, "1단계 (비문학 한자어·개념어)"], [2, "2단계"], [3, "사자성어"]] as [number, string][]).map(([lv, label]) => {
+        const ps = ((o.parts ?? DEFAULT_PARTS) as number[]).filter((n) => Math.floor(n / 100) === lv);
+        if (!ps.length) return null;
+        return <div key={lv}><p className="mb-2 text-sm font-bold text-slate-600">{label} · {ps.length}회</p><div className="grid grid-cols-5 gap-2 sm:grid-cols-10">{ps.map((n) => {
+          const s = o.sessions.find((x: Any) => x.part_number === n && x.status === "done");
+          return <button key={n} onClick={() => setPart(n)} className={`h-12 rounded-xl text-base font-bold ${s ? "bg-emerald-500 text-white" : n === o.current_part ? "bg-amber-400 text-white" : "bg-white ring-1 ring-slate-200"}`}>{n % 100}</button>;
+        })}</div></div>;
       })}</div>}
 
       {part !== null && <PartDetail part={part} api={api} say={say} onClose={() => { setPart(null); load(); }} />}
     </>
   );
 }
+
+// 서버가 parts를 아직 안 줄 때(kvocab 함수 재배포 전) 쓰는 기본 회차: 1단계 20·2단계 12·사자성어 24
+const DEFAULT_PARTS = [...Array.from({ length: 20 }, (_, i) => 101 + i), ...Array.from({ length: 12 }, (_, i) => 201 + i), ...Array.from({ length: 24 }, (_, i) => 301 + i)];
 
 function TypeView({ t }: Any) {
   const rows = Object.entries(t ?? {}) as [string, Any][];

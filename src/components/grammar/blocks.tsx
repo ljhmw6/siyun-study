@@ -51,7 +51,7 @@ export function Block({ b }: { b: Any }): ReactNode {
         <div>
           {b.title && <p className="mb-1 text-lg font-bold">{b.title}</p>}
           <div className="overflow-x-auto rounded-2xl ring-1 ring-slate-200">
-            <table className="w-full min-w-max text-center text-lg">
+            <table className="w-full text-center text-lg [word-break:keep-all]">
               {b.head && <thead><tr className="bg-indigo-600 text-white">{b.head.map((h: string, i: number) => <th key={i} className="px-3 py-2 font-semibold">{h}</th>)}</tr></thead>}
               <tbody>{(b.rows ?? []).map((r: string[], ri: number) => <tr key={ri} className={ri % 2 ? "bg-slate-50" : "bg-white"}>{r.map((c, ci) => <td key={ci} className={`border-t border-slate-100 px-3 py-2 ${ci === 0 ? "font-semibold" : ""}`} lang={/^[\x00-\x7F]+$/.test(c) ? "en" : undefined}><Rich text={c} /></td>)}</tr>)}</tbody>
             </table>
@@ -99,7 +99,7 @@ function Fold({ title, blocks }: { title: string; blocks: Any[] }) {
   return (
     <div className="rounded-2xl bg-slate-50 ring-1 ring-slate-200">
       <button type="button" onClick={() => setOpen(!open)} className="flex min-h-14 w-full items-center justify-between px-4 text-left text-lg font-bold text-slate-700">{title}<span>{open ? "▲ 접기" : "▼ 펼쳐 보기"}</span></button>
-      {open && <div className="grid gap-3 px-4 pb-4">{blocks.map((b, i) => <Block key={i} b={b} />)}</div>}
+      {open && <div className="grid grid-cols-1 gap-3 px-4 pb-4">{blocks.map((b, i) => <Block key={i} b={b} />)}</div>}
     </div>
   );
 }
@@ -108,7 +108,7 @@ export function Section({ s }: { s: Any }) {
   return (
     <div>
       <h3 className="mb-3 text-2xl font-extrabold text-slate-900">{s.title}</h3>
-      <div className="grid gap-3">{(s.blocks ?? []).map((b: Any, i: number) => <Block key={i} b={b} />)}</div>
+      <div className="grid grid-cols-1 gap-3">{(s.blocks ?? []).map((b: Any, i: number) => <Block key={i} b={b} />)}</div>
     </div>
   );
 }

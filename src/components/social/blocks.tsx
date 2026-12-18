@@ -58,7 +58,7 @@ export function SocialSection({ s }: { s: Any }) {
   return (
     <div>
       <h3 className="mb-3 text-2xl font-extrabold text-slate-900">{s.title}</h3>
-      <div className="grid gap-3">{(s.blocks ?? []).map((b: Any, i: number) => <SocialBlock key={i} b={b} />)}</div>
+      <div className="grid grid-cols-1 gap-3">{(s.blocks ?? []).map((b: Any, i: number) => <SocialBlock key={i} b={b} />)}</div>
     </div>
   );
 }
