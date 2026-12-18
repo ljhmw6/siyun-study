@@ -1268,28 +1268,29 @@ function SocialReviewList({ api }: Any) {
 }
 
 // 내 기록 > 다시 보기(12/19 지향: 정보·어휘도, 과목별 탭 하나로 정리). 지금 하는 과목만, 최근 것부터.
-// 과학 = 학습 자료 읽기, 영어 문법·정보 = 복습 회차(첫 기록과 따로, 오답·코인 없음), 어휘 = 만화·단어 카드 읽기
-const REVIEW_TABS: [string, string][] = [["science", "🔬 과학"], ["grammar", "🔤 영어 문법"], ["kvocab", "📚 어휘"], ["info", "💻 정보"]];
+// 수학 = 한 문제라도 낸 단원의 대표 개념 그림, 과학 = 학습 자료 읽기, 영어 문법·정보 = 복습 회차(첫 기록과 따로, 오답·코인 없음), 어휘 = 만화·단어 카드 읽기
+const REVIEW_TABS: [string, string][] = [["math", "🔢 수학"], ["science", "🔬 과학"], ["grammar", "🔤 영어 문법"], ["kvocab", "📚 어휘"], ["info", "💻 정보"]];
 function ReviewHub({ api }: Any) {
   const [lists, setLists] = useState<Record<string, Any[]> | null>(null);
   const [tab, setTab] = useState<string | null>(null);
   const [more, setMore] = useState(false);
-  const [open, setOpen] = useState<{ kind: string; id?: string; part?: number; sci?: Any } | null>(null);
+  const [open, setOpen] = useState<{ kind: string; id?: string; part?: number; sci?: Any; math?: Any } | null>(null);
   useEffect(() => {
     const get = (op: string) => api(op).then((r: Any) => (Array.isArray(r) ? r : [])).catch(() => []);
-    Promise.all([get("relook.science"), get("grammar.done_list"), get("kvocab.done_list"), get("info.done_list")]).then(([science, grammar, kv, info]) => {
+    Promise.all([get("relook.math"), get("relook.science"), get("grammar.done_list"), get("kvocab.done_list"), get("info.done_list")]).then(([math, science, grammar, kv, info]) => {
       // 어휘: 12/21 새 어휘(파트 101~)만. 예전 수능 어휘집(1~100)은 숨김
-      const l: Record<string, Any[]> = { science: science.slice().reverse(), grammar: grammar.slice().reverse(), kvocab: kv.filter((x: Any) => x.part_number > 100).reverse(), info: info.slice().reverse() };
+      const l: Record<string, Any[]> = { math: math.slice().reverse(), science: science.slice().reverse(), grammar: grammar.slice().reverse(), kvocab: kv.filter((x: Any) => x.part_number > 100).reverse(), info: info.slice().reverse() };
       setLists(l);
       setTab(REVIEW_TABS.find(([k]) => l[k].length)?.[0] ?? "science");
     });
   }, [api]);
   if (!lists || !tab) return null;
+  const showMath = async (id: string) => { const r = await api("relook.math_unit", { id }).catch(() => null); if (r) setOpen({ kind: "math", math: r }); };
   const showSci = async (id: string) => { const r = await api("relook.science_lesson", { id }).catch(() => null); if (r) setOpen({ kind: "science", sci: r }); };
-  const label = (k: string, x: Any) => k === "science" ? <>{x.title}{x.day ? <span className="ml-1 text-sm font-normal text-slate-500">{x.day}일째</span> : null}</>
+  const label = (k: string, x: Any) => k === "math" ? <>{x.title}<span className="ml-1 text-sm font-normal text-slate-500">개념 {x.n}개</span></> : k === "science" ? <>{x.title}{x.day ? <span className="ml-1 text-sm font-normal text-slate-500">{x.day}일째</span> : null}</>
     : k === "grammar" ? <>#{x.lesson_number} {x.title}</> : k === "kvocab" ? <>{partName(x.part_number)}</> : <>{x.lesson_number}회 {x.title}</>;
-  const tap = (k: string, x: Any) => k === "science" ? showSci(x.id) : k === "kvocab" ? setOpen({ kind: k, part: x.part_number }) : setOpen({ kind: k, id: x.id });
-  const hover: Record<string, string> = { science: "hover:bg-emerald-50", grammar: "hover:bg-indigo-50", kvocab: "hover:bg-amber-50", info: "hover:bg-sky-50" };
+  const tap = (k: string, x: Any) => k === "math" ? showMath(x.id) : k === "science" ? showSci(x.id) : k === "kvocab" ? setOpen({ kind: k, part: x.part_number }) : setOpen({ kind: k, id: x.id });
+  const hover: Record<string, string> = { math: "hover:bg-indigo-50", science: "hover:bg-emerald-50", grammar: "hover:bg-indigo-50", kvocab: "hover:bg-amber-50", info: "hover:bg-sky-50" };
   const SHOW = 8;
   const cur = lists[tab] ?? [];
   const shown = more ? cur : cur.slice(0, SHOW);
@@ -1299,12 +1300,14 @@ function ReviewHub({ api }: Any) {
       <Card className="p-4">
         <Segmented items={REVIEW_TABS.map(([k, l]) => [k, lists[k].length ? `${l} ${lists[k].length}` : l])} active={tab} onChange={(k) => { setTab(k); setMore(false); }} />
         {!cur.length ? <p className="py-3 text-center text-slate-500">아직 끝낸 회차가 없어. 끝내면 여기서 다시 볼 수 있어.</p> : <>
-          <p className="mb-2 text-sm text-slate-500">{tab === "science" ? "읽었던 학습 자료를 다시 볼 수 있어." : tab === "kvocab" ? "만화랑 단어 카드를 다시 볼 수 있어." : "다시 풀어 봐도 처음 기록은 그대로야."} 최근 것부터 있어.</p>
+          <p className="mb-2 text-sm text-slate-500">{tab === "math" ? "단원의 대표 개념을 다시 볼 수 있어." : tab === "science" ? "읽었던 학습 자료를 다시 볼 수 있어." : tab === "kvocab" ? "만화랑 단어 카드를 다시 볼 수 있어." : "다시 풀어 봐도 처음 기록은 그대로야."} 최근 것부터 있어.</p>
           <div className="flex flex-wrap gap-2">{shown.map((x: Any) => <button key={x.id} onClick={() => tap(tab, x)} className={`min-h-12 rounded-2xl bg-white px-4 text-left text-lg font-semibold ring-1 ring-slate-200 ${hover[tab]}`}>{label(tab, x)}</button>)}</div>
           {cur.length > SHOW && <button type="button" onClick={() => setMore(!more)} className="mt-3 min-h-11 w-full rounded-2xl bg-slate-50 font-semibold text-slate-600 active:scale-[0.99]">{more ? "접기 ▲" : `더 보기 (${cur.length - SHOW}개) ▼`}</button>}
         </>}
       </Card>
       {open && <div className={overlayCls}><div className={sheetCls + " max-w-3xl"}><div className="mb-2 flex justify-end"><Btn kind="sub" size="sm" onClick={() => setOpen(null)}>닫기 ✕</Btn></div>
+        {open.kind === "math" && <><h2 className="mb-3 text-2xl font-extrabold text-indigo-800">🔢 {open.math.title} 대표 개념</h2>
+          <div className="grid gap-4">{(open.math.concepts ?? []).map((c: Any) => <figure key={c.src} className="rounded-2xl bg-white p-3 ring-1 ring-slate-200"><figcaption className="mb-2 text-lg font-bold text-indigo-700">{c.label}</figcaption><img src={c.src} alt={c.label} className="w-full rounded-xl" /></figure>)}</div></>}
         {open.kind === "science" && <><h2 className="mb-3 text-2xl font-extrabold text-emerald-800">📖 {open.sci.title}</h2><SciLessonBody l={open.sci} /></>}
         {open.kind === "grammar" && <GrammarLesson lessonId={open.id} api={api} say={() => {}} />}
         {open.kind === "info" && <InfoLesson lessonId={open.id} api={api} say={() => {}} />}
@@ -1320,7 +1323,13 @@ const ENDED_SUBJECTS = ["social", "society", "vocab", "writing", "english"];
 function Mine({ api }: Any) {
   const [m, setM] = useState<Any>(null);
   const [more, setMore] = useState(false);
-  useEffect(() => { api("mystats").then((r: Any) => setM({ ...r, recent: (r.recent ?? []).filter((p: Any) => !ENDED_SUBJECTS.includes(p.subject)) })); }, [api]);
+  // 정한 행동 실천(그 주에 확인한 것만)·최근 돌아보기(끝난 과목 빼고)는 relook.mine 값으로 바꾼다. 못 받으면 mystats 값에서 끝난 과목만 뺀다
+  useEffect(() => {
+    Promise.all([api("mystats"), api("relook.mine").catch(() => null)]).then(([r, x]: Any[]) => {
+      if (!x) return setM({ ...r, recent: (r.recent ?? []).filter((p: Any) => !ENDED_SUBJECTS.includes(p.subject)) });
+      setM({ ...r, this_week: { ...r.this_week, followed: x.followed.this_week }, last_week: { ...r.last_week, followed: x.followed.last_week }, recent: x.recent.filter((p: Any) => !ENDED_SUBJECTS.includes(p.subject)) });
+    });
+  }, [api]);
   if (!m) return <Loading />;
   const tw = m.this_week, lw = m.last_week;
   const tiles: { icon: string; label: string; a: number; b: number; sub?: string }[] = [
@@ -1335,8 +1344,6 @@ function Mine({ api }: Any) {
   const over = gaps.filter((g: number) => g > 0).length, under = gaps.filter((g: number) => g < 0).length, same = gaps.filter((g: number) => g === 0).length;
   const verdict = avg == null ? null : avg <= 1 ? "거의 딱 맞혀! 나를 잘 알고 있어 👏" : over > under ? "예상을 조금 크게 하는 편이야" : under > over ? "생각보다 실제로 더 잘하는 편이야" : "맞힐 때도 있고 다를 때도 있어";
   const maxG = Math.max(1, ...gaps.map((g: number) => Math.abs(g)));
-  const acts = new Map<string, number>();
-  for (const p of m.recent) if (p.next_action) acts.set(p.next_action, (acts.get(p.next_action) ?? 0) + 1);
   const SHOW = 3;
   const list = more ? m.recent : m.recent.slice(0, SHOW);
   const ymd = (iso: string) => new Date(new Date(iso).getTime() + 9 * 3600000).toISOString().slice(0, 10);
@@ -1385,7 +1392,6 @@ function Mine({ api }: Any) {
               <p className="mt-2 text-xs text-slate-500">가운데 줄이 딱 맞힌 거야. 위(노랑)는 예상이 더 컸고, 아래(파랑)는 실제가 더 잘한 거야. 막대가 짧을수록 나를 잘 아는 거야.</p>
             </div>
           </div>
-          {acts.size > 0 && <div className="mt-4 border-t border-slate-100 pt-3"><p className="mb-2 text-sm font-semibold text-slate-600">요즘 내가 정한 행동</p><div className="flex flex-wrap gap-2">{[...acts.entries()].sort((a, b) => b[1] - a[1]).map(([a, n]) => <span key={a} className="rounded-full bg-indigo-50 px-3 py-1 text-sm text-indigo-700">{a}{n > 1 ? ` ×${n}` : ""}</span>)}</div></div>}
           <div className="mt-4 border-t border-slate-100 pt-3">
             <p className="mb-2 text-sm font-semibold text-slate-600">최근 돌아보기</p>
             <div className="divide-y divide-slate-100">{list.map((p: Any, i: number) => {
