@@ -59,7 +59,7 @@ export function GrammarLesson({ itemId, lessonId, api, say, onState, confirm }: 
       {step === "concept" && <Paged secs={conceptSecs} sub={sub} setSub={setSub} empty="개념 설명을 준비하고 있어." onPrev={() => go("cartoon")} onNext={() => go("examples")} nextLabel="예문 보러 가기" />}
       {step === "examples" && <Paged secs={exampleSecs} sub={sub} setSub={setSub} empty="예문을 준비하고 있어." onPrev={() => go("concept")} onNext={() => go("quiz", progress.quiz_index ?? 0)} nextLabel="확인 문제 풀기" />}
       {step === "quiz" && <Quiz g={g} setG={setG} api={api} say={say} onWriting={() => go("writing")} onBack={() => go("examples")} review={review} />}
-      {step === "writing" && !review && <Writing g={g} api={api} say={say} reload={load} confirm={confirm} />}
+      {step === "writing" && !review && <><GrammarLessonFold l={lesson} /><Writing g={g} api={api} say={say} reload={load} confirm={confirm} /></>}
     </div>
   );
 }
@@ -86,6 +86,22 @@ function Cartoon({ lesson, onNext }: Any) {
       {lesson.cartoon_note && <Card className="mb-3 bg-amber-50 ring-amber-200"><p className="mb-1 font-bold text-amber-800">💬 만화 속 핵심</p><p className="whitespace-pre-wrap text-lg leading-relaxed"><Rich text={lesson.cartoon_note} /></p></Card>}
       <Btn size="lg" className="w-full" disabled={pics.length > 1 && i < pics.length - 1} onClick={onNext}>{pics.length > 1 && i < pics.length - 1 ? "만화를 끝까지 봐 줘" : "개념 배우러 가기 →"}</Btn>
     </div>
+  );
+}
+
+// 접어 두는 '오늘의 학습 다시 보기'(12/19 지향): 영작 단계와 오답 탭에서 만화·개념·예문을 한 번에 다시 본다
+export function GrammarLessonFold({ l, title = "오늘의 학습 다시 보기" }: { l: Any; title?: string }) {
+  const pics: Any[] = l.cartoon ?? [];
+  const secs: Any[] = (l.sections ?? []).filter((s: Any) => [...CONCEPT_KEYS, ...EXAMPLE_KEYS].includes(s.key));
+  return (
+    <details className="mb-3 rounded-2xl bg-indigo-50 ring-1 ring-indigo-200">
+      <summary className="flex min-h-14 cursor-pointer items-center px-4 text-lg font-bold text-indigo-800">📖 {title} · #{l.lesson_number} {l.title}</summary>
+      <div className="min-w-0 space-y-4 overflow-hidden rounded-b-2xl bg-white p-4">
+        {pics.length > 0 && <div className="grid gap-3 lg:grid-cols-2">{pics.map((p: Any, i: number) => <a key={i} href={p.src} target="_blank" rel="noreferrer"><img src={p.src} alt={`만화 ${i + 1}`} loading="lazy" className="mx-auto max-h-[70vh] w-auto max-w-full rounded-2xl object-contain" /></a>)}</div>}
+        {l.cartoon_note && <p className="whitespace-pre-wrap rounded-2xl bg-amber-50 p-3 text-lg leading-relaxed ring-1 ring-amber-200"><b className="text-amber-800">💬 만화 속 핵심</b><br /><Rich text={l.cartoon_note} /></p>}
+        {secs.map((s: Any, i: number) => <div key={i} className="border-t border-slate-100 pt-4 first:border-0 first:pt-0"><Section s={s} /></div>)}
+      </div>
+    </details>
   );
 }
 
