@@ -102,7 +102,7 @@ export function ScienceAdmin({ api, say }: P) {
   return (
     <>
       <h2 className="mb-1 text-xl font-extrabold tracking-tight text-slate-900">과학 학습</h2>
-      <p className="text-slate-500">월·수·금 약 30분, 한 단원 사흘: 첫날·둘째 날은 학습 읽기 → 개념 확인 8문제 → 서술형 2문제, 3일째는 집 실험 + 새 상황 서술형(일요일까지). 학습과 새 문제는 승인해야 시윤이 화면에 나와요.</p>
+      <p className="text-sm text-slate-500">월·수·금 약 30분, 한 단원 사흘: 첫날·둘째 날은 학습 읽기 → 개념 확인 8문제 → 서술형 2문제, 3일째는 집 실험 + 새 상황 서술형(일요일까지). 학습과 새 문제는 승인해야 시윤이 화면에 나와요.</p>
       <div className="mt-3 grid grid-cols-3 gap-2 sm:gap-3">
         <Card className="p-3 sm:p-4"><p className="text-sm text-slate-500">끝낸 날</p><p className="text-2xl font-extrabold text-emerald-700 sm:text-3xl">{doneN}<span className="text-base text-slate-400"> / {dueN}</span></p><p className="text-xs text-slate-400">오늘까지 일정 기준</p></Card>
         <Card className="p-3 sm:p-4"><p className="text-sm text-slate-500">개념 첫 시도</p><p className="text-2xl font-extrabold text-indigo-700 sm:text-3xl">{rate ?? "-"}{rate != null && <span className="text-base">%</span>}</p><p className="text-xs text-slate-400">{tot}문제 기준</p></Card>

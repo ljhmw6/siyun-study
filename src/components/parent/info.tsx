@@ -34,11 +34,11 @@ export function InfoAdmin({ api, say }: P) {
   return (
     <>
       <h2 className="mb-1 text-xl font-extrabold tracking-tight text-slate-900">정보 38회차</h2>
-      <p className="text-slate-500">화(수학·논리)·목(Python), 40분. 개념 → 같이 풀어 보기 → 확인 문제 → 생각 쓰기·코드 실습. 못 끝내면 다음 회차로 넘어가지 않아요.</p>
-      <div className="mt-3 grid gap-3 sm:grid-cols-3">
-        <Card className="p-4"><p className="text-sm text-slate-500">진행</p><p className="text-3xl font-extrabold text-indigo-700">{done}<span className="text-lg text-slate-400"> / 38</span></p><Progress value={done} max={38} /></Card>
-        <Card className="p-4"><p className="text-sm text-slate-500">지금 회차</p><p className="truncate text-lg font-bold">{cur ? `#${cur.n} ${cur.title}` : "준비된 회차 없음"}</p>{cur && <Pill tone={ST[cur.status]?.[1] ?? "slate"}>{ST[cur.status]?.[0]}</Pill>}</Card>
-        <Card className="p-4"><p className="text-sm text-slate-500">확인 문제 첫 시도 정답률</p><p className="text-3xl font-extrabold text-emerald-600">{rate ?? "-"}{rate != null && <span className="text-lg">%</span>}</p><p className="text-xs text-slate-400">{answered.length}문제 기준 · 실습은 따로</p></Card>
+      <p className="text-sm text-slate-500">화(수학·논리)·목(Python), 40분. 개념 → 같이 풀어 보기 → 확인 문제 → 생각 쓰기·코드 실습. 못 끝내면 다음 회차로 넘어가지 않아요.</p>
+      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
+        <Card className="min-w-0 p-3 sm:p-4"><p className="text-sm text-slate-500">진행</p><p className="text-3xl font-extrabold text-indigo-700">{done}<span className="text-lg text-slate-400"> / 38</span></p><Progress value={done} max={38} /></Card>
+        <Card className="order-last col-span-2 min-w-0 p-3 sm:order-none sm:col-span-1 sm:p-4"><p className="text-sm text-slate-500">지금 회차</p><p className="line-clamp-2 font-bold sm:text-lg">{cur ? `#${cur.n} ${cur.title}` : "준비된 회차 없음"}</p>{cur && <Pill tone={ST[cur.status]?.[1] ?? "slate"}>{ST[cur.status]?.[0]}</Pill>}</Card>
+        <Card className="min-w-0 p-3 sm:p-4"><p className="text-sm text-slate-500">첫 시도 정답률</p><p className="text-3xl font-extrabold text-emerald-600">{rate ?? "-"}{rate != null && <span className="text-lg">%</span>}</p><p className="text-xs text-slate-400">확인 {answered.length}문제 기준</p></Card>
       </div>
       {drafts.length > 0 && <Card className="mt-3 bg-amber-50 ring-amber-200">✋ 승인 기다리는 회차 {drafts.length}개: {drafts.map((l) => <button key={l.id} className="mr-2 font-semibold text-amber-800 underline" onClick={() => setOpen(l.id)}>#{l.n}</button>)} · 승인해야 시윤이 화면에 나와요.</Card>}
       <div className="mt-4"><Segmented items={[["progress", "회차별"], ["weak", "자주 틀리는 개념"], ["writing", "실습 기록"]]} active={view} onChange={setView} /></div>

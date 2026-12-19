@@ -29,11 +29,11 @@ export function KVocabAdmin({ api, say }: P) {
   const total = c.new + c.learning + c.review + c.mastered;
   return (
     <>
-      <p className="text-slate-500">화·목 20분, 한 번에 8단어(사자성어는 4개, 영어 없음). 워밍업 복습 → 만화 → 카드 4개씩 두 묶음(뜻·한자·원래 예문 → 비슷한 말·반대말·같이 쓰는 말, 묶음마다 미니 체크) → 핵심 3단어 파고들기(글 속 단서·헷갈리는 말 구별·어울리는 상황, 틀리면 카드 보고 한 번 더) → 마무리 퀴즈 8 → 문장 만들기 2(접속어로 두 생각 잇기, 채점 탭으로 와요). 못 끝내면 다음 회로 넘어가지 않아요.</p>
-      <div className="mt-3 grid gap-3 sm:grid-cols-3">
-        <Card className="p-4"><p className="text-sm text-slate-500">진행</p><p className="text-3xl font-extrabold text-amber-600">{o.done_parts}<span className="text-lg text-slate-400"> / {o.loaded_parts}회</span></p><Progress value={o.done_parts} max={o.loaded_parts || 1} /><p className="mt-1 text-xs text-slate-400">단어를 넣은 회차 {o.loaded_parts}개 ({partName(o.min_part ?? 1)}~{partName(o.max_part)})</p></Card>
-        <Card className="p-4"><p className="text-sm text-slate-500">다음 파트</p><p className="text-2xl font-bold">{o.current_part ? partName(o.current_part) : "넣은 단어 다 함"}</p>{o.current_part && <button className="text-sm font-semibold text-amber-700 underline" onClick={() => setPart(o.current_part)}>단어 미리 보기</button>}</Card>
-        <Card className="p-4"><p className="text-sm text-slate-500">단어 상태 ({total}개)</p>
+      <p className="text-sm text-slate-500">화·목 20분, 한 번에 8단어(사자성어는 4개, 영어 없음). 워밍업 복습 → 만화 → 카드 4개씩 두 묶음(뜻·한자·원래 예문 → 비슷한 말·반대말·같이 쓰는 말, 묶음마다 미니 체크) → 핵심 3단어 파고들기(글 속 단서·헷갈리는 말 구별·어울리는 상황, 틀리면 카드 보고 한 번 더) → 마무리 퀴즈 8 → 문장 만들기 2(접속어로 두 생각 잇기, 채점 탭으로 와요). 못 끝내면 다음 회로 넘어가지 않아요.</p>
+      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
+        <Card className="min-w-0 p-3 sm:p-4"><p className="text-sm text-slate-500">진행</p><p className="text-3xl font-extrabold text-amber-600">{o.done_parts}<span className="text-lg text-slate-400"> / {o.loaded_parts}회</span></p><Progress value={o.done_parts} max={o.loaded_parts || 1} /><p className="mt-1 text-xs text-slate-400">단어를 넣은 회차 {o.loaded_parts}개 ({partName(o.min_part ?? 1)}~{partName(o.max_part)})</p></Card>
+        <Card className="min-w-0 p-3 sm:p-4"><p className="text-sm text-slate-500">다음 파트</p><p className="text-xl font-bold sm:text-2xl">{o.current_part ? partName(o.current_part) : "넣은 단어 다 함"}</p>{o.current_part && <button className="text-sm font-semibold text-amber-700 underline" onClick={() => setPart(o.current_part)}>단어 미리 보기</button>}</Card>
+        <Card className="col-span-2 p-3 sm:col-span-1 sm:p-4"><p className="text-sm text-slate-500">단어 상태 ({total}개)</p>
           <div className="mt-1 flex flex-wrap gap-1.5">{Object.entries(WS).map(([k, [label, tone]]) => <Pill key={k} tone={tone}>{label} {c[k] ?? 0}</Pill>)}</div>
           <p className="mt-1 text-xs text-slate-400">지금 복습할 단어 {o.due}개 → 다음 회차 워밍업에 나와요</p></Card>
       </div>

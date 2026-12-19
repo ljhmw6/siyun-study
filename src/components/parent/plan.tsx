@@ -119,8 +119,8 @@ function Progress({ api, say }: P) {
 
   return (
     <>
-      <div className="mb-3 mt-6 flex flex-wrap items-center gap-2">{PLAN_SUBJ.map((s) => <button key={s} onClick={() => setSub(s)} className={`min-h-10 rounded-full px-4 font-semibold ring-1 ${sub === s ? "bg-indigo-600 text-white ring-indigo-600" : "bg-white text-slate-600 ring-slate-200"}`}>{SUBJECT_ICON[s]} {SUBJECT_LABEL[s]}</button>)}
-        <span className="ml-auto" />{!OWN_ADMIN.includes(sub) && <Btn kind="soft" onClick={() => setMake(true)}>＋ 새 계획</Btn>}</div>
+      {/* 과목 고르기: 휴대폰에서는 한 줄로 두고 옆으로 밀어서 본다 */}
+      <div className="-mx-1 mb-3 mt-4 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] sm:flex-wrap">{PLAN_SUBJ.map((s) => <button key={s} onClick={(e) => { setSub(s); e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" }); }} className={`min-h-10 shrink-0 whitespace-nowrap rounded-full px-3.5 font-semibold ring-1 ${sub === s ? "bg-indigo-600 text-white ring-indigo-600" : "bg-white text-slate-600 ring-slate-200"}`}>{SUBJECT_ICON[s]} {SUBJECT_LABEL[s]}</button>)}</div>
       {sub === "kvocab" && <KVocabAdmin api={api} say={say} />}
       {sub === "info" && <InfoAdmin api={api} say={say} />}
       {sub === "science" && <div className="mb-6"><ScienceAdmin api={api} say={say} /><h3 className="mt-6 text-lg font-bold text-slate-700">진도 계획</h3></div>}
@@ -153,19 +153,33 @@ function Progress({ api, say }: P) {
         const prepBy = addD(p.start_date, -14);
         const unitsInPlan = p.unit_ids.map((id: string) => o.units.find((u: Any) => u.id === id)).filter(Boolean);
         const uDone = unitsInPlan.filter((u: Any) => st(u.id) === "done" || st(u.id) === "skipped").length;
+        // 수학 단원 마스터: 하루 문제 수가 정해져 있지 않아 '며칠 늦음'·'오늘까지 예정'은 맞지 않는다
+        const mastery = !!set?.config?.mastery;
+        const m = String(p.label).match(/^(.*?)\s*\((.*)\)\s*$/);
+        const name = m ? m[1] : p.label; const note = m ? m[2] : "";
         return (
           <Card key={p.id} className="mb-4">
-            <div className="flex flex-wrap items-start gap-2">
-              <div className="min-w-0 flex-1"><h3 className="text-xl font-bold">{p.label}</h3><p className="text-sm text-slate-500">{md(p.start_date)} ~ {md(p.end_date)} · 공부하는 날 {days.length}일 · {set?.config?.batch === "day" || set?.config?.mastery ? (set?.amount ?? "한 단원 사흘") : `하루 ${pd}문제`}</p></div>
+            <div className="flex flex-wrap items-center gap-1.5">
               <Pill tone={state === "진행 중" ? "indigo" : state === "끝남" ? "slate" : "sky"}>{state}</Pill>
-              {(live || today > p.end_date) && expected > 0 && <Pill tone={gap >= 0 ? "green" : gap >= -2 ? "amber" : "rose"}>{gap >= 0 ? (gap === 0 ? "예정대로" : `${gap}일 앞섬`) : `${-gap}일 늦음`}</Pill>}
+              {!mastery && (live || today > p.end_date) && expected > 0 && <Pill tone={gap >= 0 ? "green" : gap >= -2 ? "amber" : "rose"}>{gap >= 0 ? (gap === 0 ? "예정대로" : `${gap}일 앞섬`) : `${-gap}일 늦음`}</Pill>}
+              <span className="ml-auto text-sm font-semibold text-slate-500">{md(p.start_date)} ~ {md(p.end_date)}</span>
             </div>
-            <div className="mt-3 grid gap-3 sm:grid-cols-3">
-              <Stat label="끝낸 문제" value={`${nDone}`} sub={`필요 ${need} · 준비 ${qs.length}`} />
-              <Stat label="오늘까지 예정" value={`${expected}`} sub={live ? "지난 공부 날 기준" : "–"} />
-              <Stat label="끝낸 단원" value={`${uDone} / ${unitsInPlan.length}`} sub="단원 진행 표시 기준" />
+            {/* 제목은 한 줄 전체를 쓰고, 괄호 안 설명은 작은 글씨로 아래에 */}
+            <h3 className="mt-2 text-lg font-bold leading-snug sm:text-xl">{name}</h3>
+            {note && <p className="text-sm text-slate-500">{note}</p>}
+            <p className="mt-1 text-sm text-slate-500">공부하는 날 {days.length}일 · {mastery ? "80% 넘으면 다음 단원" : set?.config?.batch === "day" ? (note ? "한 단원 사흘" : set?.amount ?? "한 단원 사흘") : `하루 ${pd}문제`}</p>
+            <div className="mt-3 grid grid-cols-3 gap-2 sm:gap-3">
+              {mastery ? <>
+                <Stat label="끝낸 단원" value={`${uDone}/${unitsInPlan.length}`} sub="마스터 기준" />
+                <Stat label="끝낸 문제" value={`${nDone}`} sub={`준비 ${qs.length}`} />
+                <Stat label="끝나는 날" value={md(p.end_date)} sub="예상" />
+              </> : <>
+                <Stat label="끝낸 문제" value={`${nDone}`} sub={`필요 ${need} · 준비 ${qs.length}`} />
+                <Stat label="오늘까지 예정" value={`${expected}`} sub={live ? "지난 공부 날" : "–"} />
+                <Stat label="끝낸 단원" value={`${uDone}/${unitsInPlan.length}`} />
+              </>}
             </div>
-            <PlanBar start={p.start_date} end={p.end_date} today={today} done={nDone} need={need} />
+            <PlanBar start={p.start_date} end={p.end_date} today={today} done={mastery ? uDone : nDone} need={mastery ? unitsInPlan.length : need} unit={mastery ? "단원" : "문제"} />
             {short && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">⚠️ {coverUntil ? `준비된 문제는 ${md(coverUntil)}까지 분량이라` : "아직 준비된 문제가 없어"} {md(firstGap!)}부터 낼 문제가 없어요. 2주 앞서 준비하려면 문제를 더 넣어야 해요. (Claude에게 &quot;{SUBJECT_LABEL[sub]} 문제 추가해줘&quot;)</p>}
             {later && <p className="mt-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-500">📦 {coverUntil ? `준비된 문제는 ${md(coverUntil)}까지 분량이에요.` : "아직 준비된 문제가 없어요."} 나머지는 {p.start_date > addD(today, 14) ? `시작 2주 전(${md(prepBy)})부터` : "2주씩 앞서"} 채워 넣을 예정이에요.</p>}
             <details className="mt-3"><summary className="cursor-pointer text-sm font-semibold text-indigo-700">단원 {unitsInPlan.length}개 보기·진행 표시</summary>
@@ -180,17 +194,18 @@ function Progress({ api, say }: P) {
           </Card>
         );
       })}
+      {!OWN_ADMIN.includes(sub) && <div className="mb-4 flex justify-end"><Btn kind="soft" size="sm" onClick={() => setMake(true)}>＋ 새 계획</Btn></div>}
       {make && <NewPlan o={o} sub={sub} api={api} say={say} close={() => setMake(false)} reload={load} />}
     </>
   );
 }
 
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
-  return <div className="rounded-2xl bg-slate-50 p-3"><p className="text-sm text-slate-500">{label}</p><p className="text-2xl font-extrabold">{value}</p>{sub && <p className="text-xs text-slate-400">{sub}</p>}</div>;
+  return <div className="min-w-0 rounded-2xl bg-slate-50 p-2.5 sm:p-3"><p className="text-xs text-slate-500 sm:text-sm">{label}</p><p className="text-xl font-extrabold sm:text-2xl">{value}</p>{sub && <p className="text-xs leading-tight text-slate-400">{sub}</p>}</div>;
 }
 
 // 계획 기간 막대: 진한 부분 = 끝낸 문제 비율, 세로선 = 오늘(시간이 지난 비율)
-function PlanBar({ start, end, today, done, need }: { start: string; end: string; today: string; done: number; need: number }) {
+function PlanBar({ start, end, today, done, need, unit = "문제" }: { start: string; end: string; today: string; done: number; need: number; unit?: string }) {
   const total = Math.max(1, dayDiff(start, end) + 1);
   const t = Math.min(1, Math.max(0, (dayDiff(start, today) + 0.5) / total));
   const d = Math.min(1, need ? done / need : 0);
@@ -200,7 +215,7 @@ function PlanBar({ start, end, today, done, need }: { start: string; end: string
         <div className="h-3 rounded-full bg-indigo-500" style={{ width: `${d * 100}%` }} />
         {today >= start && today <= end && <div className="absolute -top-1 h-5 w-0.5 bg-slate-800" style={{ left: `${t * 100}%` }} title="오늘" />}
       </div>
-      <div className="mt-1 flex justify-between text-xs text-slate-400"><span>{md(start)}</span>{today >= start && today <= end && <span className="text-slate-600">오늘까지 기간의 {Math.round(t * 100)}% · 문제의 {Math.round(d * 100)}%</span>}<span>{md(end)}</span></div>
+      <div className="mt-1 flex justify-between text-xs text-slate-400"><span>{md(start)}</span>{today >= start && today <= end && <span className="text-slate-600">기간 {Math.round(t * 100)}% 지남 · {unit} {Math.round(d * 100)}% 끝냄</span>}<span>{md(end)}</span></div>
     </div>
   );
 }
