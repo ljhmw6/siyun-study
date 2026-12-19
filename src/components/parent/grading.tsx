@@ -144,7 +144,7 @@ function Attempt({ a, photos, api, say, reload }: P & { a: Any; photos: Any[]; r
   );
 }
 
-function Answer({ x, a, api, say, reload }: P & { x: Any; a: Any; reload: () => void }) {
+export function Answer({ x, a, api, say, reload }: P & { x: Any; a: Any; reload: () => void }) {
   const [fbEdit, setFb] = useState<string | null>(null), [note, setNote] = useState("");
   const [more, setMore] = useState<string[] | null>(null);
   // AI 제안의 '시윤이에게 해 줄 말'을 한마디 칸에 미리 채워 둔다(부모가 고치거나 그대로 보냄)
@@ -163,7 +163,8 @@ function Answer({ x, a, api, say, reload }: P & { x: Any; a: Any; reload: () => 
       {key?.rubric && <p className="mt-1 whitespace-pre-wrap rounded-lg bg-amber-50 p-2 text-sm text-amber-900">체크 포인트 (참고){"\n"}{key.rubric}</p>}
       {key?.explanation && <p className="text-sm text-slate-600">풀이: {key.explanation}</p>}
       <AiInline it={aiItemFor(a.ai ?? [], x.question_id, x.id)} />
-      <input className={inputCls + " mt-2"} placeholder="시윤이에게 보여줄 한마디(선택)" value={fb} onChange={(e) => setFb(e.target.value)} />
+      <p className="mt-2 text-sm font-semibold text-slate-600">시윤이에게 보낼 말 <span className="font-normal text-slate-500">(비우면 안 보내요)</span></p>
+      <textarea rows={3} className={inputCls + " mt-1"} placeholder="잘한 점이나 더 생각해 볼 점을 써 주세요" value={fb} onChange={(e) => setFb(e.target.value)} />
       {aiFb && fb === aiFb && <p className="mt-0.5 text-xs text-indigo-600">🤖 AI 제안으로 미리 채웠어요. 고치거나 지워도 돼요.</p>}
       <input className={inputCls + " mt-2"} placeholder="나만 보는 채점 메모(선택)" value={note} onChange={(e) => setNote(e.target.value)} />
       <div className="mt-2 grid grid-cols-3 gap-2 sm:flex sm:flex-wrap"><Btn size="sm" className="whitespace-nowrap" onClick={() => g(true)}>⭕ 맞음</Btn><Btn size="sm" kind="sub" className="whitespace-nowrap !px-1 !text-[0.85rem] sm:!px-3 sm:!text-base" onClick={() => setMore(more ? null : [])}>맞았지만 보완</Btn><Btn size="sm" kind="warn" className="whitespace-nowrap" onClick={() => g(false)}>❌ 틀림</Btn></div>
