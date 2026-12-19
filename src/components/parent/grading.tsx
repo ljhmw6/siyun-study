@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Btn, Card, H, inputCls, Pill, Loading } from "../ui";
 import { POLISH_REASONS, SUBJECT_LABEL } from "@/lib/api";
+import { PolishMgr } from "./wrong";
 import { ReportV2, ReportV3 } from "./report";
 import { answerText } from "./content";
 
@@ -36,6 +37,8 @@ export function Grading({ api, say }: P) {
   return (
     <>
       <h1 className="mb-1 text-2xl font-extrabold tracking-tight text-slate-900">채점</h1>
+      {/* 12/19: 보완해서 낸 답도 채점 탭에서 바로 확인(오답 탭에만 있어 놓치던 것) */}
+      <div className="mt-3"><PolishMgr api={api} say={say} onlySubmitted /></div>
       {q.attempts.length > 0 && (
         <Card className="mt-3">
           <div className="flex flex-wrap items-center gap-2">

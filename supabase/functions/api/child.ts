@@ -1,7 +1,7 @@
 // 아이 화면용 API. 정답·해설(조건부)·부모 메모·관찰 기록은 절대 내보내지 않는다.
 import { TIME_EVENTS } from "./timing.ts";
 import { addDays, CAUSES, CHILD_EVENTS, db, HttpError, mondayOf, must, req, reviewDailyMax, reviewTouchedToday, seoulToday, weekday, WRONG_OPEN } from "./shared.ts";
-import { activeMinutes, afterGraded, applyRetryResult, assertChildCanSee, autoGrade, awardXp, closeWrongReviewIfClear, coinNote, ensureWrongReview, openWrong, Q_PUBLIC, selfStartOk, setWrongStatus, withImages } from "./domain.ts";
+import { activeMinutes, afterGraded, applyRetryResult, assertChildCanSee, markResolved, autoGrade, awardXp, closeWrongReviewIfClear, coinNote, ensureWrongReview, openWrong, Q_PUBLIC, selfStartOk, setWrongStatus, withImages } from "./domain.ts";
 import { makeSet } from "./arith.ts";
 import { applyStudyTimes } from "./progress.ts";
 import { isLesson, LESSON_Q, lessonResults } from "./lessons.ts";
@@ -416,12 +416,11 @@ export const child: Record<string, H> = {
       return { pending: true };
     }
     if (kind === "remedial" && g.correct) {
-      // 보충 문제를 맞히면 원래 문제로 다시 도전하게 한다
-      await setWrongStatus(w.id, "retry_waiting", "system", "보충 문제 정답 → 원래 문제 재도전");
+      await markResolved(w.id, "system", "보충 문제 정답 → 해결"); // 12/19 지향: 보충 맞히면 바로 해결
       const rem = must(await d().from("remediations").select("id").eq("wrong_item_id", w.id).eq("status", "open")) as any[];
       for (const r of rem) must(await d().from("remediations").update({ status: "done", completed_at: new Date().toISOString() }).eq("id", r.id));
       await closeWrongReviewIfClear();
-      return { correct: true, next: "retry_original" };
+      return { correct: true, next: "resolved" };
     }
     if (kind === "remedial") return { correct: false };
     await applyRetryResult(w.id, !!g.correct, "system");
