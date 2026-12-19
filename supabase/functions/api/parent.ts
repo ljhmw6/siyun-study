@@ -199,7 +199,8 @@ export const parent: Record<string, H> = {
       }
     } else if (wrongId) {
       if (att.kind === "remedial") {
-        if (correct) await setWrongStatus(wrongId, "retry_waiting", "parent", "보충 문제 정답 → 원래 문제 재도전");
+        // 12/19 지향: 보충 문제를 맞히면 원래 문제를 또 풀지 않고 바로 해결
+        if (correct) await markResolved(wrongId, "parent", "보충 문제 정답 → 해결");
         // 보충 문제도 틀리면 '보충 필요'로 돌려 다시 풀게 한다(그냥 두면 '확인하는 중'에 멈춤)
         else await setWrongStatus(wrongId, "remedial_needed", "parent", "보충 문제도 오답 → 보충 다시");
       } else {

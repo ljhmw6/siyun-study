@@ -973,7 +973,7 @@ function WrongCard({ w, tries, api, say, reload }: Any) {
     } finally { setBusy(false); }
     if (!r) return;
     if (r.pending) say("제출했어. 부모님이 확인할 거야");
-    else if (r.correct) say(r.next === "retry_original" ? "맞았어! 이제 처음 문제에 다시 도전하자" : "맞았어! 스스로 고쳤네 👏");
+    else if (r.correct) say("맞았어! 스스로 고쳤네 👏");
     else say("아직이야. 이제 '어디를 찾아볼까?'에서 풀이를 볼 수 있어");
     setSol(null); setPhotos([]); setAns(null); clearAns();
     reload();
