@@ -88,16 +88,18 @@ function One({ w, aiFb, api, say, reload }: P & { w: Any; aiFb: string; reload: 
 }
 
 // 맞았지만 보완: 시윤이가 보완해서 낸 것 확인
-function PolishMgr({ api, say }: P) {
+// onlySubmitted: 채점 탭용, 시윤이가 보완해서 낸 것(부모 확인 필요)만 보여 준다
+export function PolishMgr({ api, say, onlySubmitted }: P & { onlySubmitted?: boolean }) {
   const [list, setList] = useState<Any[]>([]);
   const [fb, setFb] = useState<Record<string, string>>({});
   const load = useCallback(() => api("polish.list", {}).then(setList), [api]);
   useEffect(() => { load(); }, [load]);
   if (!list.length) return null;
   const sub = list.filter((p) => p.status === "submitted"), open = list.filter((p) => p.status === "open");
+  if (onlySubmitted && !sub.length) return null;
   return (
     <div className="mb-4">
-      <h2 className="mb-2 text-lg font-bold">맞았지만 보완 {sub.length > 0 && <span className="text-sm font-medium text-slate-500">확인할 것 {sub.length}</span>}</h2>
+      <h2 className="mb-2 text-lg font-bold">맞았지만 보완{onlySubmitted ? ": 시윤이가 보완해서 낸 것" : ""} {sub.length > 0 && <span className="text-sm font-medium text-slate-500">확인할 것 {sub.length}</span>}</h2>
       {sub.map((p) => (
         <Card key={p.id} className="mb-2">
           <p className="font-semibold">{SUBJECT_LABEL[p.subject] ?? ""} · {p.question?.image_url ? "" : p.question?.prompt}</p>
@@ -108,7 +110,7 @@ function PolishMgr({ api, say }: P) {
           <div className="mt-2 flex gap-2"><Btn onClick={async () => { await api("polish.done", { id: p.id, feedback: fb[p.id] || undefined }); say("보완 확인했어요"); load(); }}>충분해요</Btn><Btn kind="sub" onClick={async () => { await api("polish.done", { id: p.id, again: true, feedback: fb[p.id] || undefined }); say("다시 보완하도록 돌려보냈어요"); load(); }}>한 번 더</Btn></div>
         </Card>
       ))}
-      {open.length > 0 && <p className="text-sm text-slate-500">시윤이가 채우는 중: {open.map((p) => `${SUBJECT_LABEL[p.subject] ?? ""} ${p.question?.number ? p.question.number + "번" : ""}`).join(", ")}</p>}
+      {!onlySubmitted && open.length > 0 && <p className="text-sm text-slate-500">시윤이가 채우는 중: {open.map((p) => `${SUBJECT_LABEL[p.subject] ?? ""} ${p.question?.number ? p.question.number + "번" : ""}`).join(", ")}</p>}
     </div>
   );
 }

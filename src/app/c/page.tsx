@@ -1336,12 +1336,18 @@ function Polish({ api, say, onCount }: Any) {
   const [mine, setMine] = useState<Any[]>([]);
   const load = useCallback(() => Promise.all([api("polish.list"), api("wrongq.polish_answers").catch(() => [])]).then(([l, m]: Any[]) => { setList(l); setMine(m ?? []); }), [api]);
   useEffect(() => { load(); }, [load]);
-  useEffect(() => { if (list) onCount?.(list.length); }, [list, onCount]);
+  // 12/19: 숫자·탭 자동 열기는 시윤이가 쓸 것(open)만 센다. 낸 것(부모님이 보는 중)은 아래에 따로
+  const mineOpen = (list ?? []).filter((p) => p.status === "open"), waitP = (list ?? []).filter((p) => p.status !== "open");
+  useEffect(() => { if (list) onCount?.(list.filter((p) => p.status === "open").length); }, [list, onCount]);
   if (!list) return <Loading />;
-  if (!list.length) return <Empty icon="✍️">더 채울 답이 없어.</Empty>;
+  if (!mineOpen.length) return <>
+    <Empty icon="✍️">더 채울 답이 없어.</Empty>
+    {waitP.length > 0 && <><H>부모님이 보는 중</H>{waitP.map((p) => <Card key={p.id} className="mb-2"><Rich text={p.question?.prompt ?? "문제"} /> <Pill tone="amber">확인 중</Pill></Card>)}</>}
+  </>;
   return (
     <>
-      <OneByOne items={list} label="채울 답" render={(p: Any) => (
+      {waitP.length > 0 && <p className="mb-2 text-slate-500">부모님이 보는 중인 답 {waitP.length}개는 기다리면 돼.</p>}
+      <OneByOne items={mineOpen} label="채울 답" render={(p: Any) => (
         <Card key={p.id} className="mb-3">
           <div className="mb-1 flex items-center justify-between"><Pill tone={p.status === "open" ? "indigo" : "amber"}>{p.status === "open" ? "보완하기" : "부모님이 보는 중"}</Pill><span className="text-slate-500">{SUBJECT_LABEL[p.subject] ?? ""}</span></div>
           {p.question?.image_url ? <QImage url={p.question.image_url} /> : <p className="text-lg font-semibold"><Rich text={p.question?.prompt ?? "문제"} /></p>}
