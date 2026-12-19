@@ -1,5 +1,6 @@
 "use client";
 import { answerText } from "./content";
+import { Answer } from "./grading";
 import { useCallback, useEffect, useState } from "react";
 import { Btn, Card, inputCls, Pill } from "../ui";
 import { CAUSE_LABEL, POLISH_REASONS, SUBJECT_LABEL, wrongAnswers } from "@/lib/api";
@@ -17,7 +18,10 @@ export function WrongMgr({ api, say }: P) {
   const [list, setList] = useState<Any[] | null>(null);
   const [aiFb, setAiFb] = useState<Record<string, string>>({});
   const [subject, setSubject] = useState("");
+  // 다시 낸 답(채점 전)은 오답 카드 안에서 바로 채점할 수 있게 채점 대기 목록도 받아 둔다
+  const [pend, setPend] = useState<Any[]>([]);
   const load = useCallback(async () => {
+    api("grading.queue").then((g: Any) => setPend((g?.attempts ?? []).filter((a: Any) => a.wrong_item_id))).catch(() => setPend([]));
     const ws: Any[] = await api("wrong.list", {});
     // 시윤이가 낸 답은 작은 함수에서 따로 가져와 붙인다(못 가져와도 목록은 보여 준다)
     const qids = [...new Set(ws.flatMap((w) => [w.question_id, w.retry_question_id].filter(Boolean)))] as string[];
@@ -46,13 +50,13 @@ export function WrongMgr({ api, say }: P) {
         {subs.length > 1 && <select className={inputCls + " max-w-36"} value={subject} onChange={(e) => setSubject(e.target.value)}><option value="">모든 과목</option>{subs.map((k) => <option key={k} value={k}>{SUBJECT_LABEL[k] ?? k}</option>)}</select>}
       </div>
       <PolishMgr api={api} say={say} />
-      {shown.map((w) => <One key={w.id} w={w} aiFb={aiFb[w.id] ?? ""} api={api} say={say} reload={load} />)}
+      {shown.map((w) => <One key={w.id} w={w} pend={pend.filter((a) => a.wrong_item_id === w.id)} aiFb={aiFb[w.id] ?? ""} api={api} say={say} reload={load} />)}
       {list && !shown.length && <Card>지금 남은 오답이 없어요.</Card>}
     </>
   );
 }
 
-function One({ w, aiFb, api, say, reload }: P & { w: Any; aiFb: string; reload: () => void }) {
+function One({ w, pend, aiFb, api, say, reload }: P & { w: Any; pend: Any[]; aiFb: string; reload: () => void }) {
   const [open, setOpen] = useState(false);
   const [fbEdit, setFb] = useState<string | null>(null);
   const fb = fbEdit ?? aiFb;
@@ -71,13 +75,15 @@ function One({ w, aiFb, api, say, reload }: P & { w: Any; aiFb: string; reload: 
         {child && <span className="ml-auto text-sm text-slate-500 sm:ml-0">시윤: {CAUSE_LABEL[child.cause]}</span>}
       </button>
       {first && <p className={`mt-2 text-sm ${open ? "" : "line-clamp-3"}`}><span className="text-slate-500">시윤이 답</span> <b className="text-rose-600">{childAnswerText(first.answer, key, choices, first.mode)}</b>{key && <><span className="mx-1.5 text-slate-300">→</span><span className="text-slate-500">정답</span> <b className="text-emerald-700">{answerText(key, choices)}</b></>}</p>}
+      {pend.length > 0 && <div className="mt-3 border-t pt-3"><p className="mb-2 font-semibold text-indigo-700">시윤이가 다시 낸 답이에요. 여기서 바로 채점해요.</p>
+        <div className="grid gap-3">{pend.flatMap((a) => a.answers.filter((x: Any) => x.final_correct === null).map((x: Any) => <Answer key={x.id} x={x} a={a} api={api} say={say} reload={reload} />))}</div></div>}
       {open && (
         <div className="mt-3 border-t pt-3">
           <p className="font-semibold">{q?.prompt}</p>
           {Array.isArray(choices) && choices.length > 0 && <ol className="mt-1 text-sm text-slate-600">{choices.map((c: Any, i: number) => <li key={i}>{"①②③④⑤⑥⑦⑧"[i] ?? i + 1} {String(c)}</li>)}</ol>}
           {(w.answers ?? []).length > 1 && <div className="mt-2 rounded-xl bg-slate-50 p-2 text-sm"><p className="mb-1 font-semibold text-slate-600">시윤이가 낸 답</p>{w.answers.map((a: Any, i: number) => <p key={i}><span className="text-slate-500">{a.at ? new Date(a.at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : ""} · {a.question_id === w.question_id ? KIND[a.kind] ?? a.kind : "유사 문제"}</span> <b className={a.correct ? "text-emerald-700" : a.correct === false ? "text-rose-600" : "text-slate-700"}>{a.question_id === w.question_id ? childAnswerText(a.answer, key, choices, a.mode) : childAnswerText(a.answer, null, null, a.mode)}</b> {a.correct ? "⭕" : a.correct === false ? "❌" : "(채점 전)"}</p>)}</div>}
           {child?.memo && <p className="mt-2 text-sm text-slate-600">시윤 메모: {child.memo}</p>}
-          {w.status === "retry_submitted" && <p className="mt-2 text-sm text-indigo-700">시윤이 화면에는 &lsquo;부모님이 확인하는 중&rsquo;으로 보여요. 채점 탭에 없으면 해결로 표시하거나 한마디를 남겨 주세요.</p>}
+          {w.status === "retry_submitted" && !pend.length && <p className="mt-2 text-sm text-indigo-700">시윤이 화면에는 &lsquo;부모님이 확인하는 중&rsquo;으로 보여요. 채점 탭에 없으면 해결로 표시하거나 한마디를 남겨 주세요.</p>}
           <div className="mt-3 flex gap-2"><input className={inputCls} placeholder="시윤이에게 한마디" value={fb} onChange={(e) => setFb(e.target.value)} /><Btn kind="sub" disabled={!fb} onClick={async () => { await api("wrong.feedback", { wrong_id: w.id, body: fb }); setFb(""); say("보냈어요"); reload(); }}>보내기</Btn></div>
           {aiFb && fb === aiFb && <p className="mt-0.5 text-xs text-indigo-600">🤖 AI 제안으로 미리 채웠어요. 고치거나 지워도 돼요.</p>}
           {!done && <div className="mt-3"><Btn kind="sub" onClick={async () => { await api("wrong.set_status", { wrong_id: w.id, status: "resolved" }); say("해결로 표시했어요"); reload(); }}>해결로 표시</Btn></div>}
@@ -106,7 +112,8 @@ export function PolishMgr({ api, say, onlySubmitted }: P & { onlySubmitted?: boo
           {p.question?.image_url && <img src={p.question.image_url} alt="문제" className="mt-1 w-full max-w-xl rounded-lg ring-1 ring-slate-200" />}
           <p className="mt-1 text-sm text-slate-500">보완할 점: {(p.reasons ?? []).map((r: string) => POLISH_REASONS.find((x) => x[0] === r)?.[1] ?? r).join(", ")}</p>
           <p className="mt-2 whitespace-pre-wrap rounded-lg bg-slate-50 p-2">{p.child_text}</p>
-          <input className={inputCls + " mt-2"} placeholder="시윤이에게 한마디(선택)" value={fb[p.id] ?? ""} onChange={(e) => setFb({ ...fb, [p.id]: e.target.value })} />
+          <p className="mt-2 text-sm font-semibold text-slate-600">시윤이에게 보낼 말 <span className="font-normal text-slate-500">(피드백 확인 탭에 보여요, 비우면 안 보내요)</span></p>
+          <textarea rows={3} className={inputCls + " mt-1"} placeholder="잘한 점이나 더 생각해 볼 점을 써 주세요" value={fb[p.id] ?? ""} onChange={(e) => setFb({ ...fb, [p.id]: e.target.value })} />
           <div className="mt-2 flex gap-2"><Btn onClick={async () => { await api("polish.done", { id: p.id, feedback: fb[p.id] || undefined }); say("보완 확인했어요"); load(); }}>충분해요</Btn><Btn kind="sub" onClick={async () => { await api("polish.done", { id: p.id, again: true, feedback: fb[p.id] || undefined }); say("다시 보완하도록 돌려보냈어요"); load(); }}>한 번 더</Btn></div>
         </Card>
       ))}
