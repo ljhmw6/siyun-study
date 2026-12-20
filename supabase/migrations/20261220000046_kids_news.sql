@@ -32,3 +32,7 @@ alter table news_responses enable row level security;
 
 -- 검토 모드: review=true면 새 호는 draft로 들어가 부모 승인 뒤 보임. false면 바로 approved.
 insert into app_settings(key, value) values ('news', '{"review": true}') on conflict (key) do nothing;
+
+-- 12/20 지향: 감상문 내면 코인 3(호마다 한 번). DB에 적용됨
+insert into xp_rules(code, label, xp, daily_cap) values ('news_essay', '신문 감상문', 3, 3)
+on conflict (code) do update set label = excluded.label, xp = excluded.xp, daily_cap = excluded.daily_cap;

@@ -57,7 +57,7 @@ function Issue({ d, api, say, reload, setDate }: Any) {
   const box = useRef<HTMLDivElement>(null);
   function choose(id: string) { setPick(id); setEdit(true); setTimeout(() => box.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }
   async function submit() {
-    try { await api("news.write", { issue_id: issue.id, article_id: pick, body: text }); clear(); setEdit(false); say("감상문 냈어! 잘 썼다 👏"); reload(); }
+    try { const w = await api("news.write", { issue_id: issue.id, article_id: pick, body: text }); clear(); setEdit(false); say(w?.coins?.length ? `감상문 냈어! 잘 썼다 👏 코인 +${w.coins[0].xp}` : "감상문 고쳤어 👍"); reload(); }
     catch (e) { say((e as Error).message); }
   }
   const picked = arts.find((a) => a.id === pick);
@@ -66,7 +66,7 @@ function Issue({ d, api, say, reload, setDate }: Any) {
       <div className="rounded-3xl bg-gradient-to-br from-slate-800 to-slate-700 px-5 py-4 text-white shadow-lg">
         <p className="text-sm text-slate-300">{dateKo(issue.issue_date)} · {dateKo(issue.news_date, false)} 소식</p>
         <h1 className="mt-0.5 text-2xl font-extrabold">📰 시윤 어린이 신문</h1>
-        <p className="mt-1 text-slate-200">기사를 읽고, 제일 마음에 남는 기사 하나로 감상문을 써 봐.</p>
+        <p className="mt-1 text-slate-200">기사를 읽고, 제일 마음에 남는 기사 하나로 감상문을 써 봐. 내면 🪙 3코인!</p>
       </div>
       {list.length > 1 && (
         <div className="-mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
