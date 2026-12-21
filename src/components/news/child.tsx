@@ -25,6 +25,7 @@ export function Article({ a, action }: { a: Any; action?: ReactNode }) {
       <h3 className="mt-2 text-2xl font-extrabold leading-snug text-slate-900">{a.emoji ? `${a.emoji} ` : ""}{a.title}</h3>
       {a.summary && <p className="mt-2 rounded-2xl bg-slate-50 px-4 py-2 text-lg font-semibold text-slate-700">{a.summary}</p>}
       <div className="mt-3 space-y-3 text-lg leading-relaxed text-slate-800">{(a.body ?? []).map((p: string, i: number) => <p key={i}>{p}</p>)}</div>
+      {a.en?.summary && <EnSummary en={a.en} />}
       {a.words?.length > 0 && (
         <div className="mt-4 rounded-2xl bg-amber-50 px-4 py-3 ring-1 ring-amber-100">
           <p className="mb-1 text-base font-bold text-amber-800">📖 어려운 낱말</p>
@@ -35,6 +36,31 @@ export function Article({ a, action }: { a: Any; action?: ReactNode }) {
       {a.sources?.length > 0 && <p className="mt-3 text-sm text-slate-400">출처: {a.sources.map((s: Any, i: number) => <span key={i}>{i > 0 && ", "}{s.url ? <a href={s.url} target="_blank" rel="noreferrer" className="underline">{s.name}</a> : s.name}</span>)}</p>}
       {action && <div className="mt-4">{action}</div>}
     </Card>
+  );
+}
+
+// 12/21 지향: 기사마다 쉬운 영어 요약(2~3문장)과 핵심 단어. 패드 음성(TTS)으로 들을 수 있다
+function speak(text: string, rate: number) {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+  const synth = window.speechSynthesis;
+  synth.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "en-US"; u.rate = rate;
+  const v = synth.getVoices().find((x) => x.lang?.toLowerCase().startsWith("en-us")) ?? synth.getVoices().find((x) => x.lang?.toLowerCase().startsWith("en"));
+  if (v) u.voice = v;
+  synth.speak(u);
+}
+function EnSummary({ en }: { en: Any }) {
+  return (
+    <div className="mt-4 rounded-2xl bg-sky-50 px-4 py-3 ring-1 ring-sky-100">
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="flex-1 text-base font-bold text-sky-800">🇬🇧 In English</p>
+        <button type="button" onClick={() => speak(en.summary, 0.85)} className="min-h-10 rounded-xl bg-sky-100 px-3 text-sm font-semibold text-sky-800 active:scale-95">🔊 듣기</button>
+        <button type="button" onClick={() => speak(en.summary, 0.6)} className="min-h-10 rounded-xl bg-white px-3 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 active:scale-95">🐢 천천히</button>
+      </div>
+      <p lang="en" className="mt-2 text-lg leading-relaxed text-slate-800">{en.summary}</p>
+      {en.words?.length > 0 && <p className="mt-2 text-sm text-slate-600">{en.words.map((w: Any, i: number) => <span key={i} className="mr-3 inline-block"><b lang="en">{w.word}</b> {w.meaning}</span>)}</p>}
+    </div>
   );
 }
 
