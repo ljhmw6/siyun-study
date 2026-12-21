@@ -56,7 +56,11 @@ const child: Record<string, (b: any) => Promise<unknown>> = {
     if (!(i.articles ?? []).some((a: any) => a.id === aid && !a.hidden)) throw new HttpError(400, "감상문 쓸 기사를 골라 줘");
     const [r] = await sql`insert into public.news_responses(issue_id, article_id, body) values (${id}, ${aid}, ${body})
       on conflict (issue_id) do update set article_id = excluded.article_id, body = excluded.body, updated_at = now() returning *`;
-    return resp(r);
+    // 12/20 지향: 감상문 내면 코인 3(호마다 한 번, 고쳐 써도 다시 안 줌). 규칙 xp_rules 'news_essay'(하루 한도 3)
+    const coin = await sql`insert into public.xp_events (date, code, xp, ref)
+      select ${today()}, code, xp, ${"news:" + id} from public.xp_rules where code = 'news_essay'
+      on conflict (code, ref) do nothing returning xp`;
+    return { ...resp(r), coins: coin.length ? [{ label: "신문 감상문", xp: coin[0].xp }] : [] };
   },
   async "news.reply_seen"(b) {
     await sql`update public.news_responses set reply_seen_at = now() where id = ${uuid(b?.id)} and reply is not null and reply_seen_at is null`;
