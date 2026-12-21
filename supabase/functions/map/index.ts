@@ -4,7 +4,7 @@
 // PUT은 지문(sha-256)이 똑같은 파일만 받으므로 다른 내용은 올릴 수 없다.
 import postgres from "postgres";
 
-const MANIFEST = "981f22f24921805ea7f50d7c09d61bbd115da9c16047a8017bda1fa9d27ff7b8";
+const MANIFEST = "c8a19e049c6461af21d362eaf21f01426db64b0a295da79bc13aba87db44d6a0";
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 2, idle_timeout: 20 });
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const auth = { authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!}` };
@@ -47,7 +47,7 @@ async function put(request: Request) {
 
 async function page() {
   const [html, m, [st]] = await Promise.all([read("page.html"), manifest(), sql`select say, goals from public.map_state where id = 1`]);
-  const paths = Object.keys(m).filter((n) => n !== "page.html");
+  const paths = Object.keys(m).filter((n) => n !== "page.html" && n !== "growth.json");
   const r = await fetch(`${SB_URL}/storage/v1/object/sign/${BUCKET}`, { method: "POST", headers: { ...auth, "content-type": "application/json" }, body: JSON.stringify({ expiresIn: 21600, paths }) });
   if (!r.ok) throw new HttpError(502, "사진을 불러오지 못했어. 잠시 뒤 다시 열어 줘");
   const url = new Map((await r.json() as any[]).filter((x) => x.signedURL).map((x) => [x.path, `${SB_URL}/storage/v1${x.signedURL}`]));
@@ -64,6 +64,19 @@ async function save(b: any) {
   return { ok: true };
 }
 
+// 부모 화면 성장 기록(지향 12/22): 정리한 글(growth.json)은 비공개 버킷에 있고 부모 키로만 내보낸다. 메모는 growth_notes에 저장한다.
+async function growthNote(b: any) {
+  const ref = String(b?.ref ?? "");
+  if (!/^[\w가-힣 ·-]{1,40}$/.test(ref)) throw new HttpError(400, "메모할 곳이 올바르지 않아요");
+  const body = String(b?.body ?? "").trim();
+  if (body.length > 3000) throw new HttpError(400, "메모가 너무 길어요(3000자까지)");
+  const checked = !!b?.checked;
+  if (!body && !checked) await sql`delete from public.growth_notes where ref = ${ref}`;
+  else await sql`insert into public.growth_notes(ref, body, checked, updated_at) values (${ref}, ${body}, ${checked}, now())
+    on conflict (ref) do update set body = excluded.body, checked = excluded.checked, updated_at = now()`;
+  return { ok: true };
+}
+
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
   try {
@@ -74,6 +87,11 @@ Deno.serve(async (request) => {
     const body = await request.json().catch(() => ({}));
     if (body.op === "map.page") return new Response(JSON.stringify({ data: await page() }), { headers });
     if (body.op === "map.save" && role === "child") return new Response(JSON.stringify({ data: await save(body.args) }), { headers });
+    if (body.op === "map.growth" && role === "parent") {
+      const [data, notes] = await Promise.all([read("growth.json"), sql`select ref, body, checked, updated_at from public.growth_notes`]);
+      return new Response(`{"data":{"notes":${JSON.stringify(notes)},"g":${data}}}`, { headers });
+    }
+    if (body.op === "map.note" && role === "parent") return new Response(JSON.stringify({ data: await growthNote(body.args) }), { headers });
     throw new HttpError(403, "이 화면에서는 할 수 없는 동작이에요");
   } catch (e) {
     const status = e instanceof HttpError ? e.status : 500;
