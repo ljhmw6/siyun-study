@@ -11,6 +11,7 @@ import { KVocabReview, KVocabSession, partName } from "@/components/kvocab/sessi
 import { SocialLesson } from "@/components/social/lesson";
 import { InfoLesson } from "@/components/info/lesson";
 import { NewsTab } from "@/components/news/child";
+import { MapTab } from "@/components/map/child";
 import { BottomNav, Btn, Card, Empty, Field, H, inputCls, Loading, overlayCls, Pill, Progress, Segmented, sheetCls, Toast, useAsync, type Tab } from "@/components/ui";
 
 type Any = any;
@@ -75,16 +76,18 @@ export default function Child() {
   // 회차형 과목(영어 문법·사회·국어 어휘) 돌아보기는 작은 insight 함수에서 받아 합친다(예상은 확인·마무리 퀴즈 기준)
   const reload = useCallback(async () => { if (key) { const [t, lr] = await Promise.all([run(() => api("today")), api("insight.review").catch(() => null)]); if (t) setToday(lr ? { ...t, review: [...(t.review ?? []).filter((r: Any) => !(r.subject in LESSON_Q)), ...lr].slice(0, 3) } : t); } }, [key, api]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { reload(); }, [reload]);
+  const closeMap = useCallback(() => setTab("today"), []);
 
   if (key === undefined) return null;
   if (!key) return <main className="p-8 text-center text-lg">시윤이 전용 주소로 들어와 줘.</main>;
 
-  const tabs: Tab[] = [["today", "오늘", "🏠"], ["news", "신문", "📰"], ["wrong", "오답", "🔁"], ["mine", "내 기록", "📈"], ["reflect", "돌아보기", "💭"], ["rewards", "보상", "🎁"]];
+  const tabs: Tab[] = [["today", "오늘", "🏠"], ["news", "신문", "📰"], ["map", "모험", "🗺️"], ["wrong", "오답", "🔁"], ["mine", "내 기록", "📈"], ["reflect", "돌아보기", "💭"], ["rewards", "보상", "🎁"]];
   return (
     <div className="min-h-screen pb-32 lg:pb-10">
       <div className="mx-auto max-w-3xl px-4 pt-5 lg:ml-24 lg:mr-0 lg:max-w-none lg:px-8">
         {tab === "today" && (open ? <Open open={open} api={api} onClose={() => { setOpen(null); reload(); }} say={setMsg} /> : <Today k={key} t={today} api={api} reload={reload} setOpen={setOpen} setTab={setTab} say={setMsg} />)}
         {tab === "news" && <NewsTab api={api} say={setMsg} />}
+        {tab === "map" && <MapTab api={api} say={setMsg} onClose={closeMap} />}
         {tab === "wrong" && <Wrong api={api} say={setMsg} reload={reload} />}
         {tab === "mine" && <Mine api={api} />}
         {tab === "reflect" && <Reflect api={api} say={setMsg} />}
