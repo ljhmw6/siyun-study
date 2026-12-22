@@ -137,7 +137,8 @@ function Tracks({ s }: { s: Any }) {
   );
 }
 
-// 공부방 데이터(지금까지 쌓인 것, 매번 새로 계산)
+// 공부방 데이터(지금까지 쌓인 것, 매번 새로 계산). 끝난 과목(사회·예전 어휘·영작·영어 실행체크)은 숨긴다(12/22 지향)
+const ENDED = ["social", "society", "vocab", "writing", "english"];
 function Study({ s }: { s: Any }) {
   if (!s) return null;
   const errTotal = (s.errors ?? []).reduce((a: number, e: Any) => a + e.n, 0);
@@ -151,7 +152,7 @@ function Study({ s }: { s: Any }) {
       </div>
       <p className="mb-1 text-sm font-semibold text-slate-600">처음 풀었을 때 정답률 (과목별)</p>
       <div className="mb-3 grid gap-1.5">
-        {(s.subjects ?? []).filter((x: Any) => x.n >= 5).map((x: Any) => (
+        {[...(s.subjects ?? []).filter((x: Any) => x.n >= 5 && !ENDED.includes(x.subject) && x.subject !== "kvocab"), ...(s.kvocab?.n ? [{ subject: "kvocab", n: s.kvocab.n, ok: s.kvocab.ok }] : [])].map((x: Any) => (
           <div key={x.subject} className="flex items-center gap-2 text-sm">
             <span className="w-20 shrink-0 text-slate-700">{SUBJECT_LABEL[x.subject] ?? x.subject}</span>
             <div className="h-3 flex-1 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-indigo-500" style={{ width: `${pct(x.ok, x.n)}%` }} /></div>
@@ -159,6 +160,7 @@ function Study({ s }: { s: Any }) {
           </div>
         ))}
       </div>
+      {!s.kvocab?.n && <p className="mb-3 text-sm text-slate-500">📖 어휘(새 자료)는 12/22(화) 첫 회차부터 쌓여요. 예전 사회·어휘·영작은 끝난 과목이라 뺐어요.</p>}
       {errTotal > 0 && <><p className="mb-1 text-sm font-semibold text-slate-600">풀이 분석에서 나온 오답 원인</p>
         <div className="mb-3 flex flex-wrap gap-1.5">{s.errors.map((e: Any) => <Pill key={e.t} tone={e === s.errors[0] ? "rose" : "slate"}>{e.t} {e.n}</Pill>)}</div></>}
       {(s.lab ?? []).length > 0 && <><p className="mb-1 text-sm font-semibold text-slate-600">시윤랩·발명 탐구</p>
