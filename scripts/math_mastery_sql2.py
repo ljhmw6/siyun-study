@@ -12,7 +12,7 @@ for code, u in mm.UNITS.items():
         d = {"day": day, "mrole": "master", "image": img[f"{B}_{pg}_{num}"], "concepts": [cmap[n] for n in rel]}
         if essay: d["essay"] = True
         rows.append({"c": code, "p": pg, "n": num, "st": "top", "seq": 1000 + pg * 20 + int(num), "d": d,
-                     "a": {"accept": ans, "image": img[f"a{B}_mm{un}_{num}"]}})
+                     "a": {"accept": ans, **({"image": img[f"a{B}_mm{un}_{num}"]} if f"a{B}_mm{un}_{num}" in img else {})}})
     for pg, n, day, ans, title, note in u["rep"]:
         rows.append({"c": code, "p": pg, "n": f"대표{n}", "st": "advanced", "seq": 1000 + pg * 20, "rep": True,
                      "d": {"day": day, "mrole": "rep", "image": img[f"r{B}_{pg}"], "concept_image": img[f"c{B}_{pg}"],

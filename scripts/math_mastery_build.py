@@ -15,7 +15,9 @@ for code, u in mm.UNITS.items():
     un = code.split("-")[-1]
     for pg, num, *_ in u["mm"]:
         put(f"{B}_{pg}_{num}", f"/tmp/cr/out/{B}_{pg}_{num}.png")
-        put(f"a{B}_mm{un}_{num}", f"/tmp/w/ans/a{B}_mm{un}_{num}.png")
+        if (code, num) in getattr(mm, "NOKEY", set()): continue
+        kn = getattr(mm, "KEYMAP", {}).get(code, {}).get(num, num)  # 정답지 판이 달라 번호가 다른 경우
+        put(f"a{B}_mm{un}_{num}", f"/tmp/w/ans/a{B}_mm{un}_{kn}.png")
     for pg, n, *_ in u["rep"]:
         put(f"r{B}_{pg}", f"/tmp/w/out/r{B}_{pg}.png")
         put(f"c{B}_{pg}", f"/tmp/w/out/c{B}_{pg}.png")
