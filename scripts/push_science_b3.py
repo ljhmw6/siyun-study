@@ -2,6 +2,8 @@
 사용: python3 scripts/push_science_b3.py <keys.txt> [모듈 이름=science_b3] [--dry]
 - 학습: sched.lesson_save (승인된 학습은 sched가 건너뜀)
 - 새 문제: 1일 seq 131~, 2일 134~, 3일 141~ (이미 있는 seq는 건너뜀), draft + data.added='lesson8'
+  모듈에 FULL=True면(예전 문제 없는 단원) 1일 101~, 2일 111~, 3일 141~
+- NEW_UNITS: units에 없는 단원을 먼저 만듦(subject science, source kjso, status draft). 진도 계획에는 넣지 않음
 - UPD: 예전 문제를 같은 id로 덮어쓰고 draft + added='lesson8' (그날 학습 승인 때 함께 승인). 바꾸기 전 행은 백업 파일로 남김
 - RTAG: 예전 문제 내용은 그대로, data.rtype만 붙임(승인 상태 유지)
 - 문제 글 안의 | 표 | 는 data.table(첫 줄 머리글)로 옮김"""
@@ -42,18 +44,26 @@ def build(q, code, day, role):
     if q.get("rubric"): key["rubric"] = q["rubric"]
     return question, key
 
+units = {u["code"]: u for u in call("crud.list", {"table": "units", "eq": {"subject": "science"}})}
+MAT = "81b59329-b27a-40b2-98ed-5df85d2fb08f"  # KJSO 학습지 교재
+for nu in getattr(mod, "NEW_UNITS", []):
+    if nu["code"] in units: continue
+    row = {"subject": "science", "source": "kjso", "status": "draft", "material_id": MAT, "is_enrichment": False, **nu}
+    print("새 단원", nu["code"], call("crud.save", {"table": "units", "row": row}))
+    if DRY: units[nu["code"]] = {"id": "dry-" + nu["code"], "code": nu["code"]}
+units.update({u["code"]: u for u in call("crud.list", {"table": "units", "eq": {"subject": "science"}})})
+FULL = getattr(mod, "FULL", False)
 # 1) 학습
 ls = [dict(code=c, day=d, title=t, minutes=10 if d == 3 else 8, source_ref=src, sections=[dict(key=f"s{i+1}", **x) for i, x in enumerate(secs)], summary=summ) for c, d, t, src, secs, summ in mod.L]
 print("학습", call("sched.lesson_save", {"lessons": ls}, URL.replace("/api", "/sched")))
 
-units = {u["code"]: u for u in call("crud.list", {"table": "units", "eq": {"subject": "science"}})}
 qs = call("crud.list", {"table": "questions", "eq": {"subject": "science"}, "limit": 3000})
 # 2) 새 문제
 made = 0
 for (code, day), items in mod.Q.items():
     uid = units[code]["id"]
     for i, q in enumerate(items):
-        seq = (141 if day == 3 else 131 + (day - 1) * 3) + i
+        seq = (141 if day == 3 else (101 + (day - 1) * 10) if FULL else 131 + (day - 1) * 3) + i
         if any(x["unit_id"] == uid and x.get("seq") == seq for x in qs): print("건너뜀", code, day, seq); continue
         role = "essay" if q["qtype"] == "essay" else "check"
         question, key = build(q, code, day, role)
