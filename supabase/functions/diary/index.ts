@@ -93,7 +93,7 @@ const ops: Record<string, (b: any) => Promise<unknown>> = {
   },
   // 성장 기록(영과고 준비): 시험·검사·수상·자격 기록 + 정리 글(growth_docs: ygh_overview, month:YYYY-MM:ygh, month:YYYY-MM:archive)
   async "diary.growth"() {
-    const [recs, docs, subj, errs, items, arith, lab, cur, cnt] = await Promise.all([
+    const [recs, docs, subj, errs, items, arith, lab, cur, cnt, kv] = await Promise.all([
       sql`select id, kind, to_char(date, 'YYYY-MM-DD') as date, when_label, title, org, result, detail, note, files, updated_at from public.growth_records order by date desc, created_at desc`,
       sql`select key, body, updated_at from public.growth_docs`,
       // 공부방 데이터(영과고 준비에 함께 정리, 지향 12/22): 처음 푼 문제의 정답률·오답 원인·스스로 시작·기초연산·시윤랩
@@ -108,8 +108,11 @@ const ops: Record<string, (b: any) => Promise<unknown>> = {
       sql`select distinct on (s.subject) s.subject, u.code, u.title, to_char(s.date, 'YYYY-MM-DD') as date from public.schedule_items s join public.units u on u.id = s.unit_id
         where s.subject is not null and s.date <= (now() at time zone 'Asia/Seoul')::date order by s.subject, s.date desc, s.seq desc`,
       sql`select subject, count(*)::int as n from public.schedule_items where subject in ('info', 'kvocab', 'grammar') and date <= (now() at time zone 'Asia/Seoul')::date group by subject`,
+      // 새 어휘(파트 101~)는 따로 쌓인다: 끝낸 회차의 마무리 퀴즈 + 깊게 보기 정답
+      sql`select count(*)::int as sessions, coalesce(sum(coalesce(final_total, 0) + coalesce(deep_total, 0)), 0)::int as n,
+        coalesce(sum(coalesce(final_correct, 0) + coalesce(deep_correct, 0)), 0)::int as ok from public.vocab_sessions where part_number >= 101 and completed_at is not null`,
     ]);
-    const study = { subjects: subj, errors: errs, ...items[0], arith: arith[0], lab, current: cur, sessions: Object.fromEntries(cnt.map((c: any) => [c.subject, c.n])) };
+    const study = { subjects: subj, errors: errs, ...items[0], arith: arith[0], lab, current: cur, sessions: Object.fromEntries(cnt.map((c: any) => [c.subject, c.n])), kvocab: kv[0] };
     const url = await sign(recs.flatMap((r: any) => r.files ?? []));
     return {
       records: recs.map((r: any) => ({ ...r, files: (r.files ?? []).map((p: string) => ({ path: p, url: url.get(p) ?? null })) })),
