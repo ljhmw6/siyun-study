@@ -93,7 +93,7 @@ const ops: Record<string, (b: any) => Promise<unknown>> = {
   },
   // 성장 기록(영과고 준비): 시험·검사·수상·자격 기록 + 정리 글(growth_docs: ygh_overview, month:YYYY-MM:ygh, month:YYYY-MM:archive)
   async "diary.growth"() {
-    const [recs, docs, subj, errs, items, arith, lab] = await Promise.all([
+    const [recs, docs, subj, errs, items, arith, lab, cur, cnt] = await Promise.all([
       sql`select id, kind, to_char(date, 'YYYY-MM-DD') as date, when_label, title, org, result, detail, note, files, updated_at from public.growth_records order by date desc, created_at desc`,
       sql`select key, body, updated_at from public.growth_docs`,
       // 공부방 데이터(영과고 준비에 함께 정리, 지향 12/22): 처음 푼 문제의 정답률·오답 원인·스스로 시작·기초연산·시윤랩
@@ -104,8 +104,12 @@ const ops: Record<string, (b: any) => Promise<unknown>> = {
         from public.schedule_items where status = 'done'`,
       sql`select count(*)::int as sessions, coalesce(sum(total), 0)::int as total, coalesce(sum(correct), 0)::int as correct from public.arith_sessions where completed`,
       sql`select 'lab' as w, title, status, to_char(created_at, 'YYYY-MM-DD') as date from lab.projects union all select 'inv', title, status, to_char(created_at, 'YYYY-MM-DD') from lab.inv_projects order by date desc`.catch(() => []),
+      // 과목별 지금 진도(오늘까지 일정에 나온 마지막 단원)와 지금까지 회차 수(인포그래픽용)
+      sql`select distinct on (s.subject) s.subject, u.code, u.title, to_char(s.date, 'YYYY-MM-DD') as date from public.schedule_items s join public.units u on u.id = s.unit_id
+        where s.subject is not null and s.date <= (now() at time zone 'Asia/Seoul')::date order by s.subject, s.date desc, s.seq desc`,
+      sql`select subject, count(*)::int as n from public.schedule_items where subject in ('info', 'kvocab', 'grammar') and date <= (now() at time zone 'Asia/Seoul')::date group by subject`,
     ]);
-    const study = { subjects: subj, errors: errs, ...items[0], arith: arith[0], lab };
+    const study = { subjects: subj, errors: errs, ...items[0], arith: arith[0], lab, current: cur, sessions: Object.fromEntries(cnt.map((c: any) => [c.subject, c.n])) };
     const url = await sign(recs.flatMap((r: any) => r.files ?? []));
     return {
       records: recs.map((r: any) => ({ ...r, files: (r.files ?? []).map((p: string) => ({ path: p, url: url.get(p) ?? null })) })),
