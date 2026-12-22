@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 420" font-family="Pretendard, 'Noto Sans KR', 'WenQuanYi Zen Hei', sans-serif">
+<rect width="760" height="420" rx="18" fill="#fffdf7"/>
+<text x="380" y="40" text-anchor="middle" font-size="24" font-weight="700" fill="#333">상의 2벌(A, B) × 하의 3벌(1, 2, 3)</text>
+<circle cx="120" cy="136.0" r="28" fill="#dcfce7" stroke="#16a34a" stroke-width="3"/><text x="120" y="145.0" text-anchor="middle" font-size="26" font-weight="800" fill="#166534">A</text>
+<line x1="148" y1="136.0" x2="352" y2="80.0" stroke="#94a3b8" stroke-width="2.5"/>
+<line x1="148" y1="136.0" x2="352" y2="136.0" stroke="#94a3b8" stroke-width="2.5"/>
+<line x1="148" y1="136.0" x2="352" y2="192.0" stroke="#94a3b8" stroke-width="2.5"/>
+<circle cx="120" cy="304.0" r="28" fill="#dcfce7" stroke="#16a34a" stroke-width="3"/><text x="120" y="313.0" text-anchor="middle" font-size="26" font-weight="800" fill="#166534">B</text>
+<line x1="148" y1="304.0" x2="352" y2="248.0" stroke="#94a3b8" stroke-width="2.5"/>
+<line x1="148" y1="304.0" x2="352" y2="304.0" stroke="#94a3b8" stroke-width="2.5"/>
+<line x1="148" y1="304.0" x2="352" y2="360.0" stroke="#94a3b8" stroke-width="2.5"/>
+<circle cx="380" cy="80.0" r="22" fill="#e0f2fe" stroke="#0369a1" stroke-width="3"/><text x="380" y="88.0" text-anchor="middle" font-size="22" font-weight="800" fill="#075985">1</text>
+<text x="420" y="88.0" font-size="20" fill="#333">→ A1</text>
+<circle cx="380" cy="136.0" r="22" fill="#e0f2fe" stroke="#0369a1" stroke-width="3"/><text x="380" y="144.0" text-anchor="middle" font-size="22" font-weight="800" fill="#075985">2</text>
+<text x="420" y="144.0" font-size="20" fill="#333">→ A2</text>
+<circle cx="380" cy="192.0" r="22" fill="#e0f2fe" stroke="#0369a1" stroke-width="3"/><text x="380" y="200.0" text-anchor="middle" font-size="22" font-weight="800" fill="#075985">3</text>
+<text x="420" y="200.0" font-size="20" fill="#333">→ A3</text>
+<circle cx="380" cy="248.0" r="22" fill="#e0f2fe" stroke="#0369a1" stroke-width="3"/><text x="380" y="256.0" text-anchor="middle" font-size="22" font-weight="800" fill="#075985">1</text>
+<text x="420" y="256.0" font-size="20" fill="#333">→ B1</text>
+<circle cx="380" cy="304.0" r="22" fill="#e0f2fe" stroke="#0369a1" stroke-width="3"/><text x="380" y="312.0" text-anchor="middle" font-size="22" font-weight="800" fill="#075985">2</text>
+<text x="420" y="312.0" font-size="20" fill="#333">→ B2</text>
+<circle cx="380" cy="360.0" r="22" fill="#e0f2fe" stroke="#0369a1" stroke-width="3"/><text x="380" y="368.0" text-anchor="middle" font-size="22" font-weight="800" fill="#075985">3</text>
+<text x="420" y="368.0" font-size="20" fill="#333">→ B3</text>
+<text x="380" y="405" text-anchor="middle" font-size="18" fill="#555">상의마다 하의 3가지 → 2 × 3 = 6가지</text></svg>

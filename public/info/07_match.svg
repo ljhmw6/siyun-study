@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 420" font-family="Pretendard, 'Noto Sans KR', 'WenQuanYi Zen Hei', sans-serif">
+<rect width="760" height="420" rx="18" fill="#fffdf7"/>
+<text x="380" y="40" text-anchor="middle" font-size="24" font-weight="700" fill="#333">성냥개비 정사각형 이어 붙이기</text>
+<line x1="60" y1="80" x2="60" y2="150" stroke="#d97706" stroke-width="9" stroke-linecap="round"/>
+<!-- c="60" cy="150" -->
+<line x1="60" y1="80" x2="130" y2="80" stroke="#d97706" stroke-width="9" stroke-linecap="round"/>
+<!-- c="130" cy="80" -->
+<line x1="60" y1="150" x2="130" y2="150" stroke="#d97706" stroke-width="9" stroke-linecap="round"/>
+<!-- c="130" cy="150" -->
+<line x1="130" y1="80" x2="130" y2="150" stroke="#d97706" stroke-width="9" stroke-linecap="round"/>
+<!-- c="130" cy="150" -->
+<text x="330" y="125" font-size="22" fill="#333">정사각형 1개 → 성냥개비 <tspan font-weight="800" fill="#b45309">4개</tspan></text>
+<line x1="60" y1="185" x2="60" y2="255" stroke="#d97706" stroke-width="9" stroke-linecap="round"/>
+<!-- c="60" cy="255" -->
+<line x1="60" y1="185" x2="130" y2="185" stroke="#d97706" stroke-width="9" stroke-linecap="round"/>
+<!-- c="130" cy="185" -->
+<line x1="60" y1="255" x2="130" y2="255" stroke="#d97706" stroke-width="9" stroke-linecap="round"/>
+<!-- c="130" cy="255" -->
+<line x1="130" y1="185" x2="130" y2="255" stroke="#d97706" stroke-width="9" stroke-linecap="round"/>
+<!-- c="130" cy="255" -->
+<line x1="130" y1="185" x2="200" y2="185" stroke="#dc2626" stroke-width="9" stroke-linecap="round"/>
+<!-- c="200" cy="185" -->
+<line x1="130" y1="255" x2="200" y2="255" stroke="#dc2626" stroke-width="9" stroke-linecap="round"/>
+<!-- c="200" cy="255" -->
+<line x1="200" y1="185" x2="200" y2="255" stroke="#dc2626" stroke-width="9" stroke-linecap="round"/>
+<!-- c="200" cy="255" -->
+<text x="330" y="230" font-size="22" fill="#333">정사각형 2개 → 성냥개비 <tspan font-weight="800" fill="#b45309">7개</tspan></text>
+<text x="330" y="258" font-size="18" fill="#dc2626">빨간 3개가 새로!</text>
+<line x1="60" y1="290" x2="60" y2="360" stroke="#d97706" stroke-width="9" stroke-linecap="round"/>
+<!-- c="60" cy="360" -->
+<line x1="60" y1="290" x2="130" y2="290" stroke="#d97706" stroke-width="9" stroke-linecap="round"/>
+<!-- c="130" cy="290" -->
+<line x1="60" y1="360" x2="130" y2="360" stroke="#d97706" stroke-width="9" stroke-linecap="round"/>
+<!-- c="130" cy="360" -->
+<line x1="130" y1="290" x2="130" y2="360" stroke="#d97706" stroke-width="9" stroke-linecap="round"/>
+<!-- c="130" cy="360" -->
+<line x1="130" y1="290" x2="200" y2="290" stroke="#d97706" stroke-width="9" stroke-linecap="round"/>
+<!-- c="200" cy="290" -->
+<line x1="130" y1="360" x2="200" y2="360" stroke="#d97706" stroke-width="9" stroke-linecap="round"/>
+<!-- c="200" cy="360" -->
+<line x1="200" y1="290" x2="200" y2="360" stroke="#d97706" stroke-width="9" stroke-linecap="round"/>
+<!-- c="200" cy="360" -->
+<line x1="200" y1="290" x2="270" y2="290" stroke="#dc2626" stroke-width="9" stroke-linecap="round"/>
+<!-- c="270" cy="290" -->
+<line x1="200" y1="360" x2="270" y2="360" stroke="#dc2626" stroke-width="9" stroke-linecap="round"/>
+<!-- c="270" cy="360" -->
+<line x1="270" y1="290" x2="270" y2="360" stroke="#dc2626" stroke-width="9" stroke-linecap="round"/>
+<!-- c="270" cy="360" -->
+<text x="330" y="335" font-size="22" fill="#333">정사각형 3개 → 성냥개비 <tspan font-weight="800" fill="#b45309">10개</tspan></text>
+<text x="330" y="363" font-size="18" fill="#dc2626">빨간 3개가 새로!</text>
+<text x="380" y="400" text-anchor="middle" font-size="18" fill="#555">맨 왼쪽 세로 1개 + 정사각형마다 3개 → 3×□+1</text></svg>

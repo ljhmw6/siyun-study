@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 260" font-family="Pretendard, 'Noto Sans KR', 'WenQuanYi Zen Hei', sans-serif">
+<rect width="760" height="260" rx="18" fill="#fffdf7"/>
+<text x="380" y="40" text-anchor="middle" font-size="24" font-weight="700" fill="#333">range(2, 6)이 만드는 수</text>
+<g transform="translate(-33,0)">
+<rect x="60" y="90" width="66" height="66" rx="12" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="3"/>
+<text x="93" y="135" text-anchor="middle" font-size="30" font-weight="800" fill="#94a3b8">0</text>
+<rect x="140" y="90" width="66" height="66" rx="12" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="3"/>
+<text x="173" y="135" text-anchor="middle" font-size="30" font-weight="800" fill="#94a3b8">1</text>
+<rect x="220" y="90" width="66" height="66" rx="12" fill="#bae6fd" stroke="#0369a1" stroke-width="3"/>
+<text x="253" y="135" text-anchor="middle" font-size="30" font-weight="800" fill="#0c4a6e">2</text>
+<rect x="300" y="90" width="66" height="66" rx="12" fill="#bae6fd" stroke="#0369a1" stroke-width="3"/>
+<text x="333" y="135" text-anchor="middle" font-size="30" font-weight="800" fill="#0c4a6e">3</text>
+<rect x="380" y="90" width="66" height="66" rx="12" fill="#bae6fd" stroke="#0369a1" stroke-width="3"/>
+<text x="413" y="135" text-anchor="middle" font-size="30" font-weight="800" fill="#0c4a6e">4</text>
+<rect x="460" y="90" width="66" height="66" rx="12" fill="#bae6fd" stroke="#0369a1" stroke-width="3"/>
+<text x="493" y="135" text-anchor="middle" font-size="30" font-weight="800" fill="#0c4a6e">5</text>
+<rect x="540" y="90" width="66" height="66" rx="12" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="3"/>
+<text x="573" y="135" text-anchor="middle" font-size="30" font-weight="800" fill="#94a3b8">6</text>
+<rect x="620" y="90" width="66" height="66" rx="12" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="3"/>
+<text x="653" y="135" text-anchor="middle" font-size="30" font-weight="800" fill="#94a3b8">7</text>
+<rect x="700" y="90" width="66" height="66" rx="12" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="3"/>
+<text x="733" y="135" text-anchor="middle" font-size="30" font-weight="800" fill="#94a3b8">8</text>
+<text x="253" y="80" text-anchor="middle" font-size="17" fill="#0369a1" font-weight="700">시작 2 ▼</text>
+<text x="573" y="80" text-anchor="middle" font-size="17" fill="#dc2626" font-weight="700">끝 6 (안 들어가!) ▼</text>
+<line x1="550" y1="92" x2="618" y2="154" stroke="#dc2626" stroke-width="4"/><line x1="618" y1="92" x2="550" y2="154" stroke="#dc2626" stroke-width="4"/>
+</g>
+<text x="380" y="200" text-anchor="middle" font-size="22" fill="#333">→ 2, 3, 4, 5 (모두 6 - 2 = <tspan font-weight="800">4개</tspan>)</text>
+<text x="380" y="235" text-anchor="middle" font-size="17" fill="#555">1부터 n까지 하려면 range(1, n + 1)</text></svg>
