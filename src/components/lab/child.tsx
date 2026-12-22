@@ -30,6 +30,8 @@ export function LabApp({ api, start }: { api: Api; start?: string | null }) {
         <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-400 text-lg font-black text-slate-900">S</span>
           <div className="flex-1"><b className="text-lg tracking-tight">{LAB_NAME}</b><p className="text-xs text-slate-300">생각을 시작하고, 끝까지 완성하다.</p></div>
+          {/* 공부방으로 돌아가기(12/22 지향): 공부방 키는 같은 기기에 따로 저장돼 있어 주소만 옮기면 된다 */}
+          <a href="/c" className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl bg-white/10 px-3 text-sm font-semibold text-white hover:bg-white/20">📚 공부방</a>
         </div>
       </header>
       <main className="mx-auto max-w-5xl px-4 pt-5">
