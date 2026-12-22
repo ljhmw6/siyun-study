@@ -28,7 +28,9 @@ export function InfoLesson({ itemId, lessonId, api, say, onState, confirm }: { i
   if (g.wait) return <Card className="text-center text-lg text-slate-600">🌟 오늘은 이미 한 회차를 끝냈어. 다음 회차는 다음 정보 시간에 하자!</Card>;
   const { lesson, progress } = g;
   const review = progress.is_review;
-  const steps = STEPS.filter(([k]) => !(review && k === "essay"));
+  const supp = !!lesson.supp_week; // 토요일 보충: 학습 자료 다시 보기 + 새 문제(실습 없음)
+  const noEssay = review || !(g.writing ?? []).length;
+  const steps = STEPS.filter(([k]) => !(noEssay && k === "essay")).map(([k, label]) => [k, supp && k === "concept" ? "다시 공부" : label] as const);
   const sections: Any[] = lesson.sections ?? [];
   const conceptSecs = sections.filter((s) => s.key !== "example");
   const exampleSecs = sections.filter((s) => s.key === "example");
@@ -49,18 +51,19 @@ export function InfoLesson({ itemId, lessonId, api, say, onState, confirm }: { i
   return (
     <div>
       <Card className="mb-3 bg-gradient-to-br from-sky-50 to-white">
-        <p className="text-sm font-bold text-sky-700">{lesson.week_no}주차 · {lesson.kind === "python" ? "🐍 Python" : "🧠 수학·논리"}{lesson.part_title ? ` · ${lesson.part_title}` : ""}{review ? " · 복습" : ""}</p>
-        <h3 className="text-2xl font-extrabold"><span className="text-sky-600">{lesson.lesson_number}회차</span> {lesson.title}</h3>
+        {supp ? <p className="text-sm font-bold text-amber-700">📚 토요일 보충 · 학습 자료 다시 공부</p>
+          : <p className="text-sm font-bold text-sky-700">{lesson.week_no}주차 · {lesson.kind === "python" ? "🐍 Python" : "🧠 수학·논리"}{lesson.part_title ? ` · ${lesson.part_title}` : ""}{review ? " · 복습" : ""}</p>}
+        <h3 className="text-2xl font-extrabold">{supp ? <span className="text-amber-600">보충</span> : <span className="text-sky-600">{lesson.lesson_number}회차</span>} {lesson.title}</h3>
         {(lesson.objectives ?? []).length > 0 && <ul className="mt-2 grid gap-1">{lesson.objectives.map((o: string, i: number) => <li key={i} className="text-lg text-slate-700">🎯 {o}</li>)}</ul>}
       </Card>
-      <nav className="mb-4 grid grid-cols-4 gap-1.5">{steps.map(([k, label], i) => {
+      <nav className={`mb-4 grid gap-1.5 ${steps.length === 4 ? "grid-cols-4" : "grid-cols-3"}`}>{steps.map(([k, label], i) => {
         const on = step === k, ok = reached(k);
         return <button key={k} disabled={!ok} onClick={() => go(k)} className={`flex min-h-14 flex-col items-center justify-center rounded-2xl text-base font-bold transition ${on ? "bg-sky-600 text-white shadow" : ok ? "bg-white text-sky-700 ring-1 ring-sky-200" : "bg-slate-100 text-slate-400"}`}><span className="text-xs opacity-80">{i + 1}</span>{label}</button>;
       })}</nav>
 
       {step === "concept" && <Paged secs={conceptSecs} sub={sub} setSub={setSub} empty="개념 설명을 준비하고 있어." onNext={() => go("example")} nextLabel="같이 풀어 보기" />}
       {step === "example" && <Paged secs={exampleSecs} sub={sub} setSub={setSub} empty="예시를 준비하고 있어." onPrev={() => go("concept")} onNext={() => go("quiz", progress.quiz_index ?? 0)} nextLabel="확인 문제 풀기" />}
-      {step === "quiz" && <Quiz g={g} setG={setG} api={api} say={say} onWriting={() => go("essay")} onBack={() => go("concept")} review={review} />}
+      {step === "quiz" && <Quiz g={g} setG={setG} api={api} say={say} onWriting={() => go("essay")} onBack={() => go("concept")} review={review} noEssay={noEssay} reload={load} />}
       {step === "essay" && !review && <Essay g={g} api={api} say={say} reload={load} confirm={confirm} />}
     </div>
   );
@@ -85,7 +88,7 @@ function Paged({ secs, sub, setSub, empty, onPrev, onNext, nextLabel }: Any) {
 
 const LEVEL: Record<string, string> = { basic: "기본", apply: "적용", think: "생각" };
 
-function Quiz({ g, setG, api, say, onWriting, onBack, review }: Any) {
+function Quiz({ g, setG, api, say, onWriting, onBack, review, noEssay, reload }: Any) {
   const { quiz, state, progress } = g;
   const firstOpen = quiz.findIndex((q: Any) => !state[q.id]?.done);
   const [i, setI] = useState<number>(() => Math.min(progress.quiz_index ?? 0, Math.max(0, firstOpen === -1 ? quiz.length - 1 : firstOpen)));
@@ -103,7 +106,8 @@ function Quiz({ g, setG, api, say, onWriting, onBack, review }: Any) {
       setG((x: Any) => ({ ...x, state: { ...x.state, [q.id]: r.state }, progress: { ...x.progress, status: r.finished && !review ? "essay" : x.progress.status } }));
       setV(null);
       const c = (r.coins ?? []).map((k: Any) => `+${k.xp}`).join(" ");
-      if (r.finished) say(review ? "복습 문제 끝! 잘했어" : `확인 문제 끝!${c ? ` 코인 ${c}` : ""} 이제 실습만 남았어`);
+      if (r.finished) say(review ? "복습 문제 끝! 잘했어" : noEssay ? `보충 문제 끝! 수고했어${c ? ` · 코인 ${c}` : ""}` : `확인 문제 끝!${c ? ` 코인 ${c}` : ""} 이제 실습만 남았어`);
+      if (r.finished && noEssay && !review) await reload(); // 실습 없는 보충은 여기서 끝 → '다 했어' 버튼
     } catch (e) { say(e instanceof Error ? e.message : "다시 해 줘"); } finally { setBusy(false); }
   };
   const move = async (n: number) => { setI(n); setV(null); window.scrollTo({ top: 0, behavior: "smooth" }); await api("info.step", { progress_id: progress.id, step: "quiz", quiz_index: n }).catch(() => {}); };
@@ -129,7 +133,7 @@ function Quiz({ g, setG, api, say, onWriting, onBack, review }: Any) {
       <div className="flex gap-2">
         {!st.done && <Btn size="lg" className="flex-1" disabled={empty || busy} onClick={submit}>{triedWrong ? "다시 내기" : "답 내기"}</Btn>}
         {st.done && i < quiz.length - 1 && <Btn size="lg" className="flex-1" onClick={() => move(i + 1)}>다음 문제 →</Btn>}
-        {st.done && i === quiz.length - 1 && allDone && (review ? <p className="flex-1 self-center text-center text-lg font-semibold text-emerald-700">복습 끝! 🎉</p> : <Btn size="lg" className="flex-1" onClick={onWriting}>실습하러 가기 →</Btn>)}
+        {st.done && i === quiz.length - 1 && allDone && (noEssay ? <p className="flex-1 self-center text-center text-lg font-semibold text-emerald-700">{review ? "복습 끝! 🎉" : "보충 끝! 🎉"}</p> : <Btn size="lg" className="flex-1" onClick={onWriting}>실습하러 가기 →</Btn>)}
         {st.done && i === quiz.length - 1 && !allDone && <Btn size="lg" className="flex-1" onClick={() => move(firstOpen)}>안 푼 문제로 →</Btn>}
       </div>
     </div>

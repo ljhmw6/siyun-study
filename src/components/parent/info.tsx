@@ -24,13 +24,15 @@ export function InfoAdmin({ api, say }: P) {
   const load = useCallback(async () => setO(await api("info.overview")), [api]);
   useEffect(() => { load(); }, [load]);
   if (!o) return <Loading />;
-  const ls: Any[] = o.lessons;
+  const all: Any[] = o.lessons;
+  const ls: Any[] = all.filter((l) => !l.supp_week); // 정규 회차(토요일 보충은 아래 주별 정답률에)
+  const weeks: Any[] = o.weeks ?? [];
   const done = ls.filter((l) => l.status === "done").length;
   const cur = ls.find((l) => l.status !== "done" && l.review_status === "approved");
   const answered = ls.flatMap((l) => l.quiz).filter((q: Any) => q.correct_first !== null);
   const rate = answered.length ? Math.round((answered.filter((q: Any) => q.correct_first).length / answered.length) * 100) : null;
   const drafts = ls.filter((l) => l.review_status === "draft" && l.quiz_count > 0);
-  const sel = ls.find((l) => l.id === open);
+  const sel = all.find((l) => l.id === open);
   return (
     <>
       <h2 className="mb-1 text-xl font-extrabold tracking-tight text-slate-900">정보 38회차</h2>
@@ -40,6 +42,19 @@ export function InfoAdmin({ api, say }: P) {
         <Card className="order-last col-span-2 min-w-0 p-3 sm:order-none sm:col-span-1 sm:p-4"><p className="text-sm text-slate-500">지금 회차</p><p className="line-clamp-2 font-bold sm:text-lg">{cur ? `#${cur.n} ${cur.title}` : "준비된 회차 없음"}</p>{cur && <Pill tone={ST[cur.status]?.[1] ?? "slate"}>{ST[cur.status]?.[0]}</Pill>}</Card>
         <Card className="min-w-0 p-3 sm:p-4"><p className="text-sm text-slate-500">첫 시도 정답률</p><p className="text-3xl font-extrabold text-emerald-600">{rate ?? "-"}{rate != null && <span className="text-lg">%</span>}</p><p className="text-xs text-slate-400">확인 {answered.length}문제 기준</p></Card>
       </div>
+      <Card className="mt-3 p-3 sm:p-4">
+        <div className="flex flex-wrap items-center gap-2"><p className="flex-1 font-bold">📅 주별 정답률 · 토요일 보충</p>
+          <Btn kind="soft" size="sm" onClick={async () => { await api("info.supp_set", { on: !o.supp_on }); say(o.supp_on ? "토요일 보충을 껐어요" : "토요일 보충을 켰어요"); load(); }}>{o.supp_on ? "보충 끄기" : "보충 켜기"}</Btn></div>
+        <p className="mt-1 text-sm text-slate-500">{o.supp_on ? `그 주 확인 문제 첫 시도 정답률이 ${o.pass}% 미만이면 토요일 0시에 학습 자료 다시 보기 + 새 문제로 보충을 자동으로 넣어요.` : "지금은 토요일 보충이 꺼져 있어요."}</p>
+        <div className="mt-2 grid gap-1.5">{weeks.map((w) => (
+          <div key={w.week_start} className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-slate-50 px-3 py-2">
+            <span className="w-24 shrink-0 text-sm text-slate-500">{md(w.week_start)} 주</span>
+            <span className={`text-lg font-extrabold ${w.rate < o.pass ? "text-rose-600" : "text-emerald-600"}`}>{w.rate}%</span>
+            <span className="text-sm text-slate-500">{w.correct}/{w.total} · {w.lessons.map((n: number) => `#${n}`).join(" ")}</span>
+            <span className="ml-auto">{w.supp ? <button onClick={() => setOpen(w.supp.id)}><Pill tone={w.supp.status === "done" ? "green" : "amber"}>보충 {w.supp.status === "done" ? `끝 ${w.supp.quiz_correct}/${w.supp.quiz_total}` : ST[w.supp.status]?.[0] ?? "토요일"}</Pill></button> : w.rate < o.pass ? <Pill tone="amber">토요일 보충 예정</Pill> : <Pill tone="green">통과</Pill>}</span>
+          </div>
+        ))}{!weeks.length && <p className="text-sm text-slate-400">아직 확인 문제를 다 푼 주가 없어요.</p>}</div>
+      </Card>
       {drafts.length > 0 && <Card className="mt-3 bg-amber-50 ring-amber-200">✋ 승인 기다리는 회차 {drafts.length}개: {drafts.map((l) => <button key={l.id} className="mr-2 font-semibold text-amber-800 underline" onClick={() => setOpen(l.id)}>#{l.n}</button>)} · 승인해야 시윤이 화면에 나와요.</Card>}
       <div className="mt-4"><Segmented items={[["progress", "회차별"], ["weak", "자주 틀리는 개념"], ["writing", "실습 기록"]]} active={view} onChange={setView} /></div>
 
@@ -106,7 +121,7 @@ function LessonDetail({ l, api, say, onClose, reload }: Any) {
   return (
     <div className="fixed inset-0 z-40 overflow-y-auto bg-slate-900/40 p-3 backdrop-blur-sm" onClick={onClose}>
       <div className="mx-auto my-4 max-w-3xl rounded-3xl bg-white p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="mb-2 flex items-start gap-2"><div className="min-w-0 flex-1"><p className="text-sm text-slate-500">{l.week}주차 · {l.kind === "python" ? "Python" : "수학·논리"}{l.part_title ? ` · ${l.part_title}` : ""}</p><h2 className="text-2xl font-extrabold">#{l.n} {l.title}</h2>{l.source_ref && <p className="text-xs text-slate-400">원본: {l.source_ref}</p>}</div><Btn kind="sub" size="sm" onClick={onClose}>닫기</Btn></div>
+        <div className="mb-2 flex items-start gap-2"><div className="min-w-0 flex-1"><p className="text-sm text-slate-500">{l.supp_week ? `토요일 보충 · ${md(l.supp_week)} 주 (새 문제는 자동으로 만들어 바로 내요)` : `${l.week}주차 · ${l.kind === "python" ? "Python" : "수학·논리"}${l.part_title ? ` · ${l.part_title}` : ""}`}</p><h2 className="text-2xl font-extrabold">{l.supp_week ? "보충" : `#${l.n}`} {l.title}</h2>{l.source_ref && <p className="text-xs text-slate-400">원본: {l.source_ref}</p>}</div><Btn kind="sub" size="sm" onClick={onClose}>닫기</Btn></div>
         <Segmented items={[["record", "학습 기록"], ["content", "내용 미리보기"]]} active={tab} onChange={setTab} />
         {tab === "record" && <div className="mt-3">
           <p className="mb-2"><Pill tone={ST[l.status]?.[1] ?? "slate"}>{ST[l.status]?.[0]}</Pill> {l.date && <span className="ml-1 text-slate-600">배정 {md(l.date)}</span>} {l.started_at && <span className="ml-1 text-slate-600">· 시작 {md(kst(l.started_at))}</span>} {l.completed_at && <span className="ml-1 text-slate-600">· 완료 {md(kst(l.completed_at))}</span>}</p>
@@ -120,7 +135,7 @@ function LessonDetail({ l, api, say, onClose, reload }: Any) {
           ))}
           {l.writing.length > 0 && <><H>생각 쓰기·코드 (원문)</H>{l.writing.map((w: Any) => <WritingRow key={w.id} w={w} />)}<p className="text-sm text-slate-500">맞음/다시 채점은 채점 탭에서 해요. 기록할 때 혼자 했는지, 한 번 더 시도해서 했는지, 도움을 받았는지 한마디에 적어 두면 보고서에 쓰여요.</p></>}
           {l.reviews.length > 0 && <p className="mt-2 text-sm text-slate-600">복습 {l.reviews.length}번: {l.reviews.map((r: Any) => r.quiz_total ? `${r.quiz_correct}/${r.quiz_total}` : "진행 중").join(", ")}</p>}
-          {l.status === "done" && <div className="mt-3 flex flex-col gap-2 rounded-2xl bg-indigo-50 p-3 sm:flex-row sm:items-center"><span className="flex-1 text-sm">이 회차를 다시 하도록 지정해요(첫 기록은 그대로 남아요).</span><input type="date" className={inputCls + " sm:max-w-44"} value={date} onChange={(e) => setDate(e.target.value)} /><Btn size="sm" onClick={async () => { await api("info.assign_review", { lesson_id: l.id, date }); say("복습 칸을 넣었어요"); }}>복습 지정</Btn></div>}
+          {l.status === "done" && !l.supp_week && <div className="mt-3 flex flex-col gap-2 rounded-2xl bg-indigo-50 p-3 sm:flex-row sm:items-center"><span className="flex-1 text-sm">이 회차를 다시 하도록 지정해요(첫 기록은 그대로 남아요).</span><input type="date" className={inputCls + " sm:max-w-44"} value={date} onChange={(e) => setDate(e.target.value)} /><Btn size="sm" onClick={async () => { await api("info.assign_review", { lesson_id: l.id, date }); say("복습 칸을 넣었어요"); }}>복습 지정</Btn></div>}
         </div>}
         {tab === "content" && <div className="mt-3">
           {!full ? <Loading /> : <>
