@@ -52,7 +52,7 @@ async function reportData(start: string, end: string, kind: "weekly" | "monthly"
     parent.compare({ from: start }),
     parent["kpso.stats"]({}).catch(() => null),
     d().from("ai_outputs").select("feature,target,output,edited_output,created_at").in("feature", ["weekly_report", "monthly_report"]).eq("status", "approved").lt("created_at", end + "T23:59:59").order("created_at", { ascending: false }).limit(kind === "weekly" ? 6 : 8),
-    d().from("daily_notes").select("date,tags,good,hard,note").gte("date", histFrom).lt("date", start).order("date"),
+    d().from("daily_notes").select("date,tags,behavior,good,hard,note").gte("date", histFrom).lt("date", start).order("date"),
     d().from("solve_analyses").select("subject,solved_on,attempt_kind,answer_correct,reasoning,a,ai_outputs(status)").gte("solved_on", histFrom).lt("solved_on", start),
     d().from("ef_observations").select("date,domain,level,delay_min,prompts,intervention").gte("date", histFrom).lt("date", start),
     d().from("wrong_items").select("id,subject,question_id,status,created_at,resolved_at").lte("created_at", end + "T23:59:59"),
@@ -65,7 +65,7 @@ async function reportData(start: string, end: string, kind: "weekly" | "monthly"
   const errNow = count(raw.solve_analyses.map((x: any) => x.a?.error_type));
   const errBefore = count(saBefore.map((x) => x.a?.error_type));
   const itemDays = new Set(((raw.items ?? []) as any[]).map((i) => i.date));
-  const noteDays = ((raw.parent_daily_notes ?? []) as any[]).filter((n) => (n.tags ?? []).length || n.good || n.hard || n.note).map((n) => n.date);
+  const noteDays = ((raw.parent_daily_notes ?? []) as any[]).filter((n) => (n.tags ?? []).length || n.behavior || n.good || n.hard || n.note).map((n) => n.date);
   return {
     period: {
       from: start, to: end, today: seoulToday(),
@@ -221,7 +221,7 @@ export const parentAi: Record<string, H> = {
       try {
         if (r.t === "day" && /^\d{4}-\d{2}-\d{2}$/.test(String(r.date))) {
           const [note, items, ef, mood] = await Promise.all([
-            d().from("daily_notes").select("tags,good,hard,note").eq("date", r.date).maybeSingle(),
+            d().from("daily_notes").select("tags,behavior,good,hard,note").eq("date", r.date).maybeSingle(),
             d().from("schedule_items").select("id,kind,subject,title,status,start_time,started_at,completed_at,self_started").eq("date", r.date).order("seq"),
             d().from("ef_observations").select("domain,level,delay_min,prompts,intervention,memo").eq("date", r.date),
             d().from("mood_logs").select("*").eq("date", r.date),

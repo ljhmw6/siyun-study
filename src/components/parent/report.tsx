@@ -21,7 +21,7 @@ function Evidence({ refs, api }: { refs: Any[]; api: Api }) {
           <p className="font-semibold text-slate-700">{x.ref?.label ?? x.ref?.date ?? x.ref?.t}</p>
           {x.error && <p className="text-rose-600">불러오지 못했어요: {x.error}</p>}
           {x.day && <div>
-            {x.day.note ? <p>{arr(x.day.note.tags).join(" · ")}{x.day.note.good ? ` / 잘한 점: ${x.day.note.good}` : ""}{x.day.note.hard ? ` / 어려웠던 점: ${x.day.note.hard}` : ""}{x.day.note.note ? ` / ${x.day.note.note}` : ""}</p> : <p className="text-slate-500">부모 행동 기록 없음</p>}
+            {x.day.note ? <p>{x.day.note.behavior ? `${x.day.note.behavior} ` : ""}{arr(x.day.note.tags).join(" · ")}{x.day.note.good ? ` / 잘한 점: ${x.day.note.good}` : ""}{x.day.note.hard ? ` / 어려웠던 점: ${x.day.note.hard}` : ""}{x.day.note.note ? ` / ${x.day.note.note}` : ""}</p> : <p className="text-slate-500">부모 행동 기록 없음</p>}
             <ul className="ml-4 list-disc">{arr(x.day.items).map((it: Any) => <li key={it.id}>{it.title} · {ITEM_STATUS[it.status] ?? it.status}{it.self_started ? " · 스스로 시작" : ""}{it.events?.length ? ` · ${it.events.map((e: string) => EV[e] ?? e).join(", ")}` : ""}</li>)}</ul>
           </div>}
           {x.item && <p>{x.item.date} {x.item.title} · {ITEM_STATUS[x.item.status] ?? x.item.status}{x.item.start_time ? ` · 계획 ${String(x.item.start_time).slice(0, 5)}` : ""}{x.item.started_at ? ` · 시작 ${new Date(x.item.started_at).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}` : ""}{x.item.completed_at ? ` · 끝 ${new Date(x.item.completed_at).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}` : ""}{arr(x.item.events).length ? ` · ${arr(x.item.events).map((e: Any) => EV[e.kind] ?? e.kind).join(", ")}` : ""}</p>}
