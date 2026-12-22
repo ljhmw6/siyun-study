@@ -9,6 +9,15 @@ DRY = "--dry" in sys.argv
 mods = [importlib.import_module(m) for m in sys.argv[2:] if not m.startswith("--")]
 NS = uuid.UUID("7c1e2d3f-4a5b-4c6d-8e9f-a0b1c2d3e4f5")
 FIX_HANJA = {"전체": "全體", "신뢰": "信賴", "검증": "檢證"}  # 자료 표기 오류 바로잡기
+# 자료 '핵심 뜻'의 어근 표기 오류 바로잡기(깊게 보기 설명과 맞춤)
+FIX_DICT = {
+    "추구": "[追 쫓을 추] 목적을 이룰 때까지 뒤쫓아 구함. 가치나 이상을 끝까지 찾아 나섬.",
+    "대안": "[代 대신할 대] 어떤 안을 대신할 수 있는 새로운 방안.",
+    "대비": "[對 마주할 대] 두 가지의 차이를 밝히기 위하여 서로 맞대어 비교함. (※ '미리 준비함'의 대비는 對備로 다른 낱말)",
+    "타산적": "[打 셈할 타] 자기에게 이익이 되는지 손해가 되는지만을 먼저 따지고 계산하는 태도.",
+    "타협": "[妥 온당할 타] 어떤 일을 해결하기 위하여 서로 양보하여 협의함.",
+    "배려": "[配 나눌 배·慮 생각할 려] 남의 처지를 헤아려 도와주거나 보살펴 주려고 마음을 씀.",
+}
 
 
 def call(fn, op, args):
@@ -39,7 +48,7 @@ rows, qs, ks = [], [], []
 for p in parts:
     for i, w in enumerate(p["words"], 1):
         k = (p["part"], w["word"])
-        ex = {"hanja": FIX_HANJA.get(w["word"], w["hanja"]), "dict": w["meaning"], "theme": p["title"]}
+        ex = {"hanja": FIX_HANJA.get(w["word"], w["hanja"]), "dict": FIX_DICT.get(w["word"], w["meaning"]), "theme": p["title"]}
         deep = dict(W.get(k, {}))
         sent = deep.pop("sentence", None)
         ex.update(deep)
@@ -60,6 +69,9 @@ for pn in sorted({k[0] for k in W}):
     vs = [v for (pp, _), v in W.items() if pp == pn]
     c = sum(1 for v in vs if v.get("core")); f = sum(1 for v in vs if v.get("final")); s = sum(1 for v in vs if v.get("sentence"))
     assert (c, f, s) == (3, 5, 2), (pn, c, f, s)
+    # 두 번째 묶음(5~8번) 짝 맞추기는 extra.syn[0]을 쓰므로 모든 단어에 syn이 있어야 함
+    no_syn = [w for (pp, w), v in W.items() if pp == pn and not v.get("syn")]
+    assert not no_syn, (pn, no_syn)
 print(f"단어 {len(rows)}개, 깊게 보기 {len(W)}개, 문장 만들기 {len(qs)}개")
 if DRY:
     print(json.dumps(rows[0], ensure_ascii=False)[:600]); sys.exit()
