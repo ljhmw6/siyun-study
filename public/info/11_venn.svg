@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 400" font-family="Pretendard, 'Noto Sans KR', 'WenQuanYi Zen Hei', sans-serif">
+  <rect width="760" height="400" rx="18" fill="#fffdf7"/>
+  <text x="380" y="40" text-anchor="middle" font-size="24" font-weight="700" fill="#333">축구 좋아함 F와 농구 좋아함 B</text>
+  <circle cx="300" cy="210" r="140" fill="#bbf7d0" fill-opacity="0.7" stroke="#16a34a" stroke-width="3"/>
+  <circle cx="460" cy="210" r="140" fill="#bae6fd" fill-opacity="0.7" stroke="#0369a1" stroke-width="3"/>
+  <text x="200" y="95" text-anchor="middle" font-size="22" font-weight="800" fill="#166534">F ⚽</text>
+  <text x="560" y="95" text-anchor="middle" font-size="22" font-weight="800" fill="#075985">B 🏀</text>
+  <g font-size="30" font-weight="700" fill="#333" text-anchor="middle">
+    <text x="230" y="190">가</text><text x="250" y="260">라</text>
+    <text x="380" y="190">나</text><text x="380" y="260">다</text>
+    <text x="530" y="225">마</text>
+  </g>
+  <text x="230" y="300" text-anchor="middle" font-size="16" fill="#166534">축구만</text>
+  <text x="380" y="300" text-anchor="middle" font-size="16" font-weight="700" fill="#7c2d12">겹친 곳 = 교집합</text>
+  <text x="530" y="300" text-anchor="middle" font-size="16" fill="#075985">농구만</text>
+  <text x="380" y="385" text-anchor="middle" font-size="18" fill="#555">두 원 전체(겹친 곳은 한 번만) = 합집합 {가, 나, 다, 라, 마}</text>
+</svg>

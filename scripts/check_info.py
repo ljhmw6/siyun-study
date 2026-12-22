@@ -41,9 +41,8 @@ for mod in sys.argv[1:]:
             for t in w["tests"]:
                 rc, out, err = run(w["example"], t["input"] + "\n")
                 if rc or out.strip() != t["output"].strip(): fail(f"실습 예시 답 테스트 실패 in={t['input']!r} out={out!r} err={err[-200:]}")
-            for t in w["tests"]:
-                rc, out, _ = run(w["starter"], t["input"] + "\n")
-                if rc == 0 and out.strip() == t["output"].strip(): fail("시작 코드만으로 테스트 통과")
+            if all((lambda r: r[0] == 0 and r[1].strip() == t["output"].strip())(run(w["starter"], t["input"] + "\n")) for t in w["tests"]):
+                fail("시작 코드만으로 테스트 모두 통과")
         for s in L["sections"]:
             for b in s["blocks"]:
                 if b.get("t") == "code" and b.get("run"):
