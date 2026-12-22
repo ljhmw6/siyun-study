@@ -92,7 +92,7 @@ LESSONS.append(dict(
    CMP_RULE,
   ]),
   sec("structure", "주의할 점", [
-   table(["규칙", "바른 예", "틀린 예"], [["more와 -er 중 하나만", "heavier / more useful", "more heavier / usefuller"], ["than 뒤엔 비교 대상", "taller **than me**", "taller **than I am**도 가능"], ["강조는 much/far/a lot", "**much** colder / **far** better", "very colder ✕"]]),
+   table(["규칙", "바른 예", "틀린 예"], [["more와 -er 중 하나만", "heavier / more useful", "more heavier / usefuller"], ["than 뒤엔 비교 대상", "taller **than me** / taller **than I am**", "taller **then** me (then ✕)"], ["강조는 much/far/a lot", "**much** colder / **far** better", "very colder ✕"]]),
    card("불규칙 비교급 4개는 꼭 외우기", "good/well → **better**\nbad → **worse**\nmany/much → **more**\nlittle → **less**", "amber"),
   ]),
   sec("examples", "예문으로 확인하기", [
@@ -375,7 +375,7 @@ LESSONS.append(dict(
   sec("compare", "자주 하는 실수", [
    cmp("I have seen him yesterday.", "I saw him yesterday.", "yesterday엔 과거시제."),
    cmp("She have finished her homework.", "She has finished her homework.", "she → has."),
-   cmp("I have went there.", "I have gone(been) there.", "have 뒤엔 과거분사."),
+   cmp("I have went there.", "I have been there.", "have 뒤엔 과거분사(go의 '가 본 적 있다'는 have been)."),
   ]),
   sec("summary", "핵심 정리", [
    pts(["현재완료 = have/has + 과거분사", "경험(ever·never) / 완료(just) / 계속(for·since)", "yesterday·ago·last ~ 와는 과거시제", "Have/Has + 주어 + p.p.? — Yes, I have. / No, I haven't."]),

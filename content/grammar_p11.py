@@ -170,7 +170,7 @@ LESSONS.append(dict(
   sec("compare", "자주 하는 실수", [
    cmp("The test was difficult, and I finished it.", "The test was difficult, but I finished it.", "어려웠지만 끝냄 = 반대 → but."),
    cmp("Would you like milk and water? (하나만 고를 때)", "Would you like milk or water?", "고르기 → or."),
-   cmp("She is kind and sings.", "She is kind and friendly.", "같은 종류(형용사 + 형용사)끼리."),
+   cmp("She is kind and friendliness.", "She is kind and friendly.", "같은 종류(형용사 + 형용사)끼리."),
   ]),
   sec("summary", "핵심 정리", [
    pts(["and = 그리고(추가)", "but = 하지만(반대)", "or = 또는(선택) / 명령문 뒤 = 그렇지 않으면", "같은 종류끼리 연결"]),
@@ -336,7 +336,7 @@ LESSONS.append(dict(
   wr("bell", "명사", "종, 벨", "the school bell, ring a bell", "'bell'을 넣어 **When ~, ~.** 문장을 써 봐. (쉼표 기억!)",
      "When the bell rings, ___.", "When the bell rings, we go out to the playground.", "75. When절 + 쉼표 + 주절"),
   wr("sunset", "명사", "해 질 녘, 노을", "watch the sunset, at sunset", "'sunset'을 넣어 **미래 이야기 + when절(현재형)** 문장을 써 봐.",
-     "We will ___ when the sunset ___. / When I see the sunset, I will ___.", "We will take a photo when the sunset begins.", "75. 미래 + when절 현재형"),
+     "We will watch the sunset when we ___. / When I see the sunset, I will ___.", "We will watch the sunset when we arrive at the beach.", "75. 미래 + when절 현재형"),
  ],
 ))
 

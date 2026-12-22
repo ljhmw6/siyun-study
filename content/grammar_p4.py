@@ -128,7 +128,7 @@ LESSONS.append(dict(
   match("think", "주어와 be동사를 줄인 말을 이어 봐.", ["I am", "she is", "they are", "we are"],
      {"I am": "I'm", "she is": "she's", "they are": "they're", "we are": "we're"}, ["I'm", "she's", "they're", "we're"],
      "be동사를 줄일 때는 사라진 글자 자리에 '를 찍어.", "줄임말"),
-  mc("think", "빈칸에 들어갈 be동사가 **나머지와 다른** 하나는?", ["The cats ___ sleepy.", "Jun and Mina ___ late.", "The girl in the pictures ___ my cousin.", "You ___ tall."], 2,
+  mc("think", "빈칸에 들어갈 be동사가 **나머지와 다른** 하나는?", ["The cats ___ sleepy.", "Jun and Mina ___ late.", "The girl in the picture ___ my cousin.", "You ___ tall."], 2,
      "The girl(한 명)이 진짜 주어라서 is. 나머지는 모두 are.", "be동사 고르기"),
   short("think", "'**그 개는 배고프다.**'를 영어로 써 봐. (dog, hungry를 써)", ["The dog is hungry."],
      "그 개(한 마리) → is. The dog is hungry.", "단수 주어 문장", tiles=["The", "dog", "is", "hungry."]),
@@ -197,7 +197,7 @@ LESSONS.append(dict(
      {"She is a nurse.": "명사", "It is a robot.": "명사", "We are tired.": "형용사", "I am thirsty.": "형용사", "The keys are in my bag.": "장소"},
      ["명사", "형용사", "장소"],
      "a nurse·a robot은 명사, tired·thirsty는 형용사(상태), in my bag은 장소.", "be동사 뒤에 오는 말"),
-  short("think", "'**그는 나의 형이다.**'를 **줄임말**로 써 봐. (brother를 써)", ["He's my brother."],
+  short("think", "'**그는 나의 형이다.**'를 **줄임말**로 써 봐. (brother를 써)", ["He's my brother.", "He's my older brother.", "He's my big brother."],
      "He is → He's. He's my brother.", "줄임말 문장"),
  ],
  writing=[

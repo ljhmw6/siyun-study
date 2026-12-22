@@ -516,7 +516,7 @@ LESSONS.append(dict(
      "They are happy.만 맞아. She likes cats. / He doesn't like pizza. / I don't like carrots.로 고쳐야 해.", "섞어 쓴 문장 찾기"),
   mc("think", "빈칸에 알맞은 것을 차례로 고른 것은?\n___ you tired? / ___ you want some water?", ["Are / Are", "Do / Do", "Are / Do", "Do / Are"], 2,
      "tired는 형용사 → Are, want는 일반동사 → Do.", "be동사 vs Do"),
-  ox("think", "\"I'm not hungry, but I don't want dinner.\"에는 be동사 부정과 일반동사 부정이 모두 들어 있다.", True,
+  ox("think", "\"I'm not hungry, so I don't want dinner.\"에는 be동사 부정과 일반동사 부정이 모두 들어 있다.", True,
      "I'm not hungry = be동사 + not, I don't want = don't + 원형.", "두 부정문 함께"),
   short("think", "'**그는 축구를 하지 않는다.**'를 영어로 써 봐. (play soccer를 써)", ["He doesn't play soccer.", "He does not play soccer."],
      "play는 일반동사 → doesn't + 원형 play.", "일반동사 부정 만들기", tiles=["He", "doesn't", "play", "soccer."]),

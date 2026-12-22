@@ -192,7 +192,7 @@ LESSONS.append(dict(
   match("apply", "주어와 소유형용사를 이어 봐.", ["we", "they", "she", "it"],
      {"we": "our", "they": "their", "she": "her", "it": "its"}, ["our", "their", "her", "its"],
      "we-our, they-their, she-her, it-its.", "주어 → 소유형용사"),
-  ox("think", "\"My brothers' bikes\"처럼 뒤 명사가 여럿이면 my도 mys로 바뀐다.", False,
+  ox("think", "\"my bike\"가 \"my bikes\"처럼 여럿이 되면 my도 mys로 바뀐다.", False,
      "소유형용사는 뒤 명사 수와 상관없이 모양이 같아. my bike / my bikes.", "소유형용사는 수에 따라 안 바뀜"),
   mc("think", "빈칸에 알맞은 말을 차례로 고른 것은?\nThe bird built ___ nest. ___ very small.", ["its / Its", "it's / It's", "its / It's", "it's / Its"], 2,
      "'그것의 둥지' → its, '그것은 ~이다' → It's(= It is).", "its와 it's 함께"),
@@ -298,7 +298,7 @@ LESSONS.append(dict(
    ex("My brother is sometimes late.", "내 남동생은 가끔 늦는다.", "be동사 + sometimes", level="apply"),
   ]),
   sec("compare", "자주 하는 실수", [
-   cmp("She sings often.", "She often sings.", "기본 자리는 일반동사 앞."),
+   cmp("She sings always.", "She always sings.", "always는 일반동사 앞에(끝에 두지 않아)."),
    cmp("He always is kind.", "He is always kind.", "be동사 뒤."),
    cmp("I don't never eat carrots.", "I never eat carrots.", "never와 not을 같이 쓰지 않아."),
   ]),
@@ -310,7 +310,7 @@ LESSONS.append(dict(
  questions=[
   order("basic", "빈도가 **높은 것부터** 순서대로 놓아 봐.", ["always", "usually", "often", "sometimes", "never"], ["often", "never", "always", "sometimes", "usually"],
      "always(100%) → usually → often → sometimes → never(0%).", "빈도 순서"),
-  short("basic", "usually를 넣어 문장을 다시 써 봐.  I do my homework after dinner.", ["I usually do my homework after dinner."],
+  short("basic", "usually를 넣어 문장을 다시 써 봐.  I do my homework after dinner.", ["I usually do my homework after dinner.", "Usually I do my homework after dinner.", "Usually, I do my homework after dinner."],
      "일반동사 do 앞에 usually.", "빈도부사 + 일반동사"),
   short("basic", "sometimes를 넣어 문장을 다시 써 봐.  My brother is late.", ["My brother is sometimes late.", "Sometimes my brother is late.", "My brother is late sometimes."],
      "be동사 is 뒤에 sometimes. (sometimes는 문장 앞·끝도 OK)", "be동사 + 빈도부사"),

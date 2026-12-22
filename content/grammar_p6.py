@@ -256,7 +256,7 @@ LESSONS.append(dict(
      "yesterday → 과거. visit + ed = visited.", "과거형 -ed"),
   ox("basic", "과거시제는 이미 끝난 일이나 과거의 상태를 나타낸다.", True,
      "말하는 때보다 앞서 일어난 일을 과거시제로 말해.", "과거시제의 뜻"),
-  short("apply", "과거 문장으로 바꿔 써 봐. (yesterday를 붙여)  We play outside. → ______", ["We played outside yesterday."],
+  short("apply", "과거 문장으로 바꿔 써 봐. (yesterday를 붙여)  We play outside. → ______", ["We played outside yesterday.", "Yesterday we played outside.", "Yesterday, we played outside."],
      "play + ed = played, 끝에 yesterday.", "현재 → 과거"),
   err("apply", "다음 중 **틀린** 문장은?", ["We played soccer last Sunday.", "He moved here two years ago.", "I watch a movie yesterday.", "They were happy last night."], 2,
      "yesterday가 있으니 과거형 watched. I watched a movie yesterday.", "과거 신호 + 현재형 오류"),

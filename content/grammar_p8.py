@@ -72,7 +72,7 @@ LESSONS.append(dict(
  ],
  writing=[
   wr("bookshelf", "명사", "책꽂이", "on the bookshelf, next to the bookshelf", "'bookshelf'와 **위치 전치사**를 넣어 내 방 물건이 어디 있는지 써 봐. (6단어 이상)",
-     "My ___ is next to the bookshelf. / There are ___ on the bookshelf.", "My globe is on the top of the bookshelf.", "50. 위치 전치사 + 명사"),
+     "My ___ is next to the bookshelf. / There are ___ on the bookshelf.", "My globe is on top of the bookshelf.", "50. 위치 전치사 + 명사"),
   wr("between", "전치사", "~사이에", "between A and B", "'between A and B'를 넣어 우리 동네의 어떤 장소가 어디 있는지 써 봐. (8단어 이상)",
      "The ___ is between the ___ and the ___.", "The bakery is between the bank and the bookstore.", "50. between A and B"),
  ],

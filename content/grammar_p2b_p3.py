@@ -337,10 +337,10 @@ LESSONS.append(dict(
      "'그녀의 것' = hers. 뒤에 명사가 없어.", "소유대명사 hers"),
   short("apply", "빈칸 두 개에 알맞은 말을 차례로 띄어 써 봐. (그의)\nThat is ______ bike. The bike is ______.", ["his his", "his, his"],
      "his는 소유격(그의)과 소유대명사(그의 것) 모양이 같아.", "his의 두 쓰임"),
-  classify("apply", "각 문장의 her가 무엇으로 쓰였는지 나눠 봐.", ["I like her.", "Her dog is big.", "Give her the book.", "This is her room."],
-     {"I like her.": "그녀를(목적격)", "Give her the book.": "그녀를(목적격)", "Her dog is big.": "그녀의(소유격)", "This is her room.": "그녀의(소유격)"},
+  classify("apply", "각 문장의 her가 무엇으로 쓰였는지 나눠 봐.", ["I like her.", "Her dog is big.", "We help her.", "This is her room."],
+     {"I like her.": "그녀를(목적격)", "We help her.": "그녀를(목적격)", "Her dog is big.": "그녀의(소유격)", "This is her room.": "그녀의(소유격)"},
      ["그녀를(목적격)", "그녀의(소유격)"],
-     "뒤에 명사(dog, room)가 오면 소유격, 동사 뒤에서 대상이 되면 목적격이야. Give her the book은 '그녀에게'(목적격).", "her 구분"),
+     "뒤에 명사(dog, room)가 오면 소유격, 동사(like, help) 뒤에서 대상이 되면 목적격이야.", "her 구분"),
   err("think", "다음 중 **틀린** 문장은?", ["The blue cap is mine.", "This is mine cap.", "Is this your cap?", "That cap is Tom's."], 1,
      "mine 뒤에는 명사를 쓰지 않아. This is my cap. 또는 This cap is mine.", "mine + 명사 ✕"),
   ox("think", "\"The dog wags **it's** tail.\"(개가 꼬리를 흔든다)은 바른 문장이다.", False,
@@ -450,7 +450,7 @@ LESSONS.append(dict(
   ]),
   sec("compare", "자주 하는 실수", [
    cmp("Is sunny today.", "It is sunny today.", "영어는 주어를 빼면 안 돼."),
-   cmp("Today is rainy.도 맞을까?", "It is rainy today.가 더 자연스러워", "날씨는 It으로 말하는 게 기본이야."),
+   cmp("Is rainy today.", "It is rainy today.", "날씨 문장에도 주어 It이 꼭 있어야 해."),
    cmp("It is cold. → 그것은 춥다.", "It is cold. → 춥다.", "비인칭 it은 해석하지 않아."),
   ]),
   sec("summary", "핵심 정리", [
