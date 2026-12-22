@@ -9,7 +9,7 @@ type H = (b: any) => Promise<unknown>;
 const d = () => db();
 const now = () => new Date().toISOString();
 
-const L_COLS = "id,lesson_number,week_no,kind,part_title,title,objectives,sections,source_ref,unit_id,version,review_status";
+const L_COLS = "id,lesson_number,week_no,kind,part_title,title,objectives,sections,source_ref,unit_id,version,review_status,supp_week";
 
 async function settings() {
   const s = must(await d().from("subject_settings").select("config").eq("subject", "info").maybeSingle()) as any;
@@ -72,8 +72,9 @@ async function firstRuns() {
 
 // 아직 안 끝난 첫 주제(승인된 것만, 번호 순)
 async function currentLesson() {
-  const lessons = must(await d().from("info_lessons").select("id,lesson_number,week_no,kind,title,unit_id").eq("review_status", "approved").order("lesson_number")) as any[];
-  const runs = await firstRuns();
+  const lessons = must(await d().from("info_lessons").select("id,lesson_number,week_no,kind,title,unit_id").eq("review_status", "approved").is("supp_week", null).order("lesson_number")) as any[];
+  const ids = new Set(lessons.map((l) => l.id));
+  const runs = (await firstRuns()).filter((r) => ids.has(r.lesson_id)); // 토요일 보충은 '하루 새 회차 1개'에 세지 않는다
   for (const l of lessons) {
     const r = runs.find((x) => x.lesson_id === l.id);
     if (!r || r.status !== "done") return { lesson: l, run: r ?? null, runs };
@@ -100,6 +101,8 @@ export const infoChild: Record<string, H> = {
       const p = must(await d().from("info_progress").select("*").eq("assignment_id", it.assignment_id).eq("is_review", false).maybeSingle()) as any;
       if (p) return await view(p);
     }
+    // 토요일 보충 칸(정답률 80% 미만인 주, 예약 작업이 만든 것): 그 주 학습 자료 다시 보기 + 새 문제
+    if (it.source === "ai" && it.unit_id && String(it.title).startsWith("정보 보충")) return await openSupplement(it);
     const { lesson, run, runs } = await currentLesson();
     if (!lesson) return { empty: true };
     if (run?.assignment_id) {
@@ -122,7 +125,7 @@ export const infoChild: Record<string, H> = {
   async "info.done_list"() {
     const runs = must(await d().from("info_progress").select("lesson_id,completed_at").eq("is_review", false).eq("status", "done").order("completed_at")) as any[];
     if (!runs.length) return [];
-    const ls = must(await d().from("info_lessons").select("id,lesson_number,title,part_title").in("id", runs.map((r) => r.lesson_id))) as any[];
+    const ls = must(await d().from("info_lessons").select("id,lesson_number,title,part_title").in("id", runs.map((r) => r.lesson_id)).is("supp_week", null)) as any[];
     return ls.sort((a, b) => a.lesson_number - b.lesson_number).map((l) => ({ ...l, completed_at: runs.find((r) => r.lesson_id === l.id)?.completed_at ?? null }));
   },
 
@@ -235,18 +238,44 @@ async function finishQuiz(p: any, quiz: any[]) {
       must(await d().from("wrong_status_log").insert({ wrong_item_id: wid, from_status: "wrong_confirmed", to_status: "wrong_confirmed", actor: "system", note: `정보: ${note}${q.data?.concept ? ` · 관련 개념: ${q.data.concept}` : ""}` }));
     }
   }
-  must(await d().from("info_progress").update({ attempt_id: att.id, quiz_done_at: now(), quiz_correct: correctN, quiz_total: quiz.length, status: "essay", step: "essay" }).eq("id", p.id));
+  const lesson = must(await d().from("info_lessons").select("unit_id").eq("id", p.lesson_id).single()) as any;
+  const noWriting = (await lessonQuestions(lesson.unit_id)).writing.length === 0;
+  if (noWriting) {
+    // 실습이 없는 회차(토요일 보충): 확인 문제를 다 풀면 끝
+    must(await d().from("attempts").update({ status: "submitted", submitted_at: now() }).eq("id", att.id));
+    must(await d().from("info_progress").update({ attempt_id: att.id, quiz_done_at: now(), quiz_correct: correctN, quiz_total: quiz.length, status: "done", step: "quiz", completed_at: now() }).eq("id", p.id));
+  } else must(await d().from("info_progress").update({ attempt_id: att.id, quiz_done_at: now(), quiz_correct: correctN, quiz_total: quiz.length, status: "essay", step: "essay" }).eq("id", p.id));
   const got: [string, number][] = [];
   if (correctN) got.push(["correct_first", await awardXp("correct_first", att.id, seoulToday(), correctN * 2)]);
+  if (noWriting) got.push(["assignment_submit", await awardXp("assignment_submit", att.id)]);
   if (anyWrong) await ensureWrongReview();
   return await coinNote(got);
 }
+
+// 토요일 보충 칸 열기: 처음이면 과제·진행 기록을 만든다(정규 회차 순서와 따로)
+async function openSupplement(it: any) {
+  const l = must(await d().from("info_lessons").select("id,unit_id,version,title").eq("unit_id", it.unit_id).not("supp_week", "is", null).single()) as any;
+  const old = must(await d().from("info_progress").select("*").eq("lesson_id", l.id).eq("is_review", false).maybeSingle()) as any;
+  if (old) {
+    if (!it.assignment_id && old.assignment_id) must(await d().from("schedule_items").update({ assignment_id: old.assignment_id }).eq("id", it.id));
+    return await view(old);
+  }
+  const { quiz } = await lessonQuestions(l.unit_id);
+  if (!quiz.length) return { empty: true };
+  const a = must(await d().from("assignments").insert({ subject: "info", unit_id: l.unit_id, title: it.title, mode: "online", question_ids: quiz.map((q) => q.id), due_date: it.date, auto: false }).select("id").single()) as any;
+  must(await d().from("schedule_items").update({ assignment_id: a.id }).eq("id", it.id));
+  const p = must(await d().from("info_progress").insert({ lesson_id: l.id, lesson_version: l.version, assignment_id: a.id, schedule_item_id: it.id, status: "learning", step: "concept", started_at: now() }).select("*").single()) as any;
+  return await view(p);
+}
+
+// 주(월~일, 서울)별 확인 문제 첫 시도 정답률(정규 회차만). 80% 미만이면 토요일 보충
+function mondayOf(iso: string) { const t = new Date(iso + "T00:00:00Z"); const wd = (t.getUTCDay() + 6) % 7; return new Date(t.getTime() - wd * 864e5).toISOString().slice(0, 10); }
 
 // ---------- 부모 ----------
 export const infoParent: Record<string, H> = {
   // 60회차 진행 현황 + 회차별 정답률 + 서술형 원문 + 자주 틀리는 개념
   async "info.overview"() {
-    const lessons = must(await d().from("info_lessons").select("id,lesson_number,week_no,kind,part_title,title,unit_id,review_status,source_ref").order("lesson_number")) as any[];
+    const lessons = must(await d().from("info_lessons").select("id,lesson_number,week_no,kind,part_title,title,unit_id,review_status,source_ref,supp_week").order("lesson_number")) as any[];
     const runs = must(await d().from("info_progress").select("id,lesson_id,is_review,status,step,quiz,quiz_correct,quiz_total,attempt_id,started_at,quiz_done_at,completed_at,schedule_item_id").order("created_at")) as any[];
     const unitIds = lessons.map((l) => l.unit_id).filter(Boolean);
     const qs = unitIds.length ? must(await d().from("questions").select("id,unit_id,subject,prompt,data,stage,qtype,choices,review_status").in("unit_id", unitIds)) as any[] : [];
@@ -274,7 +303,7 @@ export const infoParent: Record<string, H> = {
         return { id: q.id, word: null, task: q.prompt, code: !!q.data?.code, tests: q.data?.tests ?? [], starter: q.data?.starter ?? null, answer: a?.answer ?? null, correct: a?.final_correct ?? null, pending: !!a && a.final_correct === null, feedback: a ? fbs.filter((f) => f.attempt_answer_id === a.id).map((f) => f.body) : [], ai: it ? { suggest_correct: it.suggest_correct, reason: it.reason, writing: it.analysis?.writing ?? null } : null };
       });
       return {
-        id: l.id, n: l.lesson_number, week: l.week_no, kind: l.kind, part_title: l.part_title, title: l.title, review_status: l.review_status, source_ref: l.source_ref,
+        id: l.id, n: l.lesson_number, week: l.week_no, supp_week: l.supp_week ?? null, kind: l.kind, part_title: l.part_title, title: l.title, review_status: l.review_status, source_ref: l.source_ref,
         quiz_count: lq.filter((q) => q.qtype !== "essay").length, writing_count: lq.filter((q) => q.qtype === "essay").length,
         status: first?.status ?? "not_started", step: first?.step ?? null, date: items.find((i) => i.id === first?.schedule_item_id)?.date ?? null,
         started_at: first?.started_at ?? null, completed_at: first?.completed_at ?? null,
@@ -284,7 +313,22 @@ export const infoParent: Record<string, H> = {
         needs_review: !!first && first.status === "done" && first.quiz_total ? (first.quiz_correct ?? 0) / first.quiz_total < 0.7 : false,
       };
     });
-    return { lessons: out, weak_concepts: Object.entries(concepts).map(([name, v]) => ({ name, ...v })).sort((a, b) => b.n - a.n).slice(0, 12) };
+    // 주별 정답률(정규 회차 첫 시도) + 그 주 토요일 보충
+    const cfg = must(await d().from("app_settings").select("value").eq("key", "info_supp").maybeSingle()) as any;
+    const pass = Number(cfg?.value?.pass ?? 80);
+    const wk: Record<string, { correct: number; total: number; lessons: number[] }> = {};
+    for (const l of lessons) {
+      if (l.supp_week) continue;
+      const r = runs.find((x) => x.lesson_id === l.id && !x.is_review);
+      if (!r?.quiz_done_at || !r.quiz_total) continue;
+      const w = (wk[mondayOf(kstDate(r.quiz_done_at))] ??= { correct: 0, total: 0, lessons: [] });
+      w.correct += r.quiz_correct ?? 0; w.total += r.quiz_total; w.lessons.push(l.lesson_number);
+    }
+    const weeks = Object.entries(wk).sort(([a], [b]) => b.localeCompare(a)).map(([mon, w]) => {
+      const sl = out.find((x) => x.supp_week === mon);
+      return { week_start: mon, ...w, rate: Math.round((100 * w.correct) / w.total), supp: sl ? { id: sl.id, status: sl.status, quiz_correct: sl.quiz_correct, quiz_total: sl.quiz_total } : null };
+    });
+    return { lessons: out, weeks, pass, supp_on: cfg?.value?.on !== false, weak_concepts: Object.entries(concepts).map(([name, v]) => ({ name, ...v })).sort((a, b) => b.n - a.n).slice(0, 12) };
   },
 
   // 끝낸 주제를 다시 하도록 지정: 그 날짜에 복습 칸을 만든다(첫 기록은 그대로)
@@ -293,6 +337,14 @@ export const infoParent: Record<string, H> = {
     const date = b.date ?? seoulToday();
     must(await d().from("schedule_items").insert({ date, kind: "study", subject: "info", title: `정보 복습 · ${l.week_no}주차 ${l.kind === "python" ? "Python" : "수학"} ${l.title}`, detail: "부모님이 다시 보자고 한 회차", unit_id: l.unit_id, minutes: 20, seq: 50, source: "parent" }));
     return { ok: true };
+  },
+
+  // 토요일 보충 켜기/끄기
+  async "info.supp_set"(b) {
+    const cur = must(await d().from("app_settings").select("value").eq("key", "info_supp").maybeSingle()) as any;
+    const value = { pass: 80, ...(cur?.value ?? {}), on: !!b.on };
+    must(await d().from("app_settings").upsert({ key: "info_supp", value, updated_at: now() }));
+    return value;
   },
 
   async "info.lesson_get"(b) {
