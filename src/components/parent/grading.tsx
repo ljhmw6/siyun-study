@@ -97,6 +97,7 @@ function Attempt({ a, photos, api, say, reload }: P & { a: Any; photos: Any[]; r
                         {qq.image_url && <img src={qq.image_url} alt="문제" className="mt-1 w-full rounded-lg ring-1 ring-slate-200" />}
                         {ch?.length ? <p className="mt-1 text-sm text-slate-600">{ch.map((c, j) => `${"①②③④⑤⑥⑦⑧"[j] ?? j + 1} ${c}`).join("  ")}</p> : null}
                         <p className="mt-1 font-semibold text-emerald-700">정답: {answerText(k?.answer, ch)}</p>
+                        {k?.answer?.image && <details className="mt-1"><summary className="cursor-pointer text-sm font-semibold text-emerald-700">정답·풀이 그림 보기</summary><img src={k.answer.image} alt="정답 풀이" className="mt-1 w-full rounded-lg ring-1 ring-emerald-200" /></details>}
                         {k?.rubric && <p className="mt-1 whitespace-pre-wrap rounded-lg bg-amber-50 p-2 text-sm text-amber-900">체크 포인트 (참고){"\n"}{k.rubric}</p>}
                         {k?.explanation && <p className="text-sm text-slate-600">풀이: {k.explanation}</p>}
                       </div>
@@ -160,6 +161,7 @@ export function Answer({ x, a, api, say, reload }: P & { x: Any; a: Any; reload:
       <p className="mt-1">시윤이 답: <b className="whitespace-pre-wrap">{x.answer == null ? "(위 사진)" : typeof x.answer === "object" ? Object.values(x.answer).join(", ") : String(x.answer)}</b></p>
       {x.question?.choices && <p className="mt-1 text-sm text-slate-600">{((x.question.choices.options ?? x.question.choices) as Any[]).map((c, j) => `${"①②③④⑤⑥⑦⑧"[j] ?? j + 1} ${c}`).join("  ")}</p>}
       {key && <p className="mt-1 font-semibold text-emerald-700">정답: {answerText(key.answer, (x.question?.choices?.options ?? x.question?.choices) as Any[] | null)} </p>}
+      {key?.answer?.image && <details className="mt-1"><summary className="cursor-pointer text-sm font-semibold text-emerald-700">정답·풀이 그림 보기</summary><img src={key.answer.image} alt="정답 풀이" className="mt-1 w-full max-w-xl rounded-lg ring-1 ring-emerald-200" /></details>}
       {key?.rubric && <p className="mt-1 whitespace-pre-wrap rounded-lg bg-amber-50 p-2 text-sm text-amber-900">체크 포인트 (참고){"\n"}{key.rubric}</p>}
       {key?.explanation && <p className="text-sm text-slate-600">풀이: {key.explanation}</p>}
       <AiInline it={aiItemFor(a.ai ?? [], x.question_id, x.id)} />
