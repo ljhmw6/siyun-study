@@ -24,7 +24,7 @@
       <text x="90" y="160" text-anchor="middle" font-size="22" font-weight="700" fill="#dc2626">거짓 ✗</text>
     </g>
   </g>
-  <rect x="160" y="290" width="440" height="80" rx="14" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+  <rect x="100" y="290" width="560" height="80" rx="14" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
   <text x="380" y="323" text-anchor="middle" font-size="20" font-weight="700" fill="#166534">참인 쪽지 = 1개 → 조건(딱 하나)과 맞아!</text>
   <text x="380" y="353" text-anchor="middle" font-size="16" fill="#166534">B, C에 있다고 가정하면 참이 2개라 ✗ → 그래도 끝까지 확인!</text>
 </svg>
