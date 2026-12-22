@@ -29,9 +29,7 @@ export function Dashboard({ api, say, go }: P & { go: (t: string) => void }) {
         <Stat icon="✨" tone="sky" label="AI 요청 대기" value={d.aiRequests.length} onClick={() => go("ai")} />
         <Stat icon="🎁" tone="amber" label="보상 신청" value={d.rewardClaims.length + (d.coupon?.coupons ?? []).filter((c: Any) => c.status === "requested").length + (d.coupon?.waiting?.length ?? 0)} />
       </div>
-      <H>진도 조정 제안 <span className="text-base font-medium text-slate-400">승인해야 반영돼요</span></H>
-      {!d.proposals.length && <Empty icon="👌">지금은 제안이 없어요.</Empty>}
-      {d.proposals.map((p: Any) => <Proposal key={p.id} p={p} api={api} say={say} reload={load} />)}
+      {/* 12/22 지향: 진도 조정 제안 칸은 뺐다. 수학은 마스터 규칙으로 자동 진행, 다른 과목은 순서대로라 제안이 생기지 않음 */}
       <div className="mt-3 flex flex-wrap gap-2"><Btn kind="sub" onClick={async () => { const r = await api("schedule.generate", {}); say(`이번 주 일정 ${r.created}개를 만들었어요`); load(); }}>이번 주 일정 만들기</Btn></div>
       {d.coins?.goal?.target && <><H>누적 코인 <span className="text-base font-medium text-slate-400">{d.coins.goal.until.slice(5).replace("-", "/")}까지 {d.coins.goal.target.toLocaleString()}{d.coins.goal.label ? ` · ${d.coins.goal.label}` : ""}</span></H><Card className="mb-3"><p className="mb-2 text-2xl font-extrabold">🏆 {d.coins.earned.toLocaleString()} <span className="text-base font-medium text-slate-500">/ {d.coins.goal.target.toLocaleString()}</span></p><GoalPace earned={d.coins.earned} target={d.coins.goal.target} until={d.coins.goal.until} today={d.today} /></Card></>}
       {d.rewardSuggestions?.length > 0 && <><H>시윤이의 보상 제안 <span className="text-base font-medium text-slate-400">승인하면 보상 목록에 들어가요</span></H>{d.rewardSuggestions.map((g: Any) => <Suggestion key={g.id} g={g} api={api} say={say} reload={load} />)}</>}
@@ -101,23 +99,6 @@ function Suggestion({ g, api, say, reload }: P & { g: Any; reload: () => void })
       <div className="mt-2 flex gap-2">
         <Btn disabled={!f.cost || !f.name.trim()} onClick={async () => { await api("reward.suggestion.decide", { id: g.id, action: "approve", name: f.name, cost: Number(f.cost), note: f.note || null }); say("보상에 추가했어요"); reload(); }}>승인</Btn>
         <Btn kind="sub" onClick={async () => { await api("reward.suggestion.decide", { id: g.id, action: "reject", note: f.note || null }); say("보류했어요"); reload(); }}>이번엔 보류</Btn>
-      </div>
-    </Card>
-  );
-}
-
-function Proposal({ p, api, say, reload }: P & { p: Any; reload: () => void }) {
-  const [days, setDays] = useState(String(p.params?.days ?? ""));
-  const label = { advance: "다음 단원으로", hold: "멈추고 보충", postpone: "일정 미루기", reduce: "분량 줄이기" }[p.kind as string];
-  return (
-    <Card className="mb-2">
-      <p className="text-lg font-bold">{SUBJECT_LABEL[p.subject]} · {label}</p>
-      <p className="text-slate-700">{p.reason}</p>
-      <p className="text-sm text-slate-500">근거: 정답률 {p.metrics.accuracy ?? "-"}% · 푼 문제 {p.metrics.answered ?? 0}개 · 남은 오답 {p.metrics.openWrong ?? 0}개 · 밀린 날 {p.metrics.overdueDays ?? 0}일</p>
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        {p.params?.days !== undefined && <label className="flex items-center gap-1">일수 <input className="w-16 rounded border p-2" value={days} onChange={(e) => setDays(e.target.value)} /></label>}
-        <Btn onClick={async () => { await api("progress.decide", { id: p.id, action: "approve", params: p.params?.days !== undefined && days !== String(p.params.days) ? { days: Number(days) } : undefined }); say("반영했어요"); reload(); }}>승인</Btn>
-        <Btn kind="sub" onClick={async () => { await api("progress.decide", { id: p.id, action: "reject" }); reload(); }}>거절</Btn>
       </div>
     </Card>
   );
