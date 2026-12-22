@@ -12,6 +12,7 @@ import { Settings } from "@/components/parent/settings";
 import { LabAdmin } from "@/components/parent/lab";
 import { NewsAdmin } from "@/components/parent/news";
 import { Growth } from "@/components/parent/growth";
+import { PrepParent } from "@/components/prep";
 
 type Any = any;
 export default function Parent() {
@@ -29,7 +30,7 @@ export default function Parent() {
     <div className="pb-24">
       <TopBar title="시윤 공부방" badge="부모" tabs={tabs} active={tab} onChange={setTab} />
       <div className="mx-auto max-w-5xl px-4 pt-5">
-        {tab === "today" && <><Dashboard {...p} go={setTab} /><DayCheck {...p} /></>}
+        {tab === "today" && <><Dashboard {...p} go={setTab} /><PrepParent api={api} /><DayCheck {...p} /></>}
         {tab === "grade" && <Grading {...p} />}
         {tab === "wrong" && <WrongMgr {...p} />}
         {tab === "plan" && <Plan {...p} />}

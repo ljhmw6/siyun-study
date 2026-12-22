@@ -1,5 +1,6 @@
 // 준비물 미리 알림 작은 함수(12/22 지향: "시윤이가 스스로 확인하고 나한테 이야기할 수 있게 수업 3일 전부터 준비물 목록으로").
 // 과학 학습 자료(science_lessons.sections) 안에 머리칸이 '준비물'인 표가 있으면 그 수업 3일 전부터 끝낼 때까지 보여 준다.
+// 시윤이가 챙긴 표시는 prep_marks에 저장해 부모 화면(오늘)에서도 본다.
 // 3일째 실험은 일요일까지 할 수 있어서 수업 날이 지나도 이틀은 남겨 둔다. 준비물을 따로 등록할 필요가 없다.
 import postgres from "postgres";
 
@@ -22,7 +23,7 @@ async function roleOf(key: string | null) {
   return r.length ? r[0].role as string : null;
 }
 
-const ops: Record<string, () => Promise<unknown>> = {
+const ops: Record<string, (a: any, role: string) => Promise<unknown>> = {
   async "prep.list"() {
     const rows = await sql`
       with t as (select (now() at time zone 'Asia/Seoul')::date as d),
@@ -33,9 +34,10 @@ const ops: Record<string, () => Promise<unknown>> = {
           group by 1 order by count(*) desc limit 1) as day
         from public.schedule_items s join public.assignments a on a.id = s.assignment_id, t
         where s.subject = 'science' and s.status not in ('done', 'skipped') and s.date between t.d - 2 and t.d + 3)
-      select x.id, x.date::text as date, x.date - t.d as days_left, l.title, u.title as unit, l.sections
+      select x.id, x.date::text as date, x.date - t.d as days_left, l.title, u.title as unit, l.sections, coalesce(m.have, '{}') as have, m.told_at
       from x join public.science_lessons l on l.unit_id = x.unit_id and l.day = x.day and l.review_status = 'approved'
-        left join public.units u on u.id = x.unit_id, t
+        left join public.units u on u.id = x.unit_id
+        left join public.prep_marks m on m.schedule_item_id = x.id, t
       order by x.date`;
     return (rows as any[]).map(({ sections, ...r }) => ({
       ...r,
@@ -43,6 +45,19 @@ const ops: Record<string, () => Promise<unknown>> = {
         .filter((b: any) => b.t === "table" && b.head?.[0] === "준비물")
         .flatMap((b: any) => b.rows ?? []).map((c: string[]) => ({ name: c[0], hint: c[1] || null })),
     })).filter((r) => r.items.length);
+  },
+  // 아이 화면에서만: 챙긴 것 표시·부모님께 말했어
+  async "prep.mark"(a, role) {
+    if (role !== "child") throw new HttpError(403, "아이 화면에서만 표시할 수 있어요");
+    const id = String(a.id ?? "");
+    if (!/^[0-9a-f-]{36}$/.test(id)) throw new HttpError(400, "일정이 올바르지 않아요");
+    const have = Array.isArray(a.have) ? a.have.map(String).slice(0, 30) : [];
+    const told = a.told === true;
+    const ok = await sql`select 1 from public.schedule_items where id = ${id} and subject = 'science'`;
+    if (!ok.length) throw new HttpError(404, "일정을 찾을 수 없어요");
+    await sql`insert into public.prep_marks (schedule_item_id, have, told_at) values (${id}, ${have}, ${told ? new Date() : null})
+      on conflict (schedule_item_id) do update set have = excluded.have, told_at = case when ${told} then coalesce(prep_marks.told_at, now()) else null end, updated_at = now()`;
+    return { ok: true };
   },
 };
 
@@ -55,7 +70,7 @@ Deno.serve(async (request) => {
     const body = await request.json().catch(() => ({}));
     const op = String(body.op ?? "");
     if (!Object.hasOwn(ops, op)) throw new HttpError(403, "이 화면에서는 할 수 없는 동작이에요");
-    return new Response(JSON.stringify({ data: await ops[op]() }), { headers });
+    return new Response(JSON.stringify({ data: await ops[op](body.args ?? {}, role) }), { headers });
   } catch (e) {
     const status = e instanceof HttpError ? e.status : 500;
     if (status === 500) console.error(e);
