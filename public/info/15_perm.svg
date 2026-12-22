@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 420" font-family="Pretendard, 'Noto Sans KR', 'WenQuanYi Zen Hei', sans-serif">
+<rect width="760" height="420" rx="18" fill="#fffdf7"/>
+<text x="380" y="40" text-anchor="middle" font-size="24" font-weight="700" fill="#333">A, B, C 중 둘을 1등·2등 자리에</text>
+<circle cx="120" cy="108.0" r="28" fill="#dcfce7" stroke="#16a34a" stroke-width="3"/><text x="120" y="117.0" text-anchor="middle" font-size="26" font-weight="800" fill="#166534">A</text>
+<line x1="148" y1="108.0" x2="352" y2="80.0" stroke="#94a3b8" stroke-width="2.5"/>
+<line x1="148" y1="108.0" x2="352" y2="136.0" stroke="#94a3b8" stroke-width="2.5"/>
+<circle cx="120" cy="220.0" r="28" fill="#dcfce7" stroke="#16a34a" stroke-width="3"/><text x="120" y="229.0" text-anchor="middle" font-size="26" font-weight="800" fill="#166534">B</text>
+<line x1="148" y1="220.0" x2="352" y2="192.0" stroke="#94a3b8" stroke-width="2.5"/>
+<line x1="148" y1="220.0" x2="352" y2="248.0" stroke="#94a3b8" stroke-width="2.5"/>
+<circle cx="120" cy="332.0" r="28" fill="#dcfce7" stroke="#16a34a" stroke-width="3"/><text x="120" y="341.0" text-anchor="middle" font-size="26" font-weight="800" fill="#166534">C</text>
+<line x1="148" y1="332.0" x2="352" y2="304.0" stroke="#94a3b8" stroke-width="2.5"/>
+<line x1="148" y1="332.0" x2="352" y2="360.0" stroke="#94a3b8" stroke-width="2.5"/>
+<circle cx="380" cy="80.0" r="22" fill="#e0f2fe" stroke="#0369a1" stroke-width="3"/><text x="380" y="88.0" text-anchor="middle" font-size="22" font-weight="800" fill="#075985">B</text>
+<text x="420" y="88.0" font-size="20" fill="#333">→ AB</text>
+<circle cx="380" cy="136.0" r="22" fill="#e0f2fe" stroke="#0369a1" stroke-width="3"/><text x="380" y="144.0" text-anchor="middle" font-size="22" font-weight="800" fill="#075985">C</text>
+<text x="420" y="144.0" font-size="20" fill="#333">→ AC</text>
+<circle cx="380" cy="192.0" r="22" fill="#e0f2fe" stroke="#0369a1" stroke-width="3"/><text x="380" y="200.0" text-anchor="middle" font-size="22" font-weight="800" fill="#075985">A</text>
+<text x="420" y="200.0" font-size="20" fill="#333">→ BA</text>
+<circle cx="380" cy="248.0" r="22" fill="#e0f2fe" stroke="#0369a1" stroke-width="3"/><text x="380" y="256.0" text-anchor="middle" font-size="22" font-weight="800" fill="#075985">C</text>
+<text x="420" y="256.0" font-size="20" fill="#333">→ BC</text>
+<circle cx="380" cy="304.0" r="22" fill="#e0f2fe" stroke="#0369a1" stroke-width="3"/><text x="380" y="312.0" text-anchor="middle" font-size="22" font-weight="800" fill="#075985">A</text>
+<text x="420" y="312.0" font-size="20" fill="#333">→ CA</text>
+<circle cx="380" cy="360.0" r="22" fill="#e0f2fe" stroke="#0369a1" stroke-width="3"/><text x="380" y="368.0" text-anchor="middle" font-size="22" font-weight="800" fill="#075985">B</text>
+<text x="420" y="368.0" font-size="20" fill="#333">→ CB</text>
+<text x="380" y="405" text-anchor="middle" font-size="18" fill="#555">1등 3가지 × 남은 2명 = 6가지 (AB와 BA는 다른 결과!)</text></svg>
