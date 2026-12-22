@@ -6,6 +6,7 @@ import { ITEM_STATUS, SUBJECT_ICON, SUBJECT_LABEL } from "@/lib/api";
 import { KVocabAdmin } from "./kvocab";
 import { InfoAdmin } from "./info";
 import { ScienceAdmin } from "./science";
+import { MathReview } from "./math";
 import { GrammarAdmin, GrammarPlan } from "./grammar";
 
 type Any = any;
@@ -121,6 +122,7 @@ function Progress({ api, say }: P) {
     <>
       {/* 과목 고르기: 휴대폰에서는 한 줄로 두고 옆으로 밀어서 본다 */}
       <div className="-mx-1 mb-3 mt-4 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] sm:flex-wrap">{PLAN_SUBJ.map((s) => <button key={s} onClick={(e) => { setSub(s); e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" }); }} className={`min-h-10 shrink-0 whitespace-nowrap rounded-full px-3.5 font-semibold ring-1 ${sub === s ? "bg-indigo-600 text-white ring-indigo-600" : "bg-white text-slate-600 ring-slate-200"}`}>{SUBJECT_ICON[s]} {SUBJECT_LABEL[s]}</button>)}</div>
+      {sub === "math" && <MathReview api={api} say={say} units={o.units ?? []} onChange={load} />}
       {sub === "kvocab" && <KVocabAdmin api={api} say={say} />}
       {sub === "info" && <InfoAdmin api={api} say={say} />}
       {sub === "science" && <div className="mb-6"><ScienceAdmin api={api} say={say} /><h3 className="mt-6 text-lg font-bold text-slate-700">진도 계획</h3></div>}
