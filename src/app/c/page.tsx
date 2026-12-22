@@ -82,7 +82,7 @@ export default function Child() {
   if (key === undefined) return null;
   if (!key) return <main className="p-8 text-center text-lg">시윤이 전용 주소로 들어와 줘.</main>;
 
-  const tabs: Tab[] = [["today", "오늘", "🏠"], ["wrong", "오답", "🔁"], ["news", "신문", "📰"], ["reflect", "돌아보기", "💭"], ["mine", "내 기록", "📈"], ["map", "모험", "🗺️"], ["rewards", "보상", "🎁"]];
+  const tabs: Tab[] = [["today", "오늘", "🏠"], ["wrong", "오답", "🔁"], ["news", "신문", "📰"], ["reflect", "돌아보기", "💭"], ["mine", "내 기록", "📈"], ["map", "모험", "🗺️"], ["rewards", "보상", "🎁"], ["lab", "시윤랩", "🔬"]];
   return (
     <div className="min-h-screen pb-32 lg:pb-10">
       <div className="mx-auto max-w-3xl px-4 pt-5 lg:ml-24 lg:mr-0 lg:max-w-none lg:px-8">
@@ -94,7 +94,7 @@ export default function Child() {
         {tab === "reflect" && <Reflect api={api} say={setMsg} />}
         {tab === "rewards" && <Rewards api={api} say={setMsg} />}
       </div>
-      <BottomNav tabs={tabs} active={tab} onChange={(k) => { setTab(k); setOpen(null); }} />
+      <BottomNav tabs={tabs} active={tab} onChange={(k) => { if (k === "lab") { window.location.href = "/lab"; return; } setTab(k); setOpen(null); }} />
       <Toast msg={msg} onDone={() => setMsg(null)} />
       {busy && <div className="fixed right-4 top-4 z-30 flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-sm font-semibold text-indigo-700 shadow-md ring-1 ring-indigo-100"><span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-indigo-600 border-t-transparent" />잠깐만</div>}
     </div>
