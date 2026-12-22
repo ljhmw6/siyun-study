@@ -74,7 +74,7 @@ function Roadmap({ rows }: { rows: Any[] }) {
   return (
     <Sec title="🗺️ 단계별 준비 흐름">
       <p className="mb-3 text-sm text-slate-500">시기를 눌러 보세요. 지향님 계획표(초4~초6)에 영재교육원·탐구 보고서·점검할 것을 더했어요.</p>
-      <div className="-mx-1 overflow-x-auto px-1 pb-2">
+      <div className="-mx-1 overflow-x-auto px-1 pb-2 pt-1.5">
         <div className="flex min-w-max items-start">
           {rows.map((x, i) => { const [l1, l2] = chipLabel(x); const past = i < nowIdx; return (
             <button key={i} type="button" onClick={() => setSel(i)} className="relative flex w-[60px] shrink-0 flex-col items-center text-center">
