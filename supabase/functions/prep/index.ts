@@ -1,6 +1,7 @@
 // 준비물 미리 알림 작은 함수(12/22 지향: "시윤이가 스스로 확인하고 나한테 이야기할 수 있게 수업 3일 전부터 준비물 목록으로").
 // 과학 학습 자료(science_lessons.sections) 안에 머리칸이 '준비물'인 표가 있으면 그 수업 3일 전부터 끝낼 때까지 보여 준다.
 // 시윤이가 챙긴 표시는 prep_marks에 저장해 부모 화면(오늘)에서도 본다.
+// 12/22 지향: 부모 화면은 일주일 전부터(준비해 주려고), 아이 화면은 3일 전부터 보여 준다.
 // 3일째 실험은 일요일까지 할 수 있어서 수업 날이 지나도 이틀은 남겨 둔다. 준비물을 따로 등록할 필요가 없다.
 import postgres from "postgres";
 
@@ -33,7 +34,7 @@ const ops: Record<string, (a: any, role: string) => Promise<unknown>> = {
           where q.id = any(a.question_ids) and coalesce(q.data->>'role', '') <> 'opener' and q.data->>'day' ~ '^[0-9]+$'
           group by 1 order by count(*) desc limit 1) as day
         from public.schedule_items s join public.assignments a on a.id = s.assignment_id, t
-        where s.subject = 'science' and s.status not in ('done', 'skipped') and s.date between t.d - 2 and t.d + 3)
+        where s.subject = 'science' and s.status not in ('done', 'skipped') and s.date between t.d - 2 and t.d + 7)
       select x.id, x.date::text as date, x.date - t.d as days_left, l.title, u.title as unit, l.sections, coalesce(m.have, '{}') as have, m.told_at
       from x join public.science_lessons l on l.unit_id = x.unit_id and l.day = x.day and l.review_status = 'approved'
         left join public.units u on u.id = x.unit_id

@@ -17,7 +17,7 @@ function useList(api: Api) {
 }
 
 export function PrepList({ api }: { api: Api }) {
-  const list = useList(api);
+  const list = useList(api).filter((l) => l.days_left <= 3); // 아이 화면은 3일 전부터
   return <>{list.map((l) => <PrepCard key={l.id} l={l} api={api} />)}</>;
 }
 
@@ -45,7 +45,7 @@ function PrepCard({ l, api }: { l: Lesson; api: Api }) {
   );
 }
 
-// 부모 화면 오늘 탭: 시윤이가 챙긴 것과 아직 없는 것(읽기만)
+// 부모 화면 오늘 탭(일주일 전부터): 시윤이가 챙긴 것과 아직 없는 것(읽기만)
 export function PrepParent({ api }: { api: Api }) {
   const list = useList(api);
   if (!list.length) return null;
