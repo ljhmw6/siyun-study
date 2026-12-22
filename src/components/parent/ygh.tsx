@@ -57,34 +57,58 @@ function Now({ d }: { d: Any }) {
 
 // ---------- 단계별 준비 흐름(12/22 지향: 더 자세히) — 시기마다 과목별 목표와 할 일, 지금 시기를 표시 ----------
 const SUBJ_ICON: Record<string, string> = { 수학: "📐", 과학: "🔬", 정보: "💻", 국어: "📖", 영어: "🔤" };
+// 12/22 지향 "너무 나열형": 위 시기 띠에서 하나를 골라 한 칸씩 본다(처음엔 지금 시기)
+const chipLabel = (r: Any) => {
+  const g = String(r.grade ?? "").split(" ")[0];
+  if (String(r.when).includes("겨울")) return ["겨울", "방학"];
+  return [g, String(r.when).includes("상반기") ? "상반기" : String(r.when).includes("하반기") ? "하반기" : String(r.when).replace(/년.*/, "")];
+};
 function Roadmap({ rows }: { rows: Any[] }) {
   const [ym] = useState(() => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 7));
+  const nowIdx = Math.max(0, rows.findIndex((r) => r.from && r.to && r.from <= ym && ym <= r.to));
+  const [sel, setSel] = useState(nowIdx);
+  const r = rows[Math.min(sel, rows.length - 1)];
+  const isNow = sel === nowIdx;
+  if (!r?.subjects) return <Sec title="🗺️ 단계별 준비 흐름"><ul className="space-y-2">{rows.map((x, i) => <li key={i}><b className="text-indigo-700">{x.when}</b> {x.what}</li>)}</ul></Sec>;
+  const keys = [...Object.keys(SUBJ_ICON).filter((k) => r.subjects[k]), ...Object.keys(r.subjects).filter((k) => !SUBJ_ICON[k])];
   return (
     <Sec title="🗺️ 단계별 준비 흐름">
-      <p className="mb-3 text-sm text-slate-500">지향님 계획표(초4~초6)에 영재교육원·탐구 보고서·점검할 것을 더한 흐름이에요. 시윤이 속도와 학교 요강을 보며 고쳐 가요.</p>
-      <ol className="relative ml-3 border-l-2 border-slate-200">
-        {rows.map((r, i) => {
-          const now = r.from && r.to ? r.from <= ym && ym <= r.to : false;
-          const past = r.to ? r.to < ym : false;
-          if (!r.subjects) return <li key={i} className="mb-4 ml-5"><p className="text-sm font-bold text-indigo-700">{r.when}</p><p className="text-base text-slate-800">{r.what}</p></li>;
-          return (
-            <li key={i} className="mb-5 ml-5">
-              <span className={`absolute -left-[11px] mt-1 flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold ${now ? "bg-indigo-600 text-white ring-4 ring-indigo-200" : past ? "bg-indigo-300 text-white" : "bg-white text-slate-400 ring-2 ring-slate-300"}`}>{past ? "✓" : ""}</span>
-              <div className={`rounded-2xl p-3 ${now ? "bg-indigo-50 ring-2 ring-indigo-300" : "bg-slate-50"}`}>
-                <div className="flex flex-wrap items-center gap-2"><span className="text-base font-bold text-slate-900">{r.when}</span><Pill tone={now ? "indigo" : "slate"}>{r.grade}</Pill>{now && <Pill tone="rose">지금</Pill>}</div>
-                <p className="mt-1 text-base font-semibold text-indigo-800">{r.focus}</p>
-                <div className="mt-2 grid gap-1.5">
-                  {[...Object.keys(SUBJ_ICON).filter((k) => r.subjects[k]), ...Object.keys(r.subjects).filter((k) => !SUBJ_ICON[k])].map((k) => [k, r.subjects[k] as string]).map(([k, v]) => (
-                    <div key={k} className="flex gap-2 text-sm"><span className="w-14 shrink-0 font-semibold text-slate-600">{SUBJ_ICON[k] ?? "•"} {k}</span><span className="text-slate-800">{v}</span></div>
-                  ))}
-                </div>
-                {r.check && <p className="mt-2 rounded-xl bg-emerald-50 px-2.5 py-1.5 text-sm text-emerald-800">✅ 점검할 것: {r.check}</p>}
-                {r.events?.length > 0 && <div className="mt-2 border-t border-slate-200 pt-2">{r.events.map((e: string, j: number) => <p key={j} className="text-sm text-slate-700">📌 {e}</p>)}</div>}
-              </div>
-            </li>
-          );
-        })}
-      </ol>
+      <p className="mb-3 text-sm text-slate-500">시기를 눌러 보세요. 지향님 계획표(초4~초6)에 영재교육원·탐구 보고서·점검할 것을 더했어요.</p>
+      <div className="-mx-1 overflow-x-auto px-1 pb-2">
+        <div className="flex min-w-max items-start">
+          {rows.map((x, i) => { const [l1, l2] = chipLabel(x); const past = i < nowIdx; return (
+            <button key={i} type="button" onClick={() => setSel(i)} className="relative flex w-[60px] shrink-0 flex-col items-center text-center">
+              {i > 0 && <span className={`absolute right-1/2 top-[13px] z-0 h-1 w-full ${i <= nowIdx ? "bg-indigo-400" : "bg-slate-200"}`} />}
+              <span className={`relative z-10 flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-bold ${i === sel ? "bg-indigo-600 text-white ring-4 ring-indigo-200" : past ? "bg-indigo-300 text-white" : i === nowIdx ? "bg-white text-indigo-700 ring-2 ring-indigo-500" : "bg-white text-slate-400 ring-2 ring-slate-300"}`}>{past ? "✓" : i === rows.length - 1 ? "🏁" : i + 1}</span>
+              <span className={`mt-1 text-[11px] font-semibold leading-tight ${i === sel ? "text-indigo-700" : "text-slate-600"}`}>{l1}</span>
+              <span className="text-[10px] leading-tight text-slate-400">{l2}</span>
+              {i === nowIdx && <span className="mt-0.5 rounded-full bg-rose-500 px-1.5 text-[10px] font-bold text-white">지금</span>}
+            </button>
+          ); })}
+        </div>
+      </div>
+      <div className={`mt-2 rounded-2xl p-3 ${isNow ? "bg-indigo-50 ring-2 ring-indigo-300" : "bg-slate-50"}`}>
+        <div className="flex items-center gap-2">
+          <button type="button" disabled={sel === 0} onClick={() => setSel(sel - 1)} className="rounded-full px-2 text-lg text-slate-500 disabled:opacity-30" aria-label="이전 시기">‹</button>
+          <div className="min-w-0 flex-1 text-center"><p className="text-base font-bold text-slate-900">{r.when} <span className="text-sm font-semibold text-indigo-700">· {r.grade}</span></p></div>
+          <button type="button" disabled={sel === rows.length - 1} onClick={() => setSel(sel + 1)} className="rounded-full px-2 text-lg text-slate-500 disabled:opacity-30" aria-label="다음 시기">›</button>
+        </div>
+        <p className="mt-1 rounded-xl bg-white px-3 py-2 text-center text-base font-bold text-indigo-800">🎯 {r.focus}</p>
+        <div className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+          {keys.map((k) => (
+            <div key={k} className="flex items-start gap-2 rounded-xl bg-white px-2.5 py-2">
+              <span className="text-xl leading-none">{SUBJ_ICON[k] ?? "•"}</span>
+              <div className="min-w-0"><p className="text-xs font-bold text-slate-500">{k}</p><p className="text-sm leading-snug text-slate-800">{r.subjects[k]}</p></div>
+            </div>
+          ))}
+        </div>
+        {(r.check || r.events?.length > 0) && (
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {r.check && <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800">✅ {r.check}</span>}
+            {(r.events ?? []).map((e: string, j: number) => <span key={j} className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-900">📌 {e}</span>)}
+          </div>
+        )}
+      </div>
     </Sec>
   );
 }
