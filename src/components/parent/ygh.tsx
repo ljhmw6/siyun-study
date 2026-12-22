@@ -61,7 +61,7 @@ function Roadmap({ rows }: { rows: Any[] }) {
   const [ym] = useState(() => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 7));
   return (
     <Sec title="🗺️ 단계별 준비 흐름">
-      <p className="mb-3 text-sm text-slate-500">시기마다 과목별로 해 두면 좋은 것과 챙길 일정이에요. 일반적인 흐름의 예시라서, 시윤이 속도와 학교 요강을 보며 매년 고쳐 가요.</p>
+      <p className="mb-3 text-sm text-slate-500">지향님 계획표(초4~초6)에 영재교육원·탐구 보고서·점검할 것을 더한 흐름이에요. 시윤이 속도와 학교 요강을 보며 고쳐 가요.</p>
       <ol className="relative ml-3 border-l-2 border-slate-200">
         {rows.map((r, i) => {
           const now = r.from && r.to ? r.from <= ym && ym <= r.to : false;
@@ -78,6 +78,7 @@ function Roadmap({ rows }: { rows: Any[] }) {
                     <div key={k} className="flex gap-2 text-sm"><span className="w-14 shrink-0 font-semibold text-slate-600">{SUBJ_ICON[k] ?? "•"} {k}</span><span className="text-slate-800">{v}</span></div>
                   ))}
                 </div>
+                {r.check && <p className="mt-2 rounded-xl bg-emerald-50 px-2.5 py-1.5 text-sm text-emerald-800">✅ 점검할 것: {r.check}</p>}
                 {r.events?.length > 0 && <div className="mt-2 border-t border-slate-200 pt-2">{r.events.map((e: string, j: number) => <p key={j} className="text-sm text-slate-700">📌 {e}</p>)}</div>}
               </div>
             </li>
@@ -93,26 +94,27 @@ function Roadmap({ rows }: { rows: Any[] }) {
 type Track = { key: string; icon: string; name: string; need: [string, "rose" | "amber" | "sky"]; why: string; stages: string[]; goal: number; at: (s: Any) => { i: number; now: string; bar?: [number, number, string] } };
 const unit = (s: Any, sub: string) => (s?.current ?? []).find((c: Any) => c.subject === sub);
 const TRACKS: Track[] = [
-  { key: "math", icon: "📐", name: "수학", need: ["가장 중요", "rose"], why: "영재학교 2단계 수학 문제해결력, 과학고 내신·면접의 중심",
-    stages: ["초3", "초4", "초5", "초6", "중1", "중2", "중3", "고1 일부"], goal: 7,
-    at: (s) => { const u = unit(s, "math"); const g = Number(/^M(\d)/.exec(u?.code ?? "")?.[1] ?? 4); return { i: Math.min(7, Math.max(0, g - 3)), now: u ? `${u.title} (심화·최상위)` : "4학년 1학기" }; } },
+  // 단계는 지향 계획표(12/22, 초4~초6)를 따른다
+  { key: "math", icon: "📐", name: "수학", need: ["가장 중요", "rose"], why: "영재학교 2단계 수학 문제해결력, 과학고 내신·면접의 중심. 개념 선행 + 심화(A급)는 1년쯤 뒤따라가요",
+    stages: ["초등 심화", "중1", "중2", "중3", "공통수학", "정수·조합·기하"], goal: 5,
+    at: (s) => { const u = unit(s, "math"); return { i: 0, now: u ? `공부방 ${u.title} (최상위S) · 개념 중1-1은 1월 시작` : "최상위S 초등 심화" }; } },
   { key: "science", icon: "🔬", name: "과학", need: ["가장 중요", "rose"], why: "영재학교 2단계 과학 문제해결력·탐구 캠프, 과학고 탐구 경험",
-    stages: ["초등 개념", "초등 심화(KJSO)", "중1~2 과학", "중3 과학", "고등 과학 기초", "탐구 보고서"], goal: 5,
-    at: (s) => { const u = unit(s, "science"); const n = Number(/KJSO-(\d+)/.exec(u?.code ?? "")?.[1] ?? 0); return { i: 1, now: u ? `KJSO 학습지 ${n}번 · ${u.title}` : "KJSO 학습지", bar: n ? [n, 32, "KJSO 학습지"] : undefined }; } },
-  { key: "info", icon: "💻", name: "정보·코딩", need: ["강점이 돼요", "amber"], why: "논리·알고리즘 사고, 탐구 도구(데이터·시뮬레이션), 정보올림피아드는 선택",
-    stages: ["논리·파이썬 기초", "알고리즘 기초", "자료구조·문제 해결", "올림피아드(선택)"], goal: 2,
-    at: (s) => { const n = s?.sessions?.info ?? 0; return { i: 0, now: `25주 계획 중 ${n}회 (화·목)`, bar: [n, 50, "회차"] }; } },
+    stages: ["초등 개념", "pre-KJSO", "중학 과학 1~3", "고등 물리·화학Ⅰ", "KJSO 도전"], goal: 4,
+    at: (s) => { const u = unit(s, "science"); const n = Number(/KJSO-(\d+)/.exec(u?.code ?? "")?.[1] ?? 0); return { i: 1, now: u ? `pre-KJSO 학습지 ${n}번 · ${u.title}` : "pre-KJSO 학습지", bar: n ? [n, 32, "학습지"] : undefined }; } },
+  { key: "info", icon: "💻", name: "정보·코딩", need: ["강점이 돼요", "amber"], why: "논리·알고리즘 사고, 탐구 도구(데이터·시뮬레이션), 정보올림피아드",
+    stages: ["이산수학 이론", "코드업 100제", "백준·기출", "정올 실전"], goal: 3,
+    at: (s) => { const n = s?.sessions?.info ?? 0; return { i: 0, now: `초등 이산수학 25주 계획 중 ${n}회 (화·목)`, bar: [n, 50, "회차"] }; } },
   { key: "korean", icon: "📖", name: "국어(읽기·쓰기)", need: ["서술·면접", "amber"], why: "자기소개서, 영재성 검사 서술형, 면접에서 '왜'를 근거로 설명하는 힘",
-    stages: ["어휘·독해", "추론·관점 읽기", "근거로 쓰는 서술형", "말로 설명하기"], goal: 3,
-    at: (s) => ({ i: 1, now: `어휘 ${s?.sessions?.kvocab ?? 0}회, 추론은 과학 서술형으로 보완` }) },
-  { key: "english", icon: "🔤", name: "영어", need: ["내신·자료 읽기", "sky"], why: "중학교 내신, 영어로 된 과학 자료 읽기",
-    stages: ["문법 85주제", "중학 문법", "과학 글 읽기"], goal: 2,
-    at: (s) => { const n = Number(/EG-(\d+)/.exec(unit(s, "grammar")?.code ?? "")?.[1] ?? 0); return { i: 0, now: n ? `문법 ${n}번째 주제 (월·수·금)` : "문법 시작", bar: [n, 85, "주제"] }; } },
+    stages: ["어휘·비문학 독해", "중학 비문학·문법", "중등 문학·문법 정리", "예비 고1 국어"], goal: 3,
+    at: (s) => ({ i: 0, now: `공부방 어휘 ${s?.sessions?.kvocab ?? 0}회 (화·목), 추론은 과학 서술형으로 보완` }) },
+  { key: "english", icon: "🔤", name: "영어", need: ["내신·자료 읽기", "sky"], why: "중학교 내신, 영어로 된 과학 자료 읽기·쓰기",
+    stages: ["문법 85주제", "원서·중등 문법", "독해·에세이"], goal: 2,
+    at: (s) => { const n = Number(/EG-(\d+)/.exec(unit(s, "grammar")?.code ?? "")?.[1] ?? 0); return { i: 0, now: n ? `공부방 문법 ${n}번째 주제 (월·수·금)` : "문법 시작", bar: [n, 85, "주제"] }; } },
 ];
 function Tracks({ s }: { s: Any }) {
   return (
     <Sec title="🧭 과목별 진도 지도">
-      <p className="mb-3 text-sm text-slate-500">영과고 준비에 필요한 과목과 보통 거쳐 가는 단계예요. 🟣 지금 위치, 🏁 중3 입시 전 목표. 학교·해마다 요강이 달라 목표는 예시예요.</p>
+      <p className="mb-3 text-sm text-slate-500">영과고 준비에 필요한 과목과 보통 거쳐 가는 단계예요. 🟣 지금 위치, 🏁 초6까지 목표. 지향님 계획표(초4~초6)를 바탕으로 했어요.</p>
       <div className="grid gap-4">
         {TRACKS.map((t) => { const a = t.at(s); return (
           <div key={t.key} className="min-w-0 rounded-2xl bg-slate-50 p-3">
