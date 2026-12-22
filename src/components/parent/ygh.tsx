@@ -121,8 +121,8 @@ function Tracks({ s }: { s: Any }) {
             <div className="mt-3 flex items-start">
               {t.stages.map((st, i) => (
                 <div key={st} className="relative flex min-w-0 flex-1 flex-col items-center text-center">
-                  {i > 0 && <div className={`absolute right-1/2 top-[13px] h-1 w-full ${i <= a.i ? "bg-indigo-500" : "bg-slate-200"}`} />}
-                  <div className={`relative flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ${i < a.i ? "bg-indigo-500 text-white" : i === a.i ? "bg-white text-indigo-700 ring-4 ring-indigo-500" : "bg-slate-200 text-slate-500"}`}>{i < a.i ? "✓" : i === t.goal ? "🏁" : i + 1}</div>
+                  {i > 0 && <div className={`absolute right-1/2 top-[13px] z-0 h-1 w-full ${i <= a.i ? "bg-indigo-500" : "bg-slate-200"}`} />}
+                  <div className={`relative z-10 flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ${i < a.i ? "bg-indigo-500 text-white" : i === a.i ? "bg-white text-indigo-700 ring-4 ring-indigo-500" : "bg-slate-200 text-slate-500"}`}>{i < a.i ? "✓" : i === t.goal ? "🏁" : i + 1}</div>
                   <span className={`mt-1.5 break-keep px-0.5 text-[11px] leading-tight ${i === a.i ? "font-bold text-indigo-700" : "text-slate-600"}`}>{st}</span>
                   {i === a.i && <span className="mt-0.5 rounded-full bg-indigo-600 px-1.5 text-[10px] font-bold text-white">지금</span>}
                 </div>
