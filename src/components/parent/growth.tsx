@@ -1,10 +1,11 @@
 "use client";
 // 부모 '성장 기록' 탭(12/22 지향): 인스타그램 기록과 수업 영상으로 정리한 연대표·관심 흐름·관찰 노트. 글 위주, 사진 없음.
-// 맨 앞 '사진·글 기록'은 앞으로 부모가 공부방에 남기는 하루 사진 한 장과 글(diary.tsx).
+// 12/22 지향: 위쪽을 '🎯 영과고 준비'(ygh.tsx: 시험·검사·수상·공부방 데이터)와 '📚 시윤 아카이브'(사진·글 기록, 월별 정리, 인스타그램 정리)로 나눔.
 // 저장소가 공개라서 정리한 글은 코드에 넣지 않는다. map 함수가 비공개 저장소의 growth.json을 부모 키로만 내준다.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Btn, Card, Empty, H, Loading, PageTitle, Pill, Segmented, inputCls } from "@/components/ui";
 import { DiaryList } from "./diary";
+import { MonthDocs, Ygh, useGrowthData } from "./ygh";
 
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 type Rec = { n: number; d: string; k: string; c: string[]; t: string; v: number };
@@ -266,13 +267,15 @@ function Search() {
   );
 }
 
-const TABS: [string, string][] = [["diary", "📷 사진·글 기록"], ["know", "이해하기"], ["time", "연대표"], ["interest", "관심 흐름"], ["project", "이어진 활동·수업"], ["watch", "관찰 노트"], ["list", "결과·목록"], ["find", "전체 기록 찾기"]];
+const TABS: [string, string][] = [["diary", "📷 사진·글 기록"], ["amonth", "월별 정리"], ["know", "이해하기"], ["time", "연대표"], ["interest", "관심 흐름"], ["project", "이어진 활동·수업"], ["watch", "관찰 노트"], ["list", "결과·목록"], ["find", "전체 기록 찾기"]];
 
 export function Growth({ api, say }: { api: (op: string, a?: Any) => Promise<Any>; say: (m: string) => void }) {
   const [g, setG] = useState<Any>(null);
   const [notes, setNotes] = useState<Record<string, Note>>({});
   const [err, setErr] = useState<string | null>(null);
+  const [top, setTop] = useState("ygh");
   const [sub, setSub] = useState("diary");
+  const [gd, reloadGd] = useGrowthData(api, say);
   const load = useCallback(() => {
     api("map.growth").then((r) => { setNotes(Object.fromEntries(r.notes.map((n: Any) => [n.ref, { body: n.body, checked: n.checked }]))); setG(r.g); }).catch((e) => setErr((e as Error).message));
   }, [api]);
@@ -281,9 +284,13 @@ export function Growth({ api, say }: { api: (op: string, a?: Any) => Promise<Any
     try { await api("map.note", { ref, ...n }); setNotes((o) => ({ ...o, [ref]: n })); say("저장했어요"); }
     catch (e) { say((e as Error).message); throw e; }
   }, [api, say]);
-  const head = (<><PageTitle title="🌱 성장 기록" sub="기록으로 돌아보는 시윤이의 시간과 관심" /><Segmented items={TABS} active={sub} onChange={setSub} /></>);
-  // 12/22 지향: 앞으로는 공부방에 부모가 남기는 사진·글로 기록을 쌓는다(예전 인스타그램 정리와 따로 불러온다)
+  // 12/22 지향: 성장 기록은 영과고 준비 중심(시험·검사·수상·공부방 데이터), 아카이브는 탐구심·노력 중심(사진·글, 인스타그램 정리)
+  const tops = <div className="mb-3 grid grid-cols-2 gap-2">{([["ygh", "🎯 영과고 준비"], ["arch", "📚 시윤 아카이브"]] as [string, string][]).map(([k, l]) => <button key={k} onClick={() => setTop(k)} className={`min-h-12 rounded-2xl text-base font-bold ${top === k ? "bg-indigo-600 text-white" : "bg-white text-slate-700 ring-1 ring-slate-200"}`}>{l}</button>)}</div>;
+  const title = <PageTitle title="🌱 성장 기록" sub={top === "ygh" ? "영재학교·과학고 준비 관점으로 모은 시험·수상·공부 기록" : "탐구심과 노력이 보이는 시윤이의 시간과 관심"} />;
+  if (top === "ygh") return <>{title}{tops}<Ygh api={api} say={say} d={gd} reload={reloadGd} /></>;
+  const head = (<>{title}{tops}<Segmented items={TABS} active={sub} onChange={setSub} /></>);
   if (sub === "diary") return <>{head}<DiaryList api={api} say={say} /></>;
+  if (sub === "amonth") return <>{head}<MonthDocs d={gd} lens="archive" /></>;
   if (err) return <>{head}<Empty icon="🌱"><p className="mb-3">{err}</p><Btn size="sm" onClick={() => { setErr(null); load(); }}>다시 열기</Btn></Empty></>;
   if (!g) return <>{head}<Loading /></>;
   return (

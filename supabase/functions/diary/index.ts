@@ -1,5 +1,6 @@
 // 부모 기록(지향 12/22): 인스타그램 대신 공부방에 시윤이 기록을 쌓는다. 부모 키로만 읽고 쓴다.
 // - 오늘 시윤이 행동 기록: 고르기 대신 글로 쓴다(daily_notes.behavior·good·hard·note, 예전 tags는 그대로 둔다). 주간 보고서 AI가 함께 읽는다.
+// - 성장 기록(영과고 준비, 12/22 지향): 시험·검사·수상·자격(growth_records)과 정리 글(growth_docs). 시험·검사 결과는 아카이브가 아니라 여기에만 둔다.
 // - 오늘의 사진·기록: 하루에 사진 한 장과 글(day_diary). 사진은 비공개 버킷 photos의 diary/ 아래에 두고 짧게 쓰는 서명 주소로만 내보낸다.
 import postgres from "postgres";
 
@@ -40,6 +41,17 @@ async function withUrls(rows: any[]) {
   const url = await sign(rows.map((r) => r.photo_path).filter(Boolean));
   return rows.map((r) => ({ date: r.date, body: r.body, updated_at: r.updated_at, photo: r.photo_path ? url.get(r.photo_path) ?? null : null }));
 }
+async function upload(dataUrl: string, prefix: string, n: number) {
+  const m = /^data:(image\/(jpeg|png|webp));base64,(.+)$/.exec(dataUrl);
+  if (!m) throw new HttpError(400, "사진 형식이 올바르지 않아요");
+  const bytes = Uint8Array.from(atob(m[3]), (c) => c.charCodeAt(0));
+  if (bytes.length > 6_000_000) throw new HttpError(400, "사진이 너무 커요");
+  const path = `${prefix}-${Date.now()}-${n}.${m[2] === "jpeg" ? "jpg" : m[2]}`;
+  const up = await fetch(`${SB_URL}/storage/v1/object/${BUCKET}/${path}`, { method: "POST", headers: { ...auth, "content-type": m[1] }, body: bytes });
+  if (!up.ok) throw new HttpError(502, `사진을 저장하지 못했어요(${up.status})`);
+  return path;
+}
+const KINDS = ["test", "award", "cert", "activity"];
 const dayRows = (date: string) => sql`select to_char(date, 'YYYY-MM-DD') as date, body, photo_path, updated_at from public.day_diary where date = ${date}`;
 
 const ops: Record<string, (b: any) => Promise<unknown>> = {
@@ -63,13 +75,7 @@ const ops: Record<string, (b: any) => Promise<unknown>> = {
     const [old] = await sql`select photo_path from public.day_diary where date = ${date}`;
     let path: string | null = old?.photo_path ?? null;
     if (typeof b?.photo === "string" && b.photo) {
-      const m = /^data:(image\/(jpeg|png|webp));base64,(.+)$/.exec(b.photo);
-      if (!m) throw new HttpError(400, "사진 형식이 올바르지 않아요");
-      const bytes = Uint8Array.from(atob(m[3]), (c) => c.charCodeAt(0));
-      if (bytes.length > 6_000_000) throw new HttpError(400, "사진이 너무 커요");
-      const np = `diary/${date}-${Date.now()}.${m[2] === "jpeg" ? "jpg" : m[2]}`;
-      const up = await fetch(`${SB_URL}/storage/v1/object/${BUCKET}/${np}`, { method: "POST", headers: { ...auth, "content-type": m[1] }, body: bytes });
-      if (!up.ok) throw new HttpError(502, `사진을 저장하지 못했어요(${up.status})`);
+      const np = await upload(b.photo, `diary/${date}`, 1);
       if (path) await removeFile(path);
       path = np;
     } else if (b?.remove_photo && path) { await removeFile(path); path = null; }
@@ -84,6 +90,64 @@ const ops: Record<string, (b: any) => Promise<unknown>> = {
     const rows = await sql`select to_char(date, 'YYYY-MM-DD') as date, body, photo_path, updated_at from public.day_diary where date < ${before} order by date desc limit 21`;
     const [{ n }] = await sql`select count(*)::int as n from public.day_diary`;
     return { items: await withUrls(rows.slice(0, 20)), more: rows.length > 20, total: n };
+  },
+  // 성장 기록(영과고 준비): 시험·검사·수상·자격 기록 + 정리 글(growth_docs: ygh_overview, month:YYYY-MM:ygh, month:YYYY-MM:archive)
+  async "diary.growth"() {
+    const [recs, docs, subj, errs, items, arith, lab] = await Promise.all([
+      sql`select id, kind, to_char(date, 'YYYY-MM-DD') as date, when_label, title, org, result, detail, note, files, updated_at from public.growth_records order by date desc, created_at desc`,
+      sql`select key, body, updated_at from public.growth_docs`,
+      // 공부방 데이터(영과고 준비에 함께 정리, 지향 12/22): 처음 푼 문제의 정답률·오답 원인·스스로 시작·기초연산·시윤랩
+      sql`select q.subject, count(*)::int as n, (count(*) filter (where aa.final_correct))::int as ok from public.attempt_answers aa
+        join public.attempts a on a.id = aa.attempt_id join public.questions q on q.id = aa.question_id where a.kind = 'first' group by q.subject order by n desc`,
+      sql`select coalesce(a->>'error_type', '기타') as t, count(*)::int as n from public.solve_analyses where answer_correct = false group by 1 order by n desc limit 6`,
+      sql`select to_char(min(date), 'YYYY-MM-DD') as since, count(distinct date)::int as days, count(*)::int as done, (count(*) filter (where self_started))::int as self
+        from public.schedule_items where status = 'done'`,
+      sql`select count(*)::int as sessions, coalesce(sum(total), 0)::int as total, coalesce(sum(correct), 0)::int as correct from public.arith_sessions where completed`,
+      sql`select 'lab' as w, title, status, to_char(created_at, 'YYYY-MM-DD') as date from lab.projects union all select 'inv', title, status, to_char(created_at, 'YYYY-MM-DD') from lab.inv_projects order by date desc`.catch(() => []),
+    ]);
+    const study = { subjects: subj, errors: errs, ...items[0], arith: arith[0], lab };
+    const url = await sign(recs.flatMap((r: any) => r.files ?? []));
+    return {
+      records: recs.map((r: any) => ({ ...r, files: (r.files ?? []).map((p: string) => ({ path: p, url: url.get(p) ?? null })) })),
+      docs: Object.fromEntries(docs.map((d: any) => [d.key, { ...d.body, updated_at: d.updated_at }])),
+      study,
+    };
+  },
+  // 기록 하나 저장(새로 또는 고치기). add_files: data URL 사진들, remove_files: 뺄 사진 경로
+  async "diary.record.save"(b) {
+    if (!KINDS.includes(b?.kind)) throw new HttpError(400, "기록 종류가 올바르지 않아요");
+    const date = day(b?.date);
+    const title = cut(b?.title, 200, "제목");
+    if (!title) throw new HttpError(400, "제목을 적어 주세요");
+    const v = { when_label: cut(b?.when_label, 60, "때"), org: cut(b?.org, 120, "기관"), result: cut(b?.result, 1000, "결과"), note: cut(b?.note, 4000, "메모") };
+    const detail = b?.detail && typeof b.detail === "object" ? b.detail : null;
+    let files: string[] = [];
+    if (b?.id) {
+      const [old] = await sql`select files from public.growth_records where id = ${b.id}`;
+      if (!old) throw new HttpError(404, "기록을 찾지 못했어요");
+      files = old.files ?? [];
+    }
+    const drop: string[] = Array.isArray(b?.remove_files) ? b.remove_files.filter((p: string) => files.includes(p)) : [];
+    for (const p of drop) await removeFile(p);
+    files = files.filter((p) => !drop.includes(p));
+    const add: string[] = Array.isArray(b?.add_files) ? b.add_files : [];
+    if (files.length + add.length > 12) throw new HttpError(400, "사진은 기록 하나에 12장까지예요");
+    let n = 0;
+    for (const f of add) files.push(await upload(f, `growth/${date}`, ++n));
+    if (b?.id) {
+      await sql`update public.growth_records set kind = ${b.kind}, date = ${date}, when_label = ${v.when_label}, title = ${title}, org = ${v.org}, result = ${v.result}, note = ${v.note},
+        files = ${files}, updated_at = now() where id = ${b.id}`;
+      if (detail) await sql`update public.growth_records set detail = ${sql.json(detail)} where id = ${b.id}`;
+      return { id: b.id };
+    }
+    const [r] = await sql`insert into public.growth_records(kind, date, when_label, title, org, result, note, detail, files)
+      values (${b.kind}, ${date}, ${v.when_label}, ${title}, ${v.org}, ${v.result}, ${v.note}, ${sql.json(detail ?? {})}, ${files}) returning id`;
+    return { id: r.id };
+  },
+  async "diary.record.delete"(b) {
+    const [old] = await sql`delete from public.growth_records where id = ${String(b?.id ?? "")} returning files`;
+    for (const p of old?.files ?? []) await removeFile(p);
+    return { ok: true };
   },
 };
 
