@@ -1,8 +1,10 @@
-"""content/grammar_w3_4.py(5~10번) → DB(초안). 학습은 sched.upsert, 단원·문제·계획은 api.
-사용: python3 scripts/push_grammar.py <keys.txt> [--dry]"""
-import json, re, sys, urllib.request, urllib.error
+"""content/grammar_*.py → DB(초안). 학습은 sched.upsert, 단원·문제·계획은 api.
+사용: python3 scripts/push_grammar.py <keys.txt> [모듈 이름, 기본 grammar_w3_4] [--dry]
+예: python3 scripts/push_grammar.py keys.txt grammar_p2b_p3"""
+import importlib, json, re, sys, urllib.request, urllib.error
 sys.path.insert(0, "content")
-from grammar_w3_4 import LESSONS
+_mods = [a for a in sys.argv[2:] if not a.startswith("--")]
+LESSONS = importlib.import_module(_mods[0] if _mods else "grammar_w3_4").LESSONS
 URL = "https://xooszsltrpfzzksjnbbb.supabase.co/functions/v1/api"
 keys = dict(l.strip().split("=", 1) for l in open(sys.argv[1]) if "=" in l)
 DRY = "--dry" in sys.argv
@@ -35,6 +37,7 @@ for L in LESSONS:
         data = {"lesson": n, "level": x["level"], "concept": x["concept"]}
         if x.get("text"): data["text"] = x["text"]
         if x.get("tiles"): data["tiles"] = x["tiles"]
+        if x.get("form"): data["form"] = x["form"]
         if x["qtype"] == "mc":
             if isinstance(x["answer"], list): data["multi"] = True
             ans = {"correct": x["answer"]}
