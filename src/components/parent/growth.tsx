@@ -1,8 +1,10 @@
 "use client";
 // 부모 '성장 기록' 탭(12/22 지향): 인스타그램 기록과 수업 영상으로 정리한 연대표·관심 흐름·관찰 노트. 글 위주, 사진 없음.
+// 맨 앞 '사진·글 기록'은 앞으로 부모가 공부방에 남기는 하루 사진 한 장과 글(diary.tsx).
 // 저장소가 공개라서 정리한 글은 코드에 넣지 않는다. map 함수가 비공개 저장소의 growth.json을 부모 키로만 내준다.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Btn, Card, Empty, H, Loading, PageTitle, Pill, Segmented, inputCls } from "@/components/ui";
+import { DiaryList } from "./diary";
 
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 type Rec = { n: number; d: string; k: string; c: string[]; t: string; v: number };
@@ -264,11 +266,13 @@ function Search() {
   );
 }
 
+const TABS: [string, string][] = [["diary", "📷 사진·글 기록"], ["know", "이해하기"], ["time", "연대표"], ["interest", "관심 흐름"], ["project", "이어진 활동·수업"], ["watch", "관찰 노트"], ["list", "결과·목록"], ["find", "전체 기록 찾기"]];
+
 export function Growth({ api, say }: { api: (op: string, a?: Any) => Promise<Any>; say: (m: string) => void }) {
   const [g, setG] = useState<Any>(null);
   const [notes, setNotes] = useState<Record<string, Note>>({});
   const [err, setErr] = useState<string | null>(null);
-  const [sub, setSub] = useState("know");
+  const [sub, setSub] = useState("diary");
   const load = useCallback(() => {
     api("map.growth").then((r) => { setNotes(Object.fromEntries(r.notes.map((n: Any) => [n.ref, { body: n.body, checked: n.checked }]))); setG(r.g); }).catch((e) => setErr((e as Error).message));
   }, [api]);
@@ -277,12 +281,14 @@ export function Growth({ api, say }: { api: (op: string, a?: Any) => Promise<Any
     try { await api("map.note", { ref, ...n }); setNotes((o) => ({ ...o, [ref]: n })); say("저장했어요"); }
     catch (e) { say((e as Error).message); throw e; }
   }, [api, say]);
-  if (err) return <Empty icon="🌱"><p className="mb-3">{err}</p><Btn size="sm" onClick={() => { setErr(null); load(); }}>다시 열기</Btn></Empty>;
-  if (!g) return <Loading />;
+  const head = (<><PageTitle title="🌱 성장 기록" sub="기록으로 돌아보는 시윤이의 시간과 관심" /><Segmented items={TABS} active={sub} onChange={setSub} /></>);
+  // 12/22 지향: 앞으로는 공부방에 부모가 남기는 사진·글로 기록을 쌓는다(예전 인스타그램 정리와 따로 불러온다)
+  if (sub === "diary") return <>{head}<DiaryList api={api} say={say} /></>;
+  if (err) return <>{head}<Empty icon="🌱"><p className="mb-3">{err}</p><Btn size="sm" onClick={() => { setErr(null); load(); }}>다시 열기</Btn></Empty></>;
+  if (!g) return <>{head}<Loading /></>;
   return (
     <C.Provider value={{ g, notes, save }}>
-      <PageTitle title="🌱 성장 기록" sub="기록으로 돌아보는 시윤이의 시간과 관심" />
-      <Segmented items={[["know", "이해하기"], ["time", "연대표"], ["interest", "관심 흐름"], ["project", "이어진 활동·수업"], ["watch", "관찰 노트"], ["list", "결과·목록"], ["find", "전체 기록 찾기"]]} active={sub} onChange={setSub} />
+      {head}
       {sub === "know" && <Understand />}
       {sub === "time" && <Timeline />}
       {sub === "interest" && <Interests />}

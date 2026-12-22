@@ -99,7 +99,7 @@ export const parent: Record<string, H> = {
   async "day.note.save"(b) {
     const cut = (x: unknown, n: number) => (x == null || String(x).trim() === "" ? null : String(x).slice(0, n));
     const tags = Array.isArray(b.tags) ? b.tags.map((t: unknown) => String(t).slice(0, 40)).slice(0, 30) : [];
-    return must(await d().from("daily_notes").upsert({ date: req(b.date, "date"), tags, good: cut(b.good, 2000), hard: cut(b.hard, 2000), note: cut(b.note, 4000), updated_at: now() }).select("*").single());
+    return must(await d().from("daily_notes").upsert({ date: req(b.date, "date"), tags, behavior: cut(b.behavior, 4000), good: cut(b.good, 2000), hard: cut(b.hard, 2000), note: cut(b.note, 4000), updated_at: now() }).select("*").single());
   },
   // 루틴 확인: 말하기 전에 했음(self) / 말하고 했음(told) / 취소(null)
   async "routine.confirm"(b) {

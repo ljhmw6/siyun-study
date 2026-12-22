@@ -24,7 +24,7 @@ export async function call<T = any>(key: string, op: string, args: Record<string
   const alias: Record<string, string> = { "schedule.generate": "sched.generate", "progress.decide": "sched.decide", today: "fast.today", dashboard: "fast.dashboard", "progress.evaluate": "fast.evaluate" };
   op = alias[op] ?? op;
   const pre = op.split(".")[0];
-  const url = pre === "fast" || pre === "kvocab" || pre === "social" || pre === "insight" || pre === "sched" || pre === "coupon" || pre === "wrongq" || pre === "scirec" || pre === "relook" || pre === "info" || pre === "news" || pre === "map" || pre === "prep" ? BASE.replace(/\/api$/, `/${pre}`) : BASE;
+  const url = pre === "fast" || pre === "kvocab" || pre === "social" || pre === "insight" || pre === "sched" || pre === "coupon" || pre === "wrongq" || pre === "scirec" || pre === "relook" || pre === "info" || pre === "news" || pre === "map" || pre === "prep" || pre === "diary" ? BASE.replace(/\/api$/, `/${pre}`) : BASE;
   const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json", "x-access-key": key }, body: JSON.stringify({ op, args }), keepalive: opts.keepalive });
   const j = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(j.error ?? `오류 ${res.status}`);
@@ -32,15 +32,16 @@ export async function call<T = any>(key: string, op: string, args: Record<string
 }
 
 // 사진을 줄여서(긴 변 1400px, JPEG 0.75: 풀이 글씨는 잘 보이고 한 장 200KB 안팎) data URL로
-export async function shrinkPhoto(file: File): Promise<string> {
+// side: 긴 변 크기(기록용 사진은 더 크게 남긴다)
+export async function shrinkPhoto(file: File, side = 1400, quality = 0.75): Promise<string> {
   const url = URL.createObjectURL(file);
   const img = await new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
-  const k = Math.min(1, 1400 / Math.max(img.width, img.height));
+  const k = Math.min(1, side / Math.max(img.width, img.height));
   const c = document.createElement("canvas");
   c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
   c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
   URL.revokeObjectURL(url);
-  return c.toDataURL("image/jpeg", 0.75);
+  return c.toDataURL("image/jpeg", quality);
 }
 
 export const CAUSE_LABEL: Record<string, string> = {
