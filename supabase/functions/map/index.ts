@@ -4,7 +4,7 @@
 // PUT은 지문(sha-256)이 똑같은 파일만 받으므로 다른 내용은 올릴 수 없다.
 import postgres from "postgres";
 
-const MANIFEST = "d6896cb17fde1877c9a6cb3c3984eefd671a21ab2975487ab52f23be575bfe46";
+const MANIFEST = "5d1368a7f04a4f2b3e6e3df74f03429da7ba9eba3afd80a0af38042d7d586cb0";
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 2, idle_timeout: 20 });
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const auth = { authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!}` };
