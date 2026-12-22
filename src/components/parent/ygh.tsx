@@ -47,15 +47,93 @@ function Now({ d }: { d: Any }) {
           </div>
         </>
       ) : <Empty icon="🎯">아직 정리 글이 없어요.</Empty>}
+      <Tracks s={d.study} />
       <Study s={d.study} />
-      {o?.roadmap?.length > 0 && (
-        <Sec title="🗺️ 단계별 준비 흐름">
-          <ol className="space-y-2">{o.roadmap.map((r: Any, i: number) => <li key={i} className="border-t border-slate-100 pt-2 first:border-t-0 first:pt-0"><p className="text-sm font-bold text-indigo-700">{r.when}</p><p className="text-base text-slate-800">{r.what}</p></li>)}</ol>
-        </Sec>
-      )}
-      {o?.admission?.length > 0 && <Sec title="📋 영재학교·과학고는 이렇게 뽑아요"><List items={o.admission} /></Sec>}
+      {o?.roadmap?.length > 0 && <Roadmap rows={o.roadmap} />}
       {o?.caution && <p className="mb-3 text-sm text-slate-500">{o.caution}</p>}
     </>
+  );
+}
+
+// ---------- 단계별 준비 흐름(12/22 지향: 더 자세히) — 시기마다 과목별 목표와 할 일, 지금 시기를 표시 ----------
+const SUBJ_ICON: Record<string, string> = { 수학: "📐", 과학: "🔬", 정보: "💻", 국어: "📖", 영어: "🔤" };
+function Roadmap({ rows }: { rows: Any[] }) {
+  const [ym] = useState(() => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 7));
+  return (
+    <Sec title="🗺️ 단계별 준비 흐름">
+      <p className="mb-3 text-sm text-slate-500">시기마다 과목별로 해 두면 좋은 것과 챙길 일정이에요. 일반적인 흐름의 예시라서, 시윤이 속도와 학교 요강을 보며 매년 고쳐 가요.</p>
+      <ol className="relative ml-3 border-l-2 border-slate-200">
+        {rows.map((r, i) => {
+          const now = r.from && r.to ? r.from <= ym && ym <= r.to : false;
+          const past = r.to ? r.to < ym : false;
+          if (!r.subjects) return <li key={i} className="mb-4 ml-5"><p className="text-sm font-bold text-indigo-700">{r.when}</p><p className="text-base text-slate-800">{r.what}</p></li>;
+          return (
+            <li key={i} className="mb-5 ml-5">
+              <span className={`absolute -left-[11px] mt-1 flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold ${now ? "bg-indigo-600 text-white ring-4 ring-indigo-200" : past ? "bg-indigo-300 text-white" : "bg-white text-slate-400 ring-2 ring-slate-300"}`}>{past ? "✓" : ""}</span>
+              <div className={`rounded-2xl p-3 ${now ? "bg-indigo-50 ring-2 ring-indigo-300" : "bg-slate-50"}`}>
+                <div className="flex flex-wrap items-center gap-2"><span className="text-base font-bold text-slate-900">{r.when}</span><Pill tone={now ? "indigo" : "slate"}>{r.grade}</Pill>{now && <Pill tone="rose">지금</Pill>}</div>
+                <p className="mt-1 text-base font-semibold text-indigo-800">{r.focus}</p>
+                <div className="mt-2 grid gap-1.5">
+                  {[...Object.keys(SUBJ_ICON).filter((k) => r.subjects[k]), ...Object.keys(r.subjects).filter((k) => !SUBJ_ICON[k])].map((k) => [k, r.subjects[k] as string]).map(([k, v]) => (
+                    <div key={k} className="flex gap-2 text-sm"><span className="w-14 shrink-0 font-semibold text-slate-600">{SUBJ_ICON[k] ?? "•"} {k}</span><span className="text-slate-800">{v}</span></div>
+                  ))}
+                </div>
+                {r.events?.length > 0 && <div className="mt-2 border-t border-slate-200 pt-2">{r.events.map((e: string, j: number) => <p key={j} className="text-sm text-slate-700">📌 {e}</p>)}</div>}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </Sec>
+  );
+}
+
+// ---------- 과목별 진도 인포그래픽(12/22 지향): 영과고 준비에 필요한 과목·진도와 지금 위치 ----------
+// 단계는 일반적인 준비 흐름 예시(학교·해마다 다름). 지금 위치는 공부방 일정(오늘까지 나온 마지막 단원)으로 매번 계산한다.
+type Track = { key: string; icon: string; name: string; need: [string, "rose" | "amber" | "sky"]; why: string; stages: string[]; goal: number; at: (s: Any) => { i: number; now: string; bar?: [number, number, string] } };
+const unit = (s: Any, sub: string) => (s?.current ?? []).find((c: Any) => c.subject === sub);
+const TRACKS: Track[] = [
+  { key: "math", icon: "📐", name: "수학", need: ["가장 중요", "rose"], why: "영재학교 2단계 수학 문제해결력, 과학고 내신·면접의 중심",
+    stages: ["초3", "초4", "초5", "초6", "중1", "중2", "중3", "고1 일부"], goal: 7,
+    at: (s) => { const u = unit(s, "math"); const g = Number(/^M(\d)/.exec(u?.code ?? "")?.[1] ?? 4); return { i: Math.min(7, Math.max(0, g - 3)), now: u ? `${u.title} (심화·최상위)` : "4학년 1학기" }; } },
+  { key: "science", icon: "🔬", name: "과학", need: ["가장 중요", "rose"], why: "영재학교 2단계 과학 문제해결력·탐구 캠프, 과학고 탐구 경험",
+    stages: ["초등 개념", "초등 심화(KJSO)", "중1~2 과학", "중3 과학", "고등 과학 기초", "탐구 보고서"], goal: 5,
+    at: (s) => { const u = unit(s, "science"); const n = Number(/KJSO-(\d+)/.exec(u?.code ?? "")?.[1] ?? 0); return { i: 1, now: u ? `KJSO 학습지 ${n}번 · ${u.title}` : "KJSO 학습지", bar: n ? [n, 32, "KJSO 학습지"] : undefined }; } },
+  { key: "info", icon: "💻", name: "정보·코딩", need: ["강점이 돼요", "amber"], why: "논리·알고리즘 사고, 탐구 도구(데이터·시뮬레이션), 정보올림피아드는 선택",
+    stages: ["논리·파이썬 기초", "알고리즘 기초", "자료구조·문제 해결", "올림피아드(선택)"], goal: 2,
+    at: (s) => { const n = s?.sessions?.info ?? 0; return { i: 0, now: `25주 계획 중 ${n}회 (화·목)`, bar: [n, 50, "회차"] }; } },
+  { key: "korean", icon: "📖", name: "국어(읽기·쓰기)", need: ["서술·면접", "amber"], why: "자기소개서, 영재성 검사 서술형, 면접에서 '왜'를 근거로 설명하는 힘",
+    stages: ["어휘·독해", "추론·관점 읽기", "근거로 쓰는 서술형", "말로 설명하기"], goal: 3,
+    at: (s) => ({ i: 1, now: `어휘 ${s?.sessions?.kvocab ?? 0}회, 추론은 과학 서술형으로 보완` }) },
+  { key: "english", icon: "🔤", name: "영어", need: ["내신·자료 읽기", "sky"], why: "중학교 내신, 영어로 된 과학 자료 읽기",
+    stages: ["문법 85주제", "중학 문법", "과학 글 읽기"], goal: 2,
+    at: (s) => { const n = Number(/EG-(\d+)/.exec(unit(s, "grammar")?.code ?? "")?.[1] ?? 0); return { i: 0, now: n ? `문법 ${n}번째 주제 (월·수·금)` : "문법 시작", bar: [n, 85, "주제"] }; } },
+];
+function Tracks({ s }: { s: Any }) {
+  return (
+    <Sec title="🧭 과목별 진도 지도">
+      <p className="mb-3 text-sm text-slate-500">영과고 준비에 필요한 과목과 보통 거쳐 가는 단계예요. 🟣 지금 위치, 🏁 중3 입시 전 목표. 학교·해마다 요강이 달라 목표는 예시예요.</p>
+      <div className="grid gap-4">
+        {TRACKS.map((t) => { const a = t.at(s); return (
+          <div key={t.key} className="min-w-0 rounded-2xl bg-slate-50 p-3">
+            <div className="flex flex-wrap items-center gap-2"><span className="text-lg font-bold text-slate-900">{t.icon} {t.name}</span><Pill tone={t.need[1]}>{t.need[0]}</Pill></div>
+            <p className="mt-0.5 text-sm text-slate-500">{t.why}</p>
+            <div className="mt-3 flex items-start">
+              {t.stages.map((st, i) => (
+                <div key={st} className="relative flex min-w-0 flex-1 flex-col items-center text-center">
+                  {i > 0 && <div className={`absolute right-1/2 top-[13px] h-1 w-full ${i <= a.i ? "bg-indigo-500" : "bg-slate-200"}`} />}
+                  <div className={`relative flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ${i < a.i ? "bg-indigo-500 text-white" : i === a.i ? "bg-white text-indigo-700 ring-4 ring-indigo-500" : "bg-slate-200 text-slate-500"}`}>{i < a.i ? "✓" : i === t.goal ? "🏁" : i + 1}</div>
+                  <span className={`mt-1.5 break-keep px-0.5 text-[11px] leading-tight ${i === a.i ? "font-bold text-indigo-700" : "text-slate-600"}`}>{st}</span>
+                  {i === a.i && <span className="mt-0.5 rounded-full bg-indigo-600 px-1.5 text-[10px] font-bold text-white">지금</span>}
+                </div>
+              ))}
+            </div>
+            <p className="mt-2 text-sm text-slate-800">📍 {a.now}</p>
+            {a.bar && a.bar[1] > 0 && <div className="mt-1 flex items-center gap-2 text-xs text-slate-500"><div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200"><div className="h-full rounded-full bg-indigo-500" style={{ width: `${Math.min(100, Math.round((a.bar[0] / a.bar[1]) * 100))}%` }} /></div><span>{a.bar[0]}/{a.bar[1]} {a.bar[2]}</span></div>}
+          </div>
+        ); })}
+      </div>
+    </Sec>
   );
 }
 
