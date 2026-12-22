@@ -1,5 +1,5 @@
 """content/science_b3.py(또는 같은 형식의 다른 모듈) → 학습(초안) + 새 문제(초안) + 예전 문제 바꾸기/유형 태그.
-사용: python3 scripts/push_science_b3.py <keys.txt> [모듈 이름=science_b3] [--dry]
+사용: python3 scripts/push_science_b3.py <keys.txt> [모듈 이름=science_b3] [--dry] [--update]
 - 학습: sched.lesson_save (승인된 학습은 sched가 건너뜀)
 - 새 문제: 1일 seq 131~, 2일 134~, 3일 141~ (이미 있는 seq는 건너뜀), draft + data.added='lesson8'
   모듈에 FULL=True면(예전 문제 없는 단원) 1일 101~, 2일 111~, 3일 141~
@@ -11,6 +11,7 @@ import json, sys, urllib.request, urllib.error, importlib, re, os
 sys.path.insert(0, "content")
 mod = importlib.import_module(sys.argv[2] if len(sys.argv) > 2 and not sys.argv[2].startswith("--") else "science_b3")
 DRY = "--dry" in sys.argv
+UPDATE = "--update" in sys.argv  # 이미 있는 seq도 같은 id로 덮어씀(초안 고칠 때)
 URL = "https://xooszsltrpfzzksjnbbb.supabase.co/functions/v1/api"
 keys = dict(l.strip().split("=", 1) for l in open(sys.argv[1]) if "=" in l)
 def call(op, args=None, url=URL):
@@ -64,10 +65,13 @@ for (code, day), items in mod.Q.items():
     uid = units[code]["id"]
     for i, q in enumerate(items):
         seq = (141 if day == 3 else (101 + (day - 1) * 10) if FULL else 131 + (day - 1) * 3) + i
-        if any(x["unit_id"] == uid and x.get("seq") == seq for x in qs): print("건너뜀", code, day, seq); continue
+        old = next((x for x in qs if x["unit_id"] == uid and x.get("seq") == seq), None)
+        if old and not UPDATE: print("건너뜀", code, day, seq); continue
+        if old and old.get("review_status") == "approved": print("승인됨 건너뜀", code, day, seq); continue
         role = "essay" if q["qtype"] == "essay" else "check"
         question, key = build(q, code, day, role)
         question.update({"unit_id": uid, "seq": seq})
+        if old: question["id"] = old["id"]
         call("question.save", {"question": question, "key": key}); made += 1
 print("새 문제", made)
 # 3) 예전 문제 바꾸기 + 4) 유형 태그
