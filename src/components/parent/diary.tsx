@@ -32,7 +32,7 @@ export function DayDiary({ date, api, say }: P & { date: string }) {
   return (
     <Card className="mt-3">
       <h3 className="text-lg font-bold">📷 오늘의 사진·기록</h3>
-      <p className="mb-3 text-sm text-slate-500">하루에 사진 한 장과 글을 남겨 두면 성장 기록 탭에 차곡차곡 쌓여요. 부모 화면에서만 보여요.{e?.updated_at ? ` · 마지막 저장 ${new Date(e.updated_at).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}` : ""}</p>
+      <p className="mb-3 text-sm text-slate-500">하루에 사진 한 장과 글을 남겨 두면 성장 기록 → 시윤 아카이브에 차곡차곡 쌓이고, 매월 1일에 지난달 것을 정리해 드려요. 부모 화면에서만 보여요.{e?.updated_at ? ` · 마지막 저장 ${new Date(e.updated_at).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}` : ""}</p>
       {e === undefined ? <Loading /> : (
         <>
           <div className="mb-3">
