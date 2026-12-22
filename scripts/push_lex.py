@@ -8,7 +8,9 @@ keys = dict(l.strip().split("=", 1) for l in open(sys.argv[1]) if "=" in l)
 DRY = "--dry" in sys.argv
 mods = [importlib.import_module(m) for m in sys.argv[2:] if not m.startswith("--")]
 NS = uuid.UUID("7c1e2d3f-4a5b-4c6d-8e9f-a0b1c2d3e4f5")
-FIX_HANJA = {"전체": "全體", "신뢰": "信賴", "검증": "檢證"}  # 자료 표기 오류 바로잡기
+FIX_HANJA = {"전체": "全體", "신뢰": "信賴", "검증": "檢證", "지향": "志向"}  # 자료 표기 오류 바로잡기
+# 자료 회차 제목 바로잡기(211에는 決 낱말이 없음: 결여 缺, 결속·귀결·직결 結)
+FIX_TITLE = {211: "[어근 확장] ‘결(結: 맺다·缺: 모자라다)’ & ‘해(解: 풀다)’ 계열"}
 # 자료 '핵심 뜻'의 어근 표기 오류 바로잡기(깊게 보기 설명과 맞춤)
 FIX_DICT = {
     "추구": "[追 쫓을 추] 목적을 이룰 때까지 뒤쫓아 구함. 가치나 이상을 끝까지 찾아 나섬.",
@@ -48,7 +50,7 @@ rows, qs, ks = [], [], []
 for p in parts:
     for i, w in enumerate(p["words"], 1):
         k = (p["part"], w["word"])
-        ex = {"hanja": FIX_HANJA.get(w["word"], w["hanja"]), "dict": FIX_DICT.get(w["word"], w["meaning"]), "theme": p["title"]}
+        ex = {"hanja": FIX_HANJA.get(w["word"], w["hanja"]), "dict": FIX_DICT.get(w["word"], w["meaning"]), "theme": FIX_TITLE.get(p["part"], p["title"])}
         deep = dict(W.get(k, {}))
         sent = deep.pop("sentence", None)
         ex.update(deep)
