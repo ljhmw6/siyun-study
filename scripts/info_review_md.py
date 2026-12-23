@@ -1,9 +1,15 @@
 """정보 콘텐츠 → 검토용 마크다운(학습 자료 요약·문제·정답·해설·실습). 사용: python3 scripts/info_review_md.py <출력.md> <모듈>..."""
 import sys
 sys.path.insert(0, "content")
-DATES = {5: "1/5(화)", 6: "1/7(목)", 7: "1/12(화)", 8: "1/14(목)", 9: "1/19(화)", 10: "1/21(목)", 11: "1/26(화)", 12: "1/28(목)", 13: "2/2(화)", 14: "2/4(목)", 15: "2/9(화)", 16: "2/11(목)", 17: "2/16(화)", 18: "2/18(목)", 19: "2/23(화)", 20: "2/25(목)"}
+import datetime as _dt
+_W = "월화수목금토일"
+def _date(n):  # 25주안: 1주차 화요일 = 2026-12-22, 회차 2개씩(화·목)
+    d = _dt.date(2026, 12, 22) + _dt.timedelta(days=7 * ((n - 1) // 2) + 2 * ((n - 1) % 2))
+    return f"{d.month}/{d.day}({_W[d.weekday()]})"
+DATES = {n: _date(n) for n in range(1, 51)}
 FORM = {"ox": "OX", "match": "연결", "order": "순서", "classify": "사례 분류", "mc": "고르기", "short": "단답·빈칸"}
-out = ["# 정보 5~20회차 검토용 (초안)\n", "앱 DB에는 초안(draft)으로 들어가 있어 승인 전에는 시윤이에게 보이지 않아요. 내용 기준은 저장소 `content/info_w3_4.py`, `info_w5_6.py`, `info_w7_8.py`, `info_w9_10.py`이고, 그림은 `public/info/*.svg`예요.\n"]
+_ns = [L["n"] for m in sys.argv[2:] for L in __import__(m).LESSONS]
+out = [f"# 정보 {min(_ns)}~{max(_ns)}회차 검토용 (초안)\n", "앱 DB에는 초안(draft)으로 들어가 있어 승인 전에는 시윤이에게 보이지 않아요. 내용 기준은 저장소 " + ", ".join(f"`content/{m}.py`" for m in sys.argv[2:]) + "이고, 그림은 `public/info/*.svg`예요.\n"]
 for m in sys.argv[2:]:
     for L in __import__(m).LESSONS:
         out.append(f"\n---\n\n## {L['n']}회차 · {L['week']}주차 {'Python' if L['kind']=='python' else '수학·논리'} · {L['title']}  ({DATES.get(L['n'], '')})\n")

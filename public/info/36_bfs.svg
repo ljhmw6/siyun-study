@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 360" font-family="Pretendard, 'Noto Sans KR', 'WenQuanYi Zen Hei', sans-serif">
+<rect width="760" height="360" rx="18" fill="#fffdf7"/>
+<text x="380" y="40" text-anchor="middle" font-size="24" font-weight="700" fill="#333">BFS: 시작점 0에서 한 겹씩</text>
+<path d="M200 60 V310" stroke="#0369a1" stroke-width="2" stroke-dasharray="8 6"/><text x="208" y="78" font-size="15" fill="#0369a1">1겹</text><path d="M380 60 V310" stroke="#7c3aed" stroke-width="2" stroke-dasharray="8 6"/><text x="388" y="78" font-size="15" fill="#7c3aed">2겹</text><path d="M560 60 V310" stroke="#be123c" stroke-width="2" stroke-dasharray="8 6"/><text x="568" y="78" font-size="15" fill="#be123c">3겹</text>
+<line x1="110" y1="180" x2="290" y2="95" stroke="#64748b" stroke-width="4"/>
+<line x1="110" y1="180" x2="290" y2="265" stroke="#64748b" stroke-width="4"/>
+<line x1="290" y1="95" x2="470" y2="180" stroke="#64748b" stroke-width="4"/>
+<line x1="290" y1="265" x2="470" y2="180" stroke="#64748b" stroke-width="4"/>
+<line x1="470" y1="180" x2="650" y2="180" stroke="#64748b" stroke-width="4"/>
+<circle cx="110" cy="180" r="30" fill="#dcfce7" stroke="#b45309" stroke-width="3"/><text x="110" y="189" text-anchor="middle" font-size="26" font-weight="800" fill="#333">0</text>
+<text x="110" y="236" text-anchor="middle" font-size="17" fill="#555">시작</text>
+<circle cx="290" cy="95" r="30" fill="#e0f2fe" stroke="#b45309" stroke-width="3"/><text x="290" y="104" text-anchor="middle" font-size="26" font-weight="800" fill="#333">1</text>
+<text x="290" y="151" text-anchor="middle" font-size="17" fill="#555">거리 1</text>
+<circle cx="290" cy="265" r="30" fill="#e0f2fe" stroke="#b45309" stroke-width="3"/><text x="290" y="274" text-anchor="middle" font-size="26" font-weight="800" fill="#333">2</text>
+<text x="290" y="321" text-anchor="middle" font-size="17" fill="#555">거리 1</text>
+<circle cx="470" cy="180" r="30" fill="#ede9fe" stroke="#b45309" stroke-width="3"/><text x="470" y="189" text-anchor="middle" font-size="26" font-weight="800" fill="#333">3</text>
+<text x="470" y="236" text-anchor="middle" font-size="17" fill="#555">거리 2</text>
+<circle cx="650" cy="180" r="30" fill="#ffe4e6" stroke="#b45309" stroke-width="3"/><text x="650" y="189" text-anchor="middle" font-size="26" font-weight="800" fill="#333">4</text>
+<text x="650" y="236" text-anchor="middle" font-size="17" fill="#555">거리 3</text>
+<text x="380" y="340" text-anchor="middle" font-size="19" fill="#555">방문 순서 0 → 1 → 2 → 3 → 4 (큐: 먼저 찾은 점을 먼저)</text></svg>

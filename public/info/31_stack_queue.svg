@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 360" font-family="Pretendard, 'Noto Sans KR', 'WenQuanYi Zen Hei', sans-serif">
+<rect width="760" height="360" rx="18" fill="#fffdf7"/>
+<defs><marker id="g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#16a34a"/></marker><marker id="r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#dc2626"/></marker></defs>
+<text x="190" y="40" text-anchor="middle" font-size="24" font-weight="800" fill="#333">스택 (접시 쌓기)</text>
+<text x="560" y="40" text-anchor="middle" font-size="24" font-weight="800" fill="#333">큐 (줄 서기)</text>
+<line x1="380" y1="60" x2="380" y2="330" stroke="#e5e7eb" stroke-width="2"/>
+<path d="M140 290 V90 M240 90 V290 H140" fill="none" stroke="#64748b" stroke-width="4"/>
+<rect x="150" y="240" width="80" height="45" rx="8" fill="#fef3c7" stroke="#b45309" stroke-width="2"/><text x="190" y="271" text-anchor="middle" font-size="24" font-weight="800" fill="#333">4</text>
+<rect x="150" y="185" width="80" height="45" rx="8" fill="#fde68a" stroke="#b45309" stroke-width="2"/><text x="190" y="216" text-anchor="middle" font-size="24" font-weight="800" fill="#333">7</text>
+<rect x="150" y="130" width="80" height="45" rx="8" fill="#fcd34d" stroke="#b45309" stroke-width="2"/><text x="190" y="161" text-anchor="middle" font-size="24" font-weight="800" fill="#333">2</text>
+<path d="M70 80 Q110 60 150 110" fill="none" stroke="#16a34a" stroke-width="3.5" marker-end="url(#g)"/><text x="60" y="70" font-size="18" font-weight="700" fill="#166534">넣기</text>
+<path d="M230 120 Q275 70 310 90" fill="none" stroke="#dc2626" stroke-width="3.5" marker-end="url(#r)"/><text x="268" y="60" font-size="18" font-weight="700" fill="#b91c1c">꺼내기</text>
+<text x="190" y="325" text-anchor="middle" font-size="18" fill="#555">나중에 넣은 2가 먼저 나와</text>
+<path d="M420 150 H720 M420 220 H720" stroke="#64748b" stroke-width="4"/>
+<rect x="600" y="160" width="70" height="50" rx="8" fill="#e0f2fe" stroke="#0369a1" stroke-width="2"/><text x="635" y="194" text-anchor="middle" font-size="24" font-weight="800" fill="#333">4</text>
+<rect x="515" y="160" width="70" height="50" rx="8" fill="#e0f2fe" stroke="#0369a1" stroke-width="2"/><text x="550" y="194" text-anchor="middle" font-size="24" font-weight="800" fill="#333">7</text>
+<rect x="430" y="160" width="70" height="50" rx="8" fill="#e0f2fe" stroke="#0369a1" stroke-width="2"/><text x="465" y="194" text-anchor="middle" font-size="24" font-weight="800" fill="#333">2</text>
+<text x="660" y="140" text-anchor="middle" font-size="16" fill="#0369a1">맨 앞</text><text x="465" y="140" text-anchor="middle" font-size="16" fill="#0369a1">맨 뒤</text>
+<path d="M395 260 Q410 230 425 215" fill="none" stroke="#16a34a" stroke-width="3.5" marker-end="url(#g)"/><text x="395" y="285" font-size="18" font-weight="700" fill="#166534">넣기</text>
+<path d="M675 215 Q705 250 740 255" fill="none" stroke="#dc2626" stroke-width="3.5" marker-end="url(#r)"/><text x="670" y="285" font-size="18" font-weight="700" fill="#b91c1c">꺼내기</text>
+<text x="565" y="325" text-anchor="middle" font-size="18" fill="#555">먼저 넣은 4가 먼저 나와</text></svg>
