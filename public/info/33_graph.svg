@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 360" font-family="Pretendard, 'Noto Sans KR', 'WenQuanYi Zen Hei', sans-serif">
+<rect width="760" height="360" rx="18" fill="#fffdf7"/>
+<text x="380" y="40" text-anchor="middle" font-size="24" font-weight="700" fill="#333">정점(점) 5개, 간선(선) 5개</text>
+
+<line x1="110" y1="180" x2="280" y2="95" stroke="#64748b" stroke-width="4"/>
+<line x1="110" y1="180" x2="280" y2="265" stroke="#64748b" stroke-width="4"/>
+<line x1="280" y1="95" x2="460" y2="180" stroke="#64748b" stroke-width="4"/>
+<line x1="280" y1="265" x2="460" y2="180" stroke="#64748b" stroke-width="4"/>
+<line x1="460" y1="180" x2="640" y2="180" stroke="#64748b" stroke-width="4"/>
+<circle cx="110" cy="180" r="30" fill="#fef3c7" stroke="#b45309" stroke-width="3"/><text x="110" y="189" text-anchor="middle" font-size="26" font-weight="800" fill="#333">A</text>
+<text x="110" y="236" text-anchor="middle" font-size="17" fill="#555">차수 2</text>
+<circle cx="280" cy="95" r="30" fill="#fef3c7" stroke="#b45309" stroke-width="3"/><text x="280" y="104" text-anchor="middle" font-size="26" font-weight="800" fill="#333">B</text>
+<circle cx="280" cy="265" r="30" fill="#fef3c7" stroke="#b45309" stroke-width="3"/><text x="280" y="274" text-anchor="middle" font-size="26" font-weight="800" fill="#333">C</text>
+<circle cx="460" cy="180" r="30" fill="#fcd34d" stroke="#b45309" stroke-width="3"/><text x="460" y="189" text-anchor="middle" font-size="26" font-weight="800" fill="#333">D</text>
+<circle cx="640" cy="180" r="30" fill="#fef3c7" stroke="#b45309" stroke-width="3"/><text x="640" y="189" text-anchor="middle" font-size="26" font-weight="800" fill="#333">E</text>
+<text x="640" y="236" text-anchor="middle" font-size="17" fill="#555">차수 1</text>
+<text x="380" y="340" text-anchor="middle" font-size="19" fill="#555">D의 이웃: B, C, E → 차수 3</text></svg>
