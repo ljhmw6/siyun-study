@@ -35,13 +35,14 @@ export function Settings({ api, say }: P) {
       )}
       {sub === "reward" && (
         <>
+          <CoinPenalty api={api} say={say} />
           <Crud api={api} table="rewards" title="보상" order="cost" titleKey="name" toggleKey="active" desc="시윤이가 코인으로 받을 수 있는 보상이에요. 끄면 보상 목록에서 숨겨져요."
             icon={() => <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-50 text-xl">🎁</span>}
             sub={(r) => r.note}
             meta={(r) => <b className="text-base text-amber-700">🪙 {r.cost}</b>}
             cols={[{ k: "name", label: "이름" }, { k: "cost", label: "필요 코인", type: "number", half: true }, { k: "active", label: "사용", type: "bool", half: true }, { k: "note", label: "메모" }]}
             defaults={{ active: true, cost: 50 }} />
-          <Crud api={api} table="xp_rules" title="코인 규칙" keyField="code" order="xp" asc={false} titleKey="label" canDelete={false} addLabel="＋ 규칙"
+          <Crud api={api} table="xp_rules" title="코인 규칙" keyField="code" order="xp" asc={false} titleKey="label" canDelete={false} addLabel="＋ 규칙" rowFilter={(r) => r.code !== "parent_penalty"}
             desc="어떤 일을 하면 코인을 몇 개 주는지 정해요. 하루 한도를 넘으면 그날은 더 쌓이지 않아요."
             icon={(r) => <span className="flex h-11 w-14 items-center justify-center rounded-xl bg-amber-50 text-base font-bold text-amber-700">+{r.xp}</span>}
             meta={(r) => r.daily_cap ? <Pill>하루 최대 {r.daily_cap}</Pill> : <Pill tone="none" className="text-slate-400">한도 없음</Pill>}
@@ -59,6 +60,62 @@ export function Settings({ api, say }: P) {
       )}
       {sub === "keys" && <Keys api={api} say={say} />}
     </>
+  );
+}
+
+// 코인 빼기(12/23 지향): 시윤이가 잘못했을 때 개수·이유를 적고 승인하면 쓸 수 있는 코인과 누적 코인에서 함께 빠진다.
+// 쓸 수 있는 코인이 모자라면 마이너스가 된다. 이유는 시윤이 보상 탭 "빠진 코인"에 보인다.
+function CoinPenalty({ api, say }: P) {
+  const [d, setD] = useState<Any>(null);
+  const [amount, setAmount] = useState("");
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [more, setMore] = useState(false);
+  useEffect(() => { api("coin.penalties").then(setD).catch(() => setD({ items: [], error: true })); }, [api]);
+  const n = Math.round(Number(amount));
+  const ok = n >= 1 && reason.trim().length > 0;
+  const day = (iso: string) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`;
+  const submit = async () => {
+    if (!ok || busy) return;
+    const after = d ? d.balance - n : null;
+    if (!confirm(`시윤이 코인 ${n}개를 뺄까요?\n이유: ${reason.trim()}${after != null ? `\n\n쓸 수 있는 코인 ${d.balance} → ${after}${after < 0 ? " (마이너스)" : ""}\n누적 코인 ${d.earned} → ${d.earned - n}` : ""}`)) return;
+    setBusy(true);
+    try { setD(await api("coin.penalize", { amount: n, reason: reason.trim() })); setAmount(""); setReason(""); say(`코인 ${n}개를 뺐어요`); }
+    catch (e) { say((e as Error).message); }
+    finally { setBusy(false); }
+  };
+  const cancel = async (x: Any) => {
+    if (!confirm(`${day(x.date)} 「${x.reason}」 차감 ${x.amount}개를 취소할까요? 코인이 다시 돌아가요`)) return;
+    try { setD(await api("coin.penalty_cancel", { id: x.id })); say("차감을 취소했어요"); } catch (e) { say((e as Error).message); }
+  };
+  const items: Any[] = d?.items ?? [];
+  const shown = more ? items : items.slice(0, 3);
+  return (
+    <Card className="mb-6">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <h3 className="text-xl font-bold">코인 빼기</h3>
+        {d && !d.error && <span className="text-sm text-slate-500">쓸 수 있는 <b className={d.balance < 0 ? "text-rose-600" : "text-amber-700"}>🪙 {d.balance}</b> · 누적 {d.earned}</span>}
+      </div>
+      <p className="mb-3 mt-1 text-slate-600">시윤이가 잘못했을 때 개수와 이유를 적고 빼요. 쓸 수 있는 코인과 누적 코인에서 함께 빠지고, 모자라면 마이너스가 돼요. 이유는 시윤이 보상 탭에 보여요.</p>
+      <div className="grid gap-2 sm:grid-cols-[8rem_minmax(0,1fr)_auto]">
+        <input className={`${inputCls} py-2 text-base`} type="number" inputMode="numeric" min={1} placeholder="개수" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        <input className={`${inputCls} py-2 text-base`} maxLength={300} placeholder="이유 (예: 약속 시간에 공부 안 함)" value={reason} onChange={(e) => setReason(e.target.value)} />
+        <Btn kind="warn" disabled={!ok || busy} onClick={submit}>승인하고 빼기</Btn>
+      </div>
+      {items.length > 0 && (
+        <div className="mt-4 border-t border-slate-100 pt-3">
+          <p className="mb-2 text-sm font-semibold text-slate-600">최근 뺀 코인</p>
+          <ul className="space-y-2">{shown.map((x) => (
+            <li key={x.id} className="flex items-center gap-3">
+              <span className="w-11 shrink-0 text-sm text-slate-500">{day(x.date)}</span>
+              <b className="w-14 shrink-0 text-rose-600">−{x.amount}</b>
+              <span className="min-w-0 flex-1 break-words text-slate-700">{x.reason}</span>
+              <button type="button" onClick={() => cancel(x)} className="shrink-0 text-sm font-semibold text-slate-400">취소</button>
+            </li>))}</ul>
+          {items.length > 3 && <button type="button" onClick={() => setMore(!more)} className="mt-2 text-sm font-semibold text-slate-500">{more ? "접기" : `${items.length - 3}개 더 보기`}</button>}
+        </div>
+      )}
+    </Card>
   );
 }
 
