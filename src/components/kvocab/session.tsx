@@ -25,13 +25,15 @@ export function KVocabSession({ itemId, api, say, onState }: { itemId: string; a
   useEffect(() => { load(); }, [load]);
   if (!g) return <Loading />;
   if (g.empty) return <Card className="text-center text-lg text-slate-600">📚 다음 단어를 준비하고 있어. 조금만 기다려 줘!</Card>;
-  if (g.wait) return <Card className="text-center text-lg text-slate-600">🌟 오늘은 이미 단어 8개를 끝냈어. 다음 국어 시간에 또 하자!</Card>;
+  if (g.wait) return <Card className="text-center text-lg text-slate-600">🌟 오늘 단어 공부는 이미 끝냈어. 다음 국어 시간에 또 하자!</Card>;
   const { session, words } = g;
   const hasWarmup = g.warmup.length > 0;
   const hasDeep = (g.deep ?? []).length > 0;
   const hasWrite = (g.write ?? []).length > 0;
+  const two = words.length > 4; // 사자성어 회차(301~)는 4개뿐 → '단어 5~8'·'짝 맞추기' 단계가 없다
+  const afterCheck1 = two ? "cards2" : hasDeep ? "deep" : "final";
   const steps: [string, string][] = [
-    ...(hasWarmup ? [["warmup", "복습"] as [string, string]] : []), ["cards1", "단어 1~4"], ["check1", "체크"], ["cards2", "단어 5~8"], ["check2", "짝 맞추기"],
+    ...(hasWarmup ? [["warmup", "복습"] as [string, string]] : []), ["cards1", "단어 1~4"], ["check1", "체크"], ...(two ? [["cards2", "단어 5~8"], ["check2", "짝 맞추기"]] as [string, string][] : []),
     ...(hasDeep ? [["deep", "파고들기"] as [string, string]] : []), ["final", "마무리"], ...(hasWrite ? [["write", "문장"] as [string, string]] : []),
   ];
   const order = steps.map(([k]) => k);
@@ -75,7 +77,7 @@ export function KVocabSession({ itemId, api, say, onState }: { itemId: string; a
         : <Cards words={words.slice(0, 4)} start={1} onDone={() => go("check1")} doneLabel="미니 체크 하러 가기" />)}
       {step === "check1" && <>
         <Card className="mb-3 bg-sky-50 text-lg ring-sky-200">✅ 방금 본 단어 4개, 뜻을 골라 봐</Card>
-        <ChoiceRun qs={g.check1} stage="check1" sid={session.id} api={api} say={say} wordOf={wordOf} setQ={setQ} doneLabel="다음 단어 4개 보기" onDone={() => go("cards2")} />
+        <ChoiceRun qs={g.check1} stage="check1" sid={session.id} api={api} say={say} wordOf={wordOf} setQ={setQ} doneLabel={two ? "다음 단어 4개 보기" : hasDeep ? "핵심 단어 파고들기" : "마무리 퀴즈 풀기"} onDone={() => go(afterCheck1)} />
       </>}
       {step === "cards2" && toonOk && <ToonAgain part={session.part_number} />}
       {step === "cards2" && <Cards words={words.slice(4, 8)} start={5} onDone={() => go("check2")} doneLabel="짝 맞추기 하러 가기" />}
