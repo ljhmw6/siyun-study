@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 380" font-family="Pretendard, 'Noto Sans KR', 'WenQuanYi Zen Hei', sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#b45309"/></marker></defs>
+<rect width="760" height="380" rx="18" fill="#fffdf7"/>
+<text x="380" y="40" text-anchor="middle" font-size="24" font-weight="700" fill="#333">countdown(3)이 자기 자신을 부르는 길</text>
+<rect x="40" y="70" width="220" height="56" rx="12" fill="#fef3c7" stroke="#b45309" stroke-width="2.5"/>
+<text x="58" y="106" font-size="21" font-weight="800" fill="#333">countdown(3)</text>
+<text x="275" y="106" font-size="19" fill="#555" font-weight="400">3 출력 → countdown(2) 부르기</text>
+<path d="M80 128 v24 h40" fill="none" stroke="#b45309" stroke-width="3" marker-end="url(#a)"/>
+<rect x="110" y="140" width="220" height="56" rx="12" fill="#fde68a" stroke="#b45309" stroke-width="2.5"/>
+<text x="128" y="176" font-size="21" font-weight="800" fill="#333">countdown(2)</text>
+<text x="345" y="176" font-size="19" fill="#555" font-weight="400">2 출력 → countdown(1) 부르기</text>
+<path d="M150 198 v24 h40" fill="none" stroke="#b45309" stroke-width="3" marker-end="url(#a)"/>
+<rect x="180" y="210" width="220" height="56" rx="12" fill="#fcd34d" stroke="#b45309" stroke-width="2.5"/>
+<text x="198" y="246" font-size="21" font-weight="800" fill="#333">countdown(1)</text>
+<text x="415" y="246" font-size="19" fill="#555" font-weight="400">1 출력 → countdown(0) 부르기</text>
+<path d="M220 268 v24 h40" fill="none" stroke="#b45309" stroke-width="3" marker-end="url(#a)"/>
+<rect x="250" y="280" width="220" height="56" rx="12" fill="#dcfce7" stroke="#16a34a" stroke-width="2.5"/>
+<text x="268" y="316" font-size="21" font-weight="800" fill="#333">countdown(0)</text>
+<text x="485" y="316" font-size="19" fill="#166534" font-weight="800">n == 0 → '끝' 출력, 멈춤!</text>
+<text x="380" y="355" text-anchor="middle" font-size="19" fill="#555">출력: 3 → 2 → 1 → 끝   (부를 때마다 n이 1씩 작아져서 0에 닿아)</text></svg>

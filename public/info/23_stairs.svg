@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 360" font-family="Pretendard, 'Noto Sans KR', 'WenQuanYi Zen Hei', sans-serif">
+<rect width="760" height="360" rx="18" fill="#fffdf7"/>
+<text x="380" y="40" text-anchor="middle" font-size="24" font-weight="700" fill="#333">4칸에 오르는 마지막 걸음은 1칸 또는 2칸</text>
+<defs><marker id="b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#dc2626"/></marker></defs>
+<rect x="60" y="230" width="55" height="40" fill="#f1f5f9" stroke="#64748b" stroke-width="2"/>
+<text x="87.5" y="294" text-anchor="middle" font-size="16" fill="#555">1칸</text>
+<rect x="115" y="190" width="55" height="80" fill="#f1f5f9" stroke="#64748b" stroke-width="2"/>
+<text x="142.5" y="294" text-anchor="middle" font-size="16" fill="#555">2칸</text>
+<rect x="170" y="150" width="55" height="120" fill="#fcd34d" stroke="#64748b" stroke-width="2"/>
+<text x="197.5" y="294" text-anchor="middle" font-size="16" fill="#555">3칸</text>
+<rect x="225" y="110" width="55" height="160" fill="#dcfce7" stroke="#64748b" stroke-width="2"/>
+<text x="252.5" y="294" text-anchor="middle" font-size="16" fill="#555">4칸</text>
+<path d="M197.5 140 Q225.0 50 252.5 100" fill="none" stroke="#dc2626" stroke-width="3.5" marker-end="url(#b)"/>
+<rect x="430" y="230" width="55" height="40" fill="#f1f5f9" stroke="#64748b" stroke-width="2"/>
+<text x="457.5" y="294" text-anchor="middle" font-size="16" fill="#555">1칸</text>
+<rect x="485" y="190" width="55" height="80" fill="#fcd34d" stroke="#64748b" stroke-width="2"/>
+<text x="512.5" y="294" text-anchor="middle" font-size="16" fill="#555">2칸</text>
+<rect x="540" y="150" width="55" height="120" fill="#f1f5f9" stroke="#64748b" stroke-width="2"/>
+<text x="567.5" y="294" text-anchor="middle" font-size="16" fill="#555">3칸</text>
+<rect x="595" y="110" width="55" height="160" fill="#dcfce7" stroke="#64748b" stroke-width="2"/>
+<text x="622.5" y="294" text-anchor="middle" font-size="16" fill="#555">4칸</text>
+<path d="M512.5 180 Q567.5 50 622.5 100" fill="none" stroke="#dc2626" stroke-width="3.5" marker-end="url(#b)"/>
+<text x="170" y="330" text-anchor="middle" font-size="17" font-weight="700" fill="#333">마지막 1칸: 3칸까지 오는 방법 3가지</text>
+<text x="540" y="330" text-anchor="middle" font-size="17" font-weight="700" fill="#333">마지막 2칸: 2칸까지 오는 방법 2가지</text>
+<text x="380" y="190" text-anchor="middle" font-size="40" font-weight="800" fill="#16a34a">+</text></svg>
