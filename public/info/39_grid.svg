@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 400" font-family="Pretendard, 'Noto Sans KR', 'WenQuanYi Zen Hei', sans-serif">
+<rect width="760" height="400" rx="18" fill="#fffdf7"/>
+<text x="380" y="40" text-anchor="middle" font-size="22" font-weight="700" fill="#333">3행 4열 격자: (행, 열)</text>
+<text x="245.0" y="62" text-anchor="middle" font-size="16" fill="#0369a1">0열</text>
+<text x="335.0" y="62" text-anchor="middle" font-size="16" fill="#0369a1">1열</text>
+<text x="425.0" y="62" text-anchor="middle" font-size="16" fill="#0369a1">2열</text>
+<text x="515.0" y="62" text-anchor="middle" font-size="16" fill="#0369a1">3열</text>
+<text x="186" y="121.0" text-anchor="end" font-size="16" fill="#be123c">0행</text>
+<rect x="200" y="70" width="90" height="90" fill="#ffffff" stroke="#64748b" stroke-width="2"/>
+<text x="245.0" y="150" text-anchor="middle" font-size="15" fill="#888">(0, 0)</text>
+<rect x="290" y="70" width="90" height="90" fill="#ffffff" stroke="#64748b" stroke-width="2"/>
+<text x="335.0" y="150" text-anchor="middle" font-size="15" fill="#888">(0, 1)</text>
+<rect x="380" y="70" width="90" height="90" fill="#9ca3af" stroke="#64748b" stroke-width="2"/>
+<text x="425.0" y="150" text-anchor="middle" font-size="15" fill="#fff">(0, 2)</text>
+<text x="425.0" y="112" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">벽</text>
+<rect x="470" y="70" width="90" height="90" fill="#ffffff" stroke="#64748b" stroke-width="2"/>
+<text x="515.0" y="150" text-anchor="middle" font-size="15" fill="#888">(0, 3)</text>
+<text x="186" y="211.0" text-anchor="end" font-size="16" fill="#be123c">1행</text>
+<rect x="200" y="160" width="90" height="90" fill="#ffffff" stroke="#64748b" stroke-width="2"/>
+<text x="245.0" y="240" text-anchor="middle" font-size="15" fill="#888">(1, 0)</text>
+<rect x="290" y="160" width="90" height="90" fill="#ffffff" stroke="#64748b" stroke-width="2"/>
+<text x="335.0" y="240" text-anchor="middle" font-size="15" fill="#888">(1, 1)</text>
+<rect x="380" y="160" width="90" height="90" fill="#ffffff" stroke="#64748b" stroke-width="2"/>
+<text x="425.0" y="240" text-anchor="middle" font-size="15" fill="#888">(1, 2)</text>
+<rect x="470" y="160" width="90" height="90" fill="#ffffff" stroke="#64748b" stroke-width="2"/>
+<text x="515.0" y="240" text-anchor="middle" font-size="15" fill="#888">(1, 3)</text>
+<text x="186" y="301.0" text-anchor="end" font-size="16" fill="#be123c">2행</text>
+<rect x="200" y="250" width="90" height="90" fill="#9ca3af" stroke="#64748b" stroke-width="2"/>
+<text x="245.0" y="330" text-anchor="middle" font-size="15" fill="#fff">(2, 0)</text>
+<text x="245.0" y="292" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">벽</text>
+<rect x="290" y="250" width="90" height="90" fill="#ffffff" stroke="#64748b" stroke-width="2"/>
+<text x="335.0" y="330" text-anchor="middle" font-size="15" fill="#888">(2, 1)</text>
+<rect x="380" y="250" width="90" height="90" fill="#ffffff" stroke="#64748b" stroke-width="2"/>
+<text x="425.0" y="330" text-anchor="middle" font-size="15" fill="#888">(2, 2)</text>
+<rect x="470" y="250" width="90" height="90" fill="#ffffff" stroke="#64748b" stroke-width="2"/>
+<text x="515.0" y="330" text-anchor="middle" font-size="15" fill="#888">(2, 3)</text>
+<defs><marker id="a" markerUnits="userSpaceOnUse" markerWidth="16" markerHeight="16" refX="14" refY="8" orient="auto"><path d="M0,0 L16,8 L0,16 z" fill="#f59e0b"/></marker></defs>
+<line x1="257.0" y1="198" x2="319.0" y2="198" stroke="#f59e0b" stroke-width="4" marker-end="url(#a)"/>
+<line x1="347.0" y1="198" x2="409.0" y2="198" stroke="#f59e0b" stroke-width="4" marker-end="url(#a)"/>
+<line x1="452" y1="206" x2="452" y2="282" stroke="#f59e0b" stroke-width="4" marker-end="url(#a)"/>
+<circle cx="245.0" cy="198" r="13" fill="#22c55e"/><text x="245.0" y="203" text-anchor="middle" font-size="13" fill="#fff" font-weight="700">출발</text>
+<text x="380" y="380" text-anchor="middle" font-size="17" fill="#555">(1, 0)에서 오른쪽 → 오른쪽 → 아래: (1, 1) → (1, 2) → (2, 2)</text></svg>
