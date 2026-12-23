@@ -1082,21 +1082,23 @@ function Rewards({ api, say }: Any) {
   const [d, setD] = useState<Any>(null);
   const [x, setX] = useState<Any>(null);
   const [cp, setCp] = useState<Any[]>([]);
-  const load = useCallback(async () => { setD(await api("rewards")); setX(await api("xp")); setCp(await api("coupon.list").catch(() => [])); }, [api]);
+  const [pen, setPen] = useState<Any[]>([]);
+  const load = useCallback(async () => { setD(await api("rewards")); setX(await api("xp")); setCp(await api("coupon.list").catch(() => [])); setPen((await api("coin.penalties").catch(() => null))?.items ?? []); }, [api]);
   useEffect(() => { load(); }, [load]);
   if (!d || !x) return <Loading />;
   const label = (c: string) => x.rules.find((r: Any) => r.code === c)?.label ?? c;
   return (
     <>
-      <div className="rounded-3xl bg-gradient-to-br from-amber-400 to-orange-500 p-6 text-center text-white shadow-lg shadow-amber-200"><p className="text-amber-50">쓸 수 있는 코인</p><p className="mt-1 text-6xl font-extrabold">🪙 {d.xp.balance}</p><p className="mt-2 text-amber-50">보상을 받으면 줄어. 아래 누적 코인은 안 줄어.</p></div>
+      <div className="rounded-3xl bg-gradient-to-br from-amber-400 to-orange-500 p-6 text-center text-white shadow-lg shadow-amber-200"><p className="text-amber-50">쓸 수 있는 코인</p><p className="mt-1 text-6xl font-extrabold">🪙 {d.xp.balance}</p><p className="mt-2 text-amber-50">{d.xp.balance < 0 ? "마이너스야. 코인을 모아서 0부터 다시 채우자!" : "보상을 받으면 줄어. 아래 누적 코인은 안 줄어."}</p></div>
       <Card className="mt-3"><GoalBar xp={d.xp} /></Card>
       {cp.length > 0 && <Coupons list={cp} api={api} say={say} reload={load} />}
       <H>받을 수 있는 보상</H>
-      <div className="grid lg:grid-cols-2 lg:gap-x-4">{d.rewards.map((r: Any) => <Card key={r.id} className="mb-3 flex items-center gap-4 p-4"><span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-50 text-2xl">🎁</span><div className="flex-1"><b className="text-lg">{r.name}</b><div className="mt-1 flex items-center gap-2"><div className="w-32"><Progress value={Math.min(d.xp.balance, r.cost)} max={r.cost} /></div><span className="text-sm text-slate-500">{r.cost} 코인</span></div></div><Btn disabled={d.xp.balance < r.cost} onClick={async () => { await api("reward.claim", { reward_id: r.id }); say("부모님께 알렸어"); load(); }}>받기</Btn></Card>)}</div>
+      <div className="grid lg:grid-cols-2 lg:gap-x-4">{d.rewards.map((r: Any) => <Card key={r.id} className="mb-3 flex items-center gap-4 p-4"><span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-50 text-2xl">🎁</span><div className="flex-1"><b className="text-lg">{r.name}</b><div className="mt-1 flex items-center gap-2"><div className="w-32"><Progress value={Math.max(0, Math.min(d.xp.balance, r.cost))} max={r.cost} /></div><span className="text-sm text-slate-500">{r.cost} 코인</span></div></div><Btn disabled={d.xp.balance < r.cost} onClick={async () => { await api("reward.claim", { reward_id: r.id }); say("부모님께 알렸어"); load(); }}>받기</Btn></Card>)}</div>
       <H>보상 제안하기</H>
       <SuggestBox api={api} say={say} reload={load} list={d.suggestions ?? []} />
       <H>받은 코인</H>
       <CoinLog x={x} label={label} />
+      {pen.length > 0 && <PenaltyLog list={pen} />}
       {d.claims.length > 0 && <><H>신청 기록</H><ClaimLog claims={d.claims} rewards={d.rewards} /></>}
     </>
   );
@@ -1135,11 +1137,13 @@ type CoinDay = { date: string; total: number; items: { code: string; n: number; 
 const md = (iso: string) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`;
 const wdOf = (iso: string) => WD[new Date(iso + "T12:00:00+09:00").getUTCDay()];
 const shiftDay = (iso: string, n: number) => { const t = new Date(iso + "T12:00:00Z"); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+// 부모님이 뺀 코인(parent_penalty)은 "받은 코인"에서 빼고 따로 "빠진 코인"에 보여 준다
+const PENALTY = "parent_penalty";
 function coinDays(x: Any): CoinDay[] {
-  if (Array.isArray(x.days)) return x.days;
+  if (Array.isArray(x.days)) return (x.days as CoinDay[]).map((d) => { const items = d.items.filter((i) => i.code !== PENALTY); return { ...d, items, total: items.reduce((s, i) => s + i.xp, 0) }; }).filter((d) => d.items.length > 0);
   // 예전 서버(최근 30개만 줌)일 때는 화면에서 묶는다
   const m = new Map<string, Map<string, { n: number; xp: number }>>();
-  for (const e of x.recent ?? []) { const d = m.get(e.date) ?? new Map(); const c = d.get(e.code) ?? { n: 0, xp: 0 }; c.n += 1; c.xp += e.xp; d.set(e.code, c); m.set(e.date, d); }
+  for (const e of (x.recent ?? []).filter((e: Any) => e.code !== PENALTY)) { const d = m.get(e.date) ?? new Map(); const c = d.get(e.code) ?? { n: 0, xp: 0 }; c.n += 1; c.xp += e.xp; d.set(e.code, c); m.set(e.date, d); }
   return [...m.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([date, d]) => { const items = [...d.entries()].map(([code, c]) => ({ code, ...c })).sort((a, b) => b.xp - a.xp); return { date, total: items.reduce((s, i) => s + i.xp, 0), items }; });
 }
 function CoinLog({ x, label }: { x: Any; label: (c: string) => string }) {
@@ -1197,6 +1201,25 @@ function CoinLog({ x, label }: { x: Any; label: (c: string) => string }) {
         </div>
       )}
     </Card>
+  );
+}
+// 빠진 코인: 부모님이 이유를 적고 뺀 코인(쓸 수 있는 코인·누적 코인 둘 다 줄어)
+function PenaltyLog({ list }: { list: Any[] }) {
+  const [more, setMore] = useState(false);
+  const shown = more ? list : list.slice(0, 3);
+  return (
+    <>
+      <H>빠진 코인 <span className="text-base font-medium text-slate-400">누적 코인도 같이 줄어</span></H>
+      <Card className="p-4">
+        <ul className="space-y-2">{shown.map((p) => (
+          <li key={p.id} className="flex items-baseline gap-3">
+            <span className="w-16 shrink-0 text-sm text-slate-500">{md(p.date)} ({wdOf(p.date)})</span>
+            <b className="w-12 shrink-0 text-rose-600">−{p.amount}</b>
+            <span className="min-w-0 flex-1 break-words text-slate-700">{p.reason}</span>
+          </li>))}</ul>
+        {list.length > 3 && <button type="button" onClick={() => setMore(!more)} className="mt-2 text-sm font-semibold text-slate-500">{more ? "접기" : `${list.length - 3}개 더 보기`}</button>}
+      </Card>
+    </>
   );
 }
 function CoinRow({ name, n, xp, max, dim }: { name: string; n: number; xp: number; max: number; dim?: boolean }) {
