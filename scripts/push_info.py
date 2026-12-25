@@ -3,6 +3,9 @@
 import json, sys, urllib.request, urllib.error
 sys.path.insert(0, "content")
 LESSONS = __import__(sys.argv[2]).LESSONS
+from info_hints import hint  # 12/25: 코드 실습에 '쓸 도구' 안내(data.text)
+import importlib, glob, os
+ALL = [L for f in sorted(glob.glob("content/info_w*.py")) for L in importlib.import_module(os.path.basename(f)[:-3]).LESSONS]
 URL = "https://xooszsltrpfzzksjnbbb.supabase.co/functions/v1/api"
 keys = dict(l.strip().split("=", 1) for l in open(sys.argv[1]) if "=" in l)
 DRY = "--dry" in sys.argv
@@ -44,6 +47,8 @@ for L in LESSONS:
         if seq in have or DRY: continue
         data = {"lesson": n, "kind": w["kind"]}
         if w["kind"] == "code": data.update(code=True, tests=w["tests"], starter=w["starter"])
+        h = hint(ALL, L, w)
+        if h: data["text"] = h
         call("question.save", {"question": {"subject": "info", "unit_id": uid, "stage": "applied", "qtype": "essay", "skill": "코드 실습" if w["kind"] == "code" else "생각 쓰기", "prompt": w["prompt"], "data": data,
                                             "origin": "claude", "review_status": "draft", "seq": seq, "difficulty": 3},
                                "key": {"answer": {"example": w["example"]}, "explanation": w["rubric"], "rubric": w["rubric"], "auto_gradable": False}})

@@ -133,6 +133,8 @@ LESSONS.append(dict(
             ]),
             dict(t="rule", body="`=`는 상자에 **넣기**, `==`는 같은지 **묻기**야."),
             dict(t="card", tone="sky", title="짝수인지 묻기", body="짝수는 2로 나눈 나머지가 0이야. 그래서 `n % 2 == 0`이 짝수인지 묻는 질문이 돼.\n답은 True 또는 False로 나와."),
+            dict(t="code", run=True, code="n = 12\nprint(n % 2)\nprint(n % 2 == 0)\nprint(n % 2 == 0 and n > 10)\nprint(n % 2 == 0 and n > 20)", note="12 % 2는 0이라서 `n % 2 == 0`은 True. **질문(조건)을 print 안에 넣으면 True·False가 그대로 나와.**\nand는 둘 다 맞아야 True야. n을 9로 바꾸면 어떻게 될지 먼저 예상하고 돌려 봐.", title="질문을 print로 보여 주기"),
+            dict(t="code", run=True, code="a = int(input())\nb = int(input())\nprint(a + b)\nprint(a // b)\nprint(a % b)", stdin="17\n5", note="입력받은 두 수로 계산해서 **한 줄에 하나씩** 보여 줘. print를 한 번 쓸 때마다 한 줄이 나와.\n입력을 바꿔 가며 돌려 봐.", title="입력받아 계산하고 보여 주기"),
         ]),
         dict(key="example", title="같이 풀어 보기", blocks=[
             dict(t="steps", q="이 코드는 무엇을 출력할까?", code="a = 8\nb = 3\nc = a // b\nprint(c + a % b)", steps=[
