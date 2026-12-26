@@ -242,7 +242,8 @@ async function finishQuiz(p: any, quiz: any[]) {
   const noWriting = (await lessonQuestions(lesson.unit_id)).writing.length === 0;
   if (noWriting) {
     // 실습이 없는 회차(토요일 보충): 확인 문제를 다 풀면 끝
-    must(await d().from("attempts").update({ status: "submitted", submitted_at: now() }).eq("id", att.id));
+    // 모두 자동 채점이라 부모 채점 목록에 올리지 않는다(바로 채점 끝)
+    must(await d().from("attempts").update({ status: "graded", submitted_at: now(), graded_at: now() }).eq("id", att.id));
     must(await d().from("info_progress").update({ attempt_id: att.id, quiz_done_at: now(), quiz_correct: correctN, quiz_total: quiz.length, status: "done", step: "quiz", completed_at: now() }).eq("id", p.id));
   } else must(await d().from("info_progress").update({ attempt_id: att.id, quiz_done_at: now(), quiz_correct: correctN, quiz_total: quiz.length, status: "essay", step: "essay" }).eq("id", p.id));
   const got: [string, number][] = [];
@@ -284,7 +285,8 @@ export const infoParent: Record<string, H> = {
     const wqIds = qs.filter((q) => q.qtype === "essay").map((q) => q.id);
     const aiOut = wqIds.length ? must(await d().from("ai_outputs").select("output,status,created_at").eq("feature", "essay_assist").order("created_at", { ascending: false }).limit(200)) as any[] : [];
     const fbs = aas.length ? must(await d().from("feedbacks").select("attempt_answer_id,body").in("attempt_answer_id", aas.map((a) => a.id))) as any[] : [];
-    const wrongs = qs.length ? must(await d().from("wrong_items").select("id,question_id,status").in("question_id", qs.map((q) => q.id))) as any[] : [];
+    // 문제가 수백 개라 id 목록으로 거르면 주소가 너무 길어진다 → 정보 과목 오답을 통째로 받아 고른다
+    const wrongs = qs.length ? must(await d().from("wrong_items").select("id,question_id,status").eq("subject", "info")) as any[] : [];
     const items = runs.length ? must(await d().from("schedule_items").select("id,date").in("id", runs.map((r) => r.schedule_item_id).filter(Boolean).concat(["00000000-0000-0000-0000-000000000000"]))) as any[] : [];
     const concepts: Record<string, { n: number; lessons: number[] }> = {};
     const out = lessons.map((l) => {
