@@ -13,13 +13,24 @@ const LEVEL: Record<string, string> = { basic: "기본", apply: "적용", think:
 const md = (iso: string | null) => (iso ? `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}` : "");
 const kst = (ts: string | null) => (ts ? new Date(new Date(ts).getTime() + 9 * 3600e3).toISOString().slice(0, 10) : null);
 
+// 진도 예측 카드(GrammarPlan)와 아래 기록(GrammarAdmin)이 같은 현황을 따로 부르면 서버가 같은 일을 두 번 한다(12/28 느림)
+// → 몇 초 안의 같은 요청은 하나로 합친다. 승인 뒤 다시 읽을 때는 fresh로 새로 받는다.
+let ovCache: { at: number; p: Promise<Any> } | null = null;
+function overview(api: P["api"], fresh = false) {
+  if (!fresh && ovCache && Date.now() - ovCache.at < 10_000) return ovCache.p;
+  const p = api("grammar.overview");
+  ovCache = { at: Date.now(), p };
+  p.catch(() => { if (ovCache?.p === p) ovCache = null; });
+  return p;
+}
+
 // 일정·진도 > 진도 계획의 영어 문법 자리에 들어간다(12/11부터 대메뉴 없음). top = 진도 예측 카드
 export function GrammarAdmin({ api, say, top }: P & { top?: ReactNode }) {
   const [o, setO] = useState<Any>(null);
   const [view, setView] = useState("progress");
   const [open, setOpen] = useState<string | null>(null);
   const [all, setAll] = useState(false);
-  const load = useCallback(async () => setO(await api("grammar.overview")), [api]);
+  const load = useCallback(async (fresh = false) => setO(await overview(api, fresh)), [api]);
   useEffect(() => { load(); }, [load]);
   if (!o) return <Loading />;
   const ls: Any[] = o.lessons;
@@ -76,7 +87,7 @@ export function GrammarAdmin({ api, say, top }: P & { top?: ReactNode }) {
         </Card>
       ))}{!ls.some((l) => l.writing.some((w: Any) => w.answer)) && <Card className="text-slate-500">아직 낸 영작이 없어요.</Card>}</div>}
 
-      {sel && <LessonDetail l={sel} api={api} say={say} onClose={() => setOpen(null)} reload={load} />}
+      {sel && <LessonDetail l={sel} api={api} say={say} onClose={() => setOpen(null)} reload={() => load(true)} />}
     </>
   );
 }
@@ -158,7 +169,7 @@ function studyDates(days: number[], from: string, count: number, until?: string)
 }
 export function GrammarPlan({ api, plan, set, today }: { api: P["api"]; plan: Any; set: Any; today: string }) {
   const [o, setO] = useState<Any>(null);
-  useEffect(() => { api("grammar.overview").then(setO).catch(() => setO({ lessons: [] })); }, [api]);
+  useEffect(() => { overview(api).then(setO).catch(() => setO({ lessons: [] })); }, [api]);
   if (!o) return <Card className="mb-4"><Loading /></Card>;
   const L: Any[] = o.lessons ?? [];
   const total = L.length || 85;
