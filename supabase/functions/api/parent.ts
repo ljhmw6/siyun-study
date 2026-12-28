@@ -76,9 +76,16 @@ export const parent: Record<string, H> = {
       must(await d().from("questions").update({ review_status: b.status }).in("id", b.ids));
       return { ok: true };
     }
-    let q = d().from("questions").select("*, question_keys(*)").eq("review_status", b.review_status ?? "draft").order("created_at").limit(200);
-    if (b.subject) q = q.eq("subject", b.subject);
-    return must(await q);
+    // 200개에서 자르면 단원 문제가 빠져 보여서(12/28 수학 263개) 1000개씩 끝까지 받는다
+    const out: unknown[] = [];
+    for (let from = 0; ; from += 1000) {
+      let q = d().from("questions").select("*, question_keys(*)").eq("review_status", b.review_status ?? "draft").order("created_at").order("id").range(from, from + 999);
+      if (b.subject) q = q.eq("subject", b.subject);
+      const rows = must(await q) as unknown[];
+      out.push(...rows);
+      if (rows.length < 1000) break;
+    }
+    return out;
   },
 
   // ---------- 확인(루틴·영어) ----------

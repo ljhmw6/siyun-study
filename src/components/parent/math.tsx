@@ -1,7 +1,7 @@
 "use client";
 // 부모 화면: 일정·진도 > 수학 맨 위. 승인 전(초안) 수학 문제를 단원별로 보고 승인한다.
 // 문제 그림·정답·정답지 풀이 그림·대표 개념 그림·보충 설명(concept_note)을 그대로 보여 준다.
-// 서버는 기존 questions.review(목록/승인)만 씀.
+// 목록은 작은 mathrev 함수(전부 받음), 승인은 기존 questions.review(ids, status).
 import { useCallback, useEffect, useState } from "react";
 import { Btn, Card, Pill } from "../ui";
 
@@ -14,7 +14,7 @@ export function MathReview({ api, say, units, onChange }: P) {
   const [list, setList] = useState<Any[] | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const load = useCallback(async () => setList(await api("questions.review", { review_status: "draft", subject: "math" })), [api]);
+  const load = useCallback(async () => setList(await api("mathrev.list", { review_status: "draft", subject: "math" })), [api]);
   useEffect(() => { load(); }, [load]);
   if (!list || !list.length) return null;
 

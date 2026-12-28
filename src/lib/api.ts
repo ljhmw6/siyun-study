@@ -23,10 +23,11 @@ export async function call<T = any>(key: string, op: string, args: Record<string
   // 과학 학습 기록(회차별·자주 틀리는 내용·서술형, scirec.*)도 작은 함수로 간다(12/12)
   // 첫 화면(아이 today, 부모 dashboard)은 작은 fast 함수로 간다(12/18 속도 개선: 조회를 한꺼번에)
   // 영어 문법 진도 현황(grammar.overview)은 작은 gram 함수로 간다(12/28 문제가 935개로 늘어 api v26에서 주소 길이 500 → 로딩만 되던 것)
+  // 수학 승인 대기 목록(mathrev.list)도 작은 함수로 간다(12/28 api는 200개까지만 돌려줘 단원 문제가 빠져 보이던 것)
   const alias: Record<string, string> = { "grammar.overview": "gram.overview", "schedule.generate": "sched.generate", "progress.decide": "sched.decide", today: "fast.today", dashboard: "fast.dashboard", "progress.evaluate": "fast.evaluate" };
   op = alias[op] ?? op;
   const pre = op.split(".")[0];
-  const url = pre === "fast" || pre === "kvocab" || pre === "social" || pre === "insight" || pre === "sched" || pre === "coupon" || pre === "coin" || pre === "wrongq" || pre === "scirec" || pre === "relook" || pre === "info" || pre === "news" || pre === "map" || pre === "prep" || pre === "diary" || pre === "gram" ? BASE.replace(/\/api$/, `/${pre}`) : BASE;
+  const url = pre === "fast" || pre === "kvocab" || pre === "social" || pre === "insight" || pre === "sched" || pre === "coupon" || pre === "coin" || pre === "wrongq" || pre === "scirec" || pre === "relook" || pre === "info" || pre === "news" || pre === "map" || pre === "prep" || pre === "diary" || pre === "gram" || pre === "mathrev" ? BASE.replace(/\/api$/, `/${pre}`) : BASE;
   const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json", "x-access-key": key }, body: JSON.stringify({ op, args }), keepalive: opts.keepalive });
   const j = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(j.error ?? `오류 ${res.status}`);
