@@ -246,13 +246,16 @@ export const grammarParent: Record<string, H> = {
     const lessons = must(await d().from("grammar_lessons").select("id,lesson_number,part_no,part_title,title,unit_id,review_status,source_ref,cartoon").order("lesson_number")) as any[];
     const runs = must(await d().from("grammar_progress").select("id,lesson_id,is_review,status,step,quiz,quiz_correct,quiz_total,attempt_id,started_at,quiz_done_at,completed_at,schedule_item_id").order("created_at")) as any[];
     const unitIds = lessons.map((l) => l.unit_id).filter(Boolean);
-    const qs = unitIds.length ? must(await d().from("questions").select("id,unit_id,subject,prompt,data,stage,qtype,choices,review_status").in("unit_id", unitIds)) as any[] : [];
+    // 85주제 × 11문제 ≈ 935개라 한 번에 받으면 한 요청 최대 1000행에 걸릴 수 있다 → 주제 20개씩 나눠 받는다
+    const qs: any[] = [];
+    for (let i = 0; i < unitIds.length; i += 20) qs.push(...(must(await d().from("questions").select("id,unit_id,subject,prompt,data,stage,qtype,choices,review_status").in("unit_id", unitIds.slice(i, i + 20))) as any[]));
     const attIds = runs.map((r) => r.attempt_id).filter(Boolean);
     const aas = attIds.length ? must(await d().from("attempt_answers").select("id,attempt_id,question_id,answer,final_correct,needs_review,graded_at").in("attempt_id", attIds)) as any[] : [];
     const wqIds = qs.filter((q) => q.subject === "writing").map((q) => q.id);
     const aiOut = wqIds.length ? must(await d().from("ai_outputs").select("output,status,created_at").eq("feature", "essay_assist").order("created_at", { ascending: false }).limit(200)) as any[] : [];
     const fbs = aas.length ? must(await d().from("feedbacks").select("attempt_answer_id,body").in("attempt_answer_id", aas.map((a) => a.id))) as any[] : [];
-    const wrongs = qs.length ? must(await d().from("wrong_items").select("id,question_id,status").in("question_id", qs.map((q) => q.id))) as any[] : [];
+    // 문제 935개 id로 거르면 주소가 너무 길어 500(12/28 진도 계획 영어 문법 로딩만 됨) → 영어 문법·영작 오답을 통째로 받아 고른다
+    const wrongs = qs.length ? must(await d().from("wrong_items").select("id,question_id,status").in("subject", ["grammar", "writing"])) as any[] : [];
     const items = runs.length ? must(await d().from("schedule_items").select("id,date").in("id", runs.map((r) => r.schedule_item_id).filter(Boolean).concat(["00000000-0000-0000-0000-000000000000"]))) as any[] : [];
     const concepts: Record<string, { n: number; lessons: number[] }> = {};
     const out = lessons.map((l) => {
